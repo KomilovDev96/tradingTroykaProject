@@ -61,7 +61,7 @@ export function LoginPage() {
     <AuthCard title={t('auth.loginTitle')}>
       <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
         <Form.Item name="email" label={t('auth.email')} rules={[{ required: true, message: t('auth.emailRequired') }]}>
-          <Input type="email" autoComplete="email" inputMode="email" />
+          <Input autoComplete="username" autoCapitalize="none" />
         </Form.Item>
         <Form.Item name="password" label={t('auth.password')} rules={[{ required: true, message: t('auth.passwordRequired') }]}>
           <Input.Password autoComplete="current-password" />
