@@ -238,6 +238,7 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
       baseUrl,
       model,
       authStyle: body.authStyle === 'bearer' || body.authStyle === 'x-api-key' ? body.authStyle : undefined,
+      protocol: body.protocol === 'openai' || body.protocol === 'anthropic' ? body.protocol : undefined,
     });
     if (!getAiConfig().apiKey && aiRunner.isEnabled()) aiRunner.setEnabled(false);
     res.json(describeAiConfig());

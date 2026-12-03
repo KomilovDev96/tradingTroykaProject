@@ -312,6 +312,8 @@ export const uzCyrl: Dictionary = {
   'aiSettings.baseUrl': "API манзили (base URL)",
   'aiSettings.baseUrlHint': "Бўш — api.anthropic.com. Ўз API’нгиз учун манзилни киритинг; унга /v1/messages қўшилади.",
   'aiSettings.model': "Модель",
+  'aiSettings.protocol': "API формати",
+  'aiSettings.protocolHint': "OpenAI-мос: POST <манзил>/chat, калит — Authorization: Bearer, model: \"auto\" (doppitech.uz учун манзил https://doppitech.uz/api/v1/ai).",
   'aiSettings.authStyle': "Калитни қандай юбориш",
   'aiSettings.save': "Сақлаш",
   'aiSettings.saved': "AI созламалари сақланди",

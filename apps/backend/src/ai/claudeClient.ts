@@ -27,6 +27,7 @@ const num = (value: string | null) => (value === null || value === '' || Number.
 export async function askClaude(system: string, user: string, maxTokens = 700, override?: AiConfig): Promise<ClaudeReply> {
   const cfg = override ?? getAiConfig();
   if (!cfg.apiKey) throw new Error('AI API key is not set');
+  if (cfg.protocol === 'openai') return askOpenAiChat(cfg, system, user, maxTokens);
   const auth: Record<string, string> = cfg.authStyle === 'bearer' ? { authorization: `Bearer ${cfg.apiKey}` } : { 'x-api-key': cfg.apiKey };
   const res = await fetch(`${cfg.baseUrl}/v1/messages`, {
     method: 'POST',
@@ -51,6 +52,29 @@ export async function askClaude(system: string, user: string, maxTokens = 700, o
       outputTokensRemaining: num(h.get('anthropic-ratelimit-output-tokens-remaining')),
       outputTokensLimit: num(h.get('anthropic-ratelimit-output-tokens-limit')),
     },
+  };
+}
+
+/** OpenAI-style chat: POST `<base>/chat` (what doppitech.uz documents; an OpenAI library with the same base also works). */
+async function askOpenAiChat(cfg: AiConfig, system: string, user: string, maxTokens: number): Promise<ClaudeReply> {
+  const base = cfg.baseUrl.replace(/\/+$/, '');
+  const url = /\/chat(\/completions)?$/.test(base) ? base : `${base}/chat`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${cfg.apiKey}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: cfg.model, max_tokens: maxTokens, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+    signal: AbortSignal.timeout(45_000),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } | string; message?: string };
+    const msg = typeof body.error === 'string' ? body.error : (body.error?.message ?? body.message);
+    throw new Error(`AI API ${res.status}: ${msg ?? 'request failed'}`);
+  }
+  const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+  return {
+    text: data.choices?.[0]?.message?.content ?? '',
+    usage: { inputTokens: data.usage?.prompt_tokens ?? 0, outputTokens: data.usage?.completion_tokens ?? 0 },
+    rateLimit: { requestsRemaining: null, requestsLimit: null, inputTokensRemaining: null, inputTokensLimit: null, outputTokensRemaining: null, outputTokensLimit: null },
   };
 }
 

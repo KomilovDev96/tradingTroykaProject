@@ -310,6 +310,8 @@ export const ru = {
   'aiSettings.baseUrl': "Адрес API (base URL)",
   'aiSettings.baseUrlHint': "Пусто — api.anthropic.com. Для своего API укажите адрес; к нему добавляется /v1/messages.",
   'aiSettings.model': "Модель",
+  'aiSettings.protocol': "Формат API",
+  'aiSettings.protocolHint': "OpenAI-совместимый: POST <адрес>/chat, ключ — Authorization: Bearer, model: \"auto\" (для doppitech.uz адрес https://doppitech.uz/api/v1/ai).",
   'aiSettings.authStyle': "Как передавать ключ",
   'aiSettings.save': "Сохранить",
   'aiSettings.saved': "Настройки ИИ сохранены",

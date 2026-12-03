@@ -113,6 +113,7 @@ export interface AiConfigView {
   baseUrl: string;
   model: string;
   authStyle: 'x-api-key' | 'bearer';
+  protocol: 'anthropic' | 'openai';
 }
 
 export interface AiConfigInput {
@@ -121,6 +122,7 @@ export interface AiConfigInput {
   baseUrl?: string;
   model?: string;
   authStyle?: 'x-api-key' | 'bearer';
+  protocol?: 'anthropic' | 'openai';
 }
 
 export interface AiTestResult {

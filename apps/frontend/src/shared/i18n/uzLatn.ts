@@ -312,6 +312,8 @@ export const uzLatn: Dictionary = {
   'aiSettings.baseUrl': "API manzili (base URL)",
   'aiSettings.baseUrlHint': "Bo‘sh — api.anthropic.com. O‘z API’ngiz uchun manzilni kiriting; unga /v1/messages qo‘shiladi.",
   'aiSettings.model': "Model",
+  'aiSettings.protocol': "API formati",
+  'aiSettings.protocolHint': "OpenAI-mos: POST <manzil>/chat, kalit — Authorization: Bearer, model: \"auto\" (doppitech.uz uchun manzil https://doppitech.uz/api/v1/ai).",
   'aiSettings.authStyle': "Kalitni qanday yuborish",
   'aiSettings.save': "Saqlash",
   'aiSettings.saved': "AI sozlamalari saqlandi",

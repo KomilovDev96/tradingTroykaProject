@@ -9,6 +9,7 @@ interface FormValues {
   baseUrl: string;
   model: string;
   authStyle: AiConfigView['authStyle'];
+  protocol: AiConfigView['protocol'];
 }
 
 /** Super admin: edit the AI key / endpoint / model and run a test request. The key is write-only. */
@@ -28,7 +29,7 @@ export function AiSettingsCard() {
 
   const onSave = async (values: FormValues) => {
     try {
-      await save.mutateAsync({ apiKey: values.apiKey?.trim() || undefined, baseUrl: values.baseUrl ?? '', model: values.model, authStyle: values.authStyle });
+      await save.mutateAsync({ apiKey: values.apiKey?.trim() || undefined, baseUrl: values.baseUrl ?? '', model: values.model, authStyle: values.authStyle, protocol: values.protocol });
       form.setFieldValue('apiKey', '');
       setResult(null);
       message.success(t('aiSettings.saved'));
@@ -55,8 +56,19 @@ export function AiSettingsCard() {
           form={form}
           layout="vertical"
           onFinish={onSave}
-          initialValues={{ apiKey: '', baseUrl: config.baseUrl, model: config.model, authStyle: config.authStyle }}
+          initialValues={{ apiKey: '', baseUrl: config.baseUrl, model: config.model, authStyle: config.authStyle, protocol: config.protocol }}
+          onValuesChange={(changed: Partial<FormValues>) => {
+            if (changed.protocol === 'openai') form.setFieldValue('authStyle', 'bearer');
+          }}
         >
+          <Form.Item name="protocol" label={t('aiSettings.protocol')} extra={t('aiSettings.protocolHint')}>
+            <Segmented
+              options={[
+                { value: 'anthropic', label: 'Anthropic (/v1/messages)' },
+                { value: 'openai', label: 'OpenAI (doppitech.uz)' },
+              ]}
+            />
+          </Form.Item>
           <Form.Item name="apiKey" label={t('aiSettings.apiKey')} extra={t('aiSettings.apiKeyHint')}>
             <Input.Password autoComplete="off" placeholder={config.apiKeyMask ?? ''} />
           </Form.Item>
