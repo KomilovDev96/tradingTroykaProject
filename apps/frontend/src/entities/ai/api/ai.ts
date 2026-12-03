@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getJson, postJson } from '../../../shared/api/httpClient';
+import { getJson, postJson, sendJson } from '../../../shared/api/httpClient';
 
 export interface AiAnalysis {
   id: string;
@@ -104,4 +104,62 @@ export function useAiStats(from: number, to: number, enabled: boolean) {
     queryFn: () => getJson<AiPeriodStats>('/api/ai/stats', { from, to }),
     enabled,
   });
+}
+
+export interface AiConfigView {
+  configured: boolean;
+  /** Masked key like «dtk_…bXbL»; the full key never comes back from the server. */
+  apiKeyMask: string | null;
+  baseUrl: string;
+  model: string;
+  authStyle: 'x-api-key' | 'bearer';
+}
+
+export interface AiConfigInput {
+  /** Empty or omitted keeps the stored key. */
+  apiKey?: string;
+  baseUrl?: string;
+  model?: string;
+  authStyle?: 'x-api-key' | 'bearer';
+}
+
+export interface AiTestResult {
+  ok: boolean;
+  ms: number;
+  reply?: string;
+  error?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+}
+
+const CONFIG_KEY = ['ai-config'] as const;
+
+export function useAiConfig() {
+  return useQuery({ queryKey: CONFIG_KEY, queryFn: () => getJson<AiConfigView>('/api/ai/config') });
+}
+
+export function useSaveAiConfig() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AiConfigInput) => sendJson<AiConfigView>('PUT', '/api/ai/config', input),
+    onSuccess: (view) => {
+      queryClient.setQueryData(CONFIG_KEY, view);
+      void queryClient.invalidateQueries({ queryKey: KEY });
+    },
+  });
+}
+
+export function useDeleteAiKey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => sendJson<AiConfigView>('DELETE', '/api/ai/config/key'),
+    onSuccess: (view) => {
+      queryClient.setQueryData(CONFIG_KEY, view);
+      void queryClient.invalidateQueries({ queryKey: KEY });
+    },
+  });
+}
+
+export function useTestAi() {
+  return useMutation({ mutationFn: () => postJson<AiTestResult>('/api/ai/test') });
 }

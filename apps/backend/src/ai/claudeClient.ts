@@ -1,4 +1,4 @@
-import { env } from '../env';
+import { getAiConfig, type AiConfig } from './aiConfig';
 
 export interface ClaudeUsage {
   inputTokens: number;
@@ -24,12 +24,14 @@ export interface ClaudeReply {
 const num = (value: string | null) => (value === null || value === '' || Number.isNaN(Number(value)) ? null : Number(value));
 
 /** One Messages API call over plain fetch (no SDK dependency). Throws a short, key-free message on failure. */
-export async function askClaude(system: string, user: string, maxTokens = 700): Promise<ClaudeReply> {
-  if (!env.anthropicApiKey) throw new Error('ANTHROPIC_API_KEY is not set');
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
+export async function askClaude(system: string, user: string, maxTokens = 700, override?: AiConfig): Promise<ClaudeReply> {
+  const cfg = override ?? getAiConfig();
+  if (!cfg.apiKey) throw new Error('AI API key is not set');
+  const auth: Record<string, string> = cfg.authStyle === 'bearer' ? { authorization: `Bearer ${cfg.apiKey}` } : { 'x-api-key': cfg.apiKey };
+  const res = await fetch(`${cfg.baseUrl}/v1/messages`, {
     method: 'POST',
-    headers: { 'x-api-key': env.anthropicApiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: env.aiModel, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
+    headers: { ...auth, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: cfg.model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
     signal: AbortSignal.timeout(45_000),
   });
   if (!res.ok) {
@@ -65,7 +67,7 @@ const PRICES: Record<string, [number, number]> = {
 export function modelPrice(): { inputPerMTok: number; outputPerMTok: number } | null {
   const override = [Number(process.env.AI_PRICE_IN), Number(process.env.AI_PRICE_OUT)];
   if (override.every((n) => Number.isFinite(n) && n > 0)) return { inputPerMTok: override[0], outputPerMTok: override[1] };
-  const known = PRICES[env.aiModel];
+  const known = PRICES[getAiConfig().model];
   return known ? { inputPerMTok: known[0], outputPerMTok: known[1] } : null;
 }
 

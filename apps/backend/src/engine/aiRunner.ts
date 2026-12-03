@@ -1,5 +1,6 @@
 import type { Candle } from '@troyka/strategy-engine';
 import { askClaude, costUsd, modelPrice, type ClaudeUsage, type RateLimitInfo } from '../ai/claudeClient';
+import { getAiConfig } from '../ai/aiConfig';
 import { atr, ema, round, rsi } from '../ai/indicators';
 import { listActiveSuperAdminIds } from '../db/accountRepository';
 import { aiUsageTotals, listAiAnalyses, readAiEnabled, saveAiAnalysis, writeAiEnabled, type AiAnalysisRecord } from '../db/aiRepository';
@@ -157,7 +158,7 @@ export class AiRunner {
     this.history = await listAiAnalyses(HISTORY_LIMIT);
     this.usage = await aiUsageTotals();
     // Back on after a restart/deploy if the super admin had left it on (needs the API key and a price feed).
-    if (env.anthropicApiKey && (await readAiEnabled())) {
+    if (getAiConfig().apiKey && (await readAiEnabled())) {
       this.setEnabled(true, false);
       console.log('[ai] Strategy restored as ON after restart');
     }
@@ -169,7 +170,7 @@ export class AiRunner {
 
   setEnabled(enabled: boolean, persist = true) {
     if (enabled === this.enabled) return;
-    if (enabled && !env.anthropicApiKey) throw new Error('ANTHROPIC_API_KEY is not set');
+    if (enabled && !getAiConfig().apiKey) throw new Error('AI API key is not set');
     this.enabled = enabled;
     if (persist) void writeAiEnabled(enabled).catch((err) => console.error('[ai] Failed to save the on/off switch:', err));
     if (enabled) {
@@ -189,10 +190,10 @@ export class AiRunner {
     const price = this.price?.value ?? null;
     const position = this.position;
     return {
-      configured: Boolean(env.anthropicApiKey),
+      configured: Boolean(getAiConfig().apiKey),
       enabled: this.enabled,
       analyzing: this.analyzing,
-      model: env.aiModel,
+      model: getAiConfig().model,
       intervalSec: env.aiIntervalSec,
       nextAnalysisAt: this.nextAnalysisAt,
       price,
@@ -337,7 +338,7 @@ export class AiRunner {
   private async record(entry: Omit<AiAnalysis, 'id' | 'time'>) {
     let saved: AiAnalysis;
     try {
-      saved = await saveAiAnalysis({ ...entry, symbol: this.config.symbol, model: env.aiModel, price: this.price?.value ?? null });
+      saved = await saveAiAnalysis({ ...entry, symbol: this.config.symbol, model: getAiConfig().model, price: this.price?.value ?? null });
     } catch (err) {
       console.error('[ai] Failed to save the analysis:', err);
       saved = { ...entry, id: `mem-${Date.now()}`, time: Date.now() };

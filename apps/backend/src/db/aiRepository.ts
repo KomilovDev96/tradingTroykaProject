@@ -111,3 +111,12 @@ export async function aiStatsInRange(from: number, to: number) {
     costUsd: Number(sum._sum.costUsd ?? 0),
   };
 }
+
+/** Plain key/value settings (AI key, endpoint, model). Empty string = not set. */
+export async function readSetting(key: string): Promise<string> {
+  return (await prisma.appSetting.findUnique({ where: { key } }))?.value ?? '';
+}
+
+export async function writeSetting(key: string, value: string): Promise<void> {
+  await prisma.appSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
+}

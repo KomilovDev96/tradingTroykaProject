@@ -6,6 +6,8 @@ import { env } from './env';
 import type { EngineRunner } from './engine/runner';
 import type { LongTermRunner } from './engine/longTermRunner';
 import type { AiRunner } from './engine/aiRunner';
+import { askClaude } from './ai/claudeClient';
+import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
 import { AI_STRATEGY, LONG_TERM_STRATEGY, parseStrategy } from './strategies';
 import { getAllClosedTrades, getClosedTradesInRange, getOpenTrades, listTrades, type TradeFilters } from './db/tradeRepository';
@@ -215,6 +217,45 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
   }));
   app.get('/api/ai/stats', requireSuperAdmin, route(async (req, res) => {
     res.json(await aiStatsInRange(Number(req.query.from), Number(req.query.to)));
+  }));
+  /** AI endpoint settings. The key itself is write-only: GET returns a mask, an empty key on PUT keeps the stored one. */
+  app.get('/api/ai/config', requireSuperAdmin, (_req, res) => res.json(describeAiConfig()));
+  app.put('/api/ai/config', requireSuperAdmin, route(async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+    const baseUrl = str(body.baseUrl);
+    if (baseUrl !== undefined && baseUrl.trim() !== '' && !validateBaseUrl(baseUrl)) {
+      res.status(400).json({ error: 'AI_URL_INVALID' });
+      return;
+    }
+    const model = str(body.model);
+    if (model !== undefined && (model.trim() === '' || model.length > 100)) {
+      res.status(400).json({ error: 'AI_MODEL_INVALID' });
+      return;
+    }
+    await saveAiConfig({
+      apiKey: str(body.apiKey),
+      baseUrl,
+      model,
+      authStyle: body.authStyle === 'bearer' || body.authStyle === 'x-api-key' ? body.authStyle : undefined,
+    });
+    if (!getAiConfig().apiKey && aiRunner.isEnabled()) aiRunner.setEnabled(false);
+    res.json(describeAiConfig());
+  }));
+  app.delete('/api/ai/config/key', requireSuperAdmin, route(async (_req, res) => {
+    await clearAiKey();
+    if (aiRunner.isEnabled()) aiRunner.setEnabled(false);
+    res.json(describeAiConfig());
+  }));
+  /** One tiny request with the saved settings: tells the super admin whether the key/endpoint/model work. */
+  app.post('/api/ai/test', requireSuperAdmin, route(async (_req, res) => {
+    const started = Date.now();
+    try {
+      const reply = await askClaude('Reply with the single word: ok', 'ping', 16);
+      res.json({ ok: true, ms: Date.now() - started, reply: reply.text.slice(0, 80), inputTokens: reply.usage.inputTokens, outputTokens: reply.usage.outputTokens });
+    } catch (err) {
+      res.json({ ok: false, ms: Date.now() - started, error: err instanceof Error ? err.message.slice(0, 300) : 'request failed' });
+    }
   }));
   app.post('/api/ai/enable', requireSuperAdmin, (_req, res) => {
     try {

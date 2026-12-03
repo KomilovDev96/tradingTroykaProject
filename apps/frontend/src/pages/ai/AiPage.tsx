@@ -6,6 +6,7 @@ import { TradingChart, type ChartLevel } from '../../widgets/trading-chart/Tradi
 import { OpenTrades } from '../../widgets/open-trades/OpenTrades';
 import { AI } from '../../entities/strategy/model/types';
 import { useTradesQuery } from '../../entities/trade/api/queries';
+import { AiSettingsCard } from '../../widgets/ai-settings/AiSettingsCard';
 import { MarketHeader } from '../../widgets/market-header/MarketHeader';
 import { useAiAnalyses, useAiClosePosition, useAiToggle, useAiStatus, type AiAnalysis, type AiDecisionFilter, type AiStatus } from '../../entities/ai/api/ai';
 import { formatTime } from '../../shared/lib/time';
@@ -221,6 +222,8 @@ export function AiPage() {
           {status.lastError && <Alert type="warning" showIcon title={status.lastError} />}
         </Space>
       </Card>
+
+      <AiSettingsCard />
 
       <MarketHeader />
 

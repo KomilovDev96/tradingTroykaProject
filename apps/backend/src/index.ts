@@ -5,6 +5,7 @@ import { hashPassword } from './auth/password';
 import { createTradesForSignal, getOpenTrades, type TradeDTO } from './db/tradeRepository';
 import { EngineRunner } from './engine/runner';
 import { LongTermRunner } from './engine/longTermRunner';
+import { loadAiConfig } from './ai/aiConfig';
 import { AiRunner } from './engine/aiRunner';
 import { AI_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY } from './strategies';
 import { fetchCandles, streamPrices } from './marketdata/derivClient';
@@ -57,6 +58,7 @@ async function main() {
     () => hub?.broadcast({ type: 'trades-changed' }),
   );
 
+  await loadAiConfig();
   await aiRunner.loadFromDb();
 
   // Section 46: restore an open position across backend restarts from Postgres, not memory.

@@ -35,7 +35,7 @@ export async function getJson<T>(path: string, params?: Record<string, string | 
   return handle<T>(await fetch(buildUrl(path, params), { credentials: 'include' }));
 }
 
-export async function sendJson<T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+export async function sendJson<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   return handle<T>(
     await fetch(buildUrl(path), {
       method,
