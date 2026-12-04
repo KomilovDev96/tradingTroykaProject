@@ -122,6 +122,9 @@ function AuthorForm({ author, onClose }: { author: AuthorDTO | 'new' | null; onC
   );
 }
 
+/** antd Select options must not have a null value, so "no author" is an empty string here. */
+const NO_AUTHOR = '';
+
 /** Super admin: create/edit authors (name, bio, avatar) and say whose each strategy is. */
 export function AuthorsCard() {
   const t = useT();
@@ -190,9 +193,9 @@ export function AuthorsCard() {
             <Typography.Text>{t(s.nameKey)}</Typography.Text>
             <Select
               style={{ minWidth: 220 }}
-              value={assignments[s.id] ?? null}
-              onChange={(v) => assign(s.id, v ?? undefined)}
-              options={[{ value: null, label: t('authors.none') }, ...authors.map((a) => ({ value: a.id, label: a.name }))]}
+              value={assignments[s.id] ?? NO_AUTHOR}
+              onChange={(v) => assign(s.id, v === NO_AUTHOR ? undefined : v)}
+              options={[{ value: NO_AUTHOR, label: t('authors.none') }, ...authors.map((a) => ({ value: a.id, label: a.name }))]}
             />
           </div>
         ))}
