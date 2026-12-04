@@ -394,6 +394,13 @@ price. The model is told to use these levels and not invent its own.
   Both strategies read it; a fresh `no-trade` blocks new scalper entries. If a feed is unreachable the app
   just runs without it.
 
+**News page and Telegram bot** (`/news`, super admin only): the briefing, filterable headlines and the USD
+calendar, plus `notify/telegram.ts` — a bot that posts to a Telegram group: every new briefing, a reminder
+30 minutes before a high-impact USD event and (optionally) an hourly digest of gold headlines. Setup: create a
+bot in @BotFather, add it to the group, write any message there, then «Найти чат» picks the group. The bot token
+is stored in Postgres and is write-only (the API returns a mask). Buttons send a test message, the current
+briefing or the latest headlines at once.
+
 ### 11.4 AI scalper (`engine/aiRunner.ts`, page `/ai`)
 - Asks the model **once per closed 5-minute candle, or when the price touches a key level** (15-minute
   cooldown per level), never more often than `AI_INTERVAL_SEC`.
@@ -440,6 +447,8 @@ All under `/api`, super admin only:
 | `GET /ai/analyses?page&pageSize&decision`, `GET /ai/stats?from&to` | Stored answers and period statistics. |
 | `GET /ai/config`, `PUT /ai/config`, `DELETE /ai/config/key`, `POST /ai/test` | Key / address / model; test request. |
 | `GET /ai/briefing`, `POST /ai/briefing/refresh` | Briefing of the day. |
+| `GET /news` | Briefing, headlines and calendar for the news page. |
+| `GET/PUT /news/telegram`, `DELETE /news/telegram/token`, `GET /news/telegram/chats`, `POST /news/telegram/test` · `send-briefing` · `send-headlines` | Telegram bot settings and sending. |
 | `GET /ai-long/status`, `POST /ai-long/enable` · `disable` · `analyze-now` · `cancel-plan` | AI long-term control. |
 | `GET /ai-long/plans?page&pageSize`, `GET /ai-long/analyses?page&pageSize` | Plan history (with post-mortems) and answers. |
 
