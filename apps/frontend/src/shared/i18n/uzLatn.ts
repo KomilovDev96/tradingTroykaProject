@@ -253,6 +253,7 @@ export const uzLatn: Dictionary = {
   'admin.markResolved': 'Hal qilindi',
   'admin.noResets': 'Arizalar yoʻq',
   'admin.never': 'hech qachon',
+  'settings.developer': 'Dasturchi uchun',
   'admin.tabOverview': 'Umumiy koʻrinish',
   'admin.tabAuthors': 'Mualliflar',
 

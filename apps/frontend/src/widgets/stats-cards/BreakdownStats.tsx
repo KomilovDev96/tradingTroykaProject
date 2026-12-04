@@ -19,10 +19,10 @@ export function ByDirectionStatsCard({ stats, loading }: { stats: ByDirectionSta
                   <Statistic title={t('stats.total')} value={stats?.[dir].total ?? 0} />
                 </Col>
                 <Col span={12}>
-                  <Statistic title={t('stats.profit')} value={stats?.[dir].profit ?? 0} valueStyle={{ color: tone(stats?.[dir].profit ?? 0, '#3fb950') }} />
+                  <Statistic title={t('stats.profit')} value={stats?.[dir].profit ?? 0} styles={{ content: { color: tone(stats?.[dir].profit ?? 0, '#3fb950') } }} />
                 </Col>
                 <Col span={12}>
-                  <Statistic title="Stop Loss" value={stats?.[dir].stopLoss ?? 0} valueStyle={{ color: tone(stats?.[dir].stopLoss ?? 0, '#f85149') }} />
+                  <Statistic title="Stop Loss" value={stats?.[dir].stopLoss ?? 0} styles={{ content: { color: tone(stats?.[dir].stopLoss ?? 0, '#f85149') } }} />
                 </Col>
                 <Col span={12}>
                   <Statistic title={t('stats.winRate')} value={stats?.[dir].winRate ?? 0} precision={1} suffix="%" />
@@ -32,7 +32,7 @@ export function ByDirectionStatsCard({ stats, loading }: { stats: ByDirectionSta
                     title={t('stats.netPoints')}
                     value={stats?.[dir].netPoints ?? 0}
                     precision={2}
-                    valueStyle={{ color: tone(stats?.[dir].netPoints ?? 0, (stats?.[dir].netPoints ?? 0) > 0 ? '#3fb950' : '#f85149') }}
+                    styles={{ content: { color: tone(stats?.[dir].netPoints ?? 0, (stats?.[dir].netPoints ?? 0) > 0 ? '#3fb950' : '#f85149') } }}
                   />
                 </Col>
               </Row>
@@ -60,10 +60,10 @@ export function StopLossStatsCard({ stats, loading }: { stats: StopLossStats | u
           <Statistic title={t('stats.stopLossSell')} value={stats?.sell ?? 0} />
         </Col>
         <Col xs={12} md={6}>
-          <Statistic title={t('stats.avgLoss')} value={stats?.avgLoss ?? 0} precision={2} valueStyle={{ color: tone(stats?.avgLoss ?? 0, '#f85149') }} />
+          <Statistic title={t('stats.avgLoss')} value={stats?.avgLoss ?? 0} precision={2} styles={{ content: { color: tone(stats?.avgLoss ?? 0, '#f85149') } }} />
         </Col>
         <Col xs={12} md={6}>
-          <Statistic title={t('stats.maxLoss')} value={stats?.maxLoss ?? 0} precision={2} valueStyle={{ color: tone(stats?.maxLoss ?? 0, '#f85149') }} />
+          <Statistic title={t('stats.maxLoss')} value={stats?.maxLoss ?? 0} precision={2} styles={{ content: { color: tone(stats?.maxLoss ?? 0, '#f85149') } }} />
         </Col>
       </Row>
     </Card>

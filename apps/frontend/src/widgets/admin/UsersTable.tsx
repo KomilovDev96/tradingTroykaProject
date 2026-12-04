@@ -1,10 +1,12 @@
-import { App, Button, Card, Grid, Input, Popconfirm, Select, Space, Table, Tag } from 'antd';
+import { DeleteOutlined } from '@ant-design/icons';
+import { App, Button, Card, Grid, Input, Popconfirm, Select, Space, Table, Tag, Tooltip } from 'antd';
 import { useMemo, useState } from 'react';
 import { useDeleteUser, type AdminUser } from '../../entities/admin/api/admin';
 import { useMarketStore } from '../../entities/market/model/store';
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT } from '../../shared/i18n';
 import { formatDateTime } from '../../shared/lib/time';
+import { stackColumns } from '../../shared/lib/stackColumns';
 
 type ResultFilter = 'all' | 'profit' | 'loss' | 'zero';
 type StatusFilter = 'all' | 'active' | 'paused';
@@ -35,7 +37,9 @@ export function UsersTable({
   const timezone = useMarketStore((s) => s.timezone);
   const remove = useDeleteUser();
   // A pinned actions column would cover most of the table on a phone.
-  const pinActions = Boolean(Grid.useBreakpoint().md);
+  const screens = Grid.useBreakpoint();
+  const pinActions = Boolean(screens.md);
+  const isPhone = !screens.sm;
   const [search, setSearch] = useState('');
   const [result, setResult] = useState<ResultFilter>('all');
   const [status, setStatus] = useState<StatusFilter>('all');
@@ -95,7 +99,8 @@ export function UsersTable({
       </Space>
 
       <Table<AdminUser>
-        scroll={{ x: 'max-content' }}
+        className="table-stack"
+        scroll={isPhone ? undefined : { x: 'max-content' }}
         size="small"
         rowKey="id"
         loading={loading}
@@ -103,7 +108,7 @@ export function UsersTable({
         pagination={{ pageSize: 20 }}
         locale={{ emptyText: t('trades.noData') }}
         onRow={(user) => ({ onDoubleClick: () => onView(user) })}
-        columns={[
+        columns={stackColumns<AdminUser>([
           { title: t('admin.colName'), dataIndex: 'name', sorter: (a, b) => a.name.localeCompare(b.name) },
           { title: t('auth.login'), dataIndex: 'login' },
           { title: t('admin.colEmail'), dataIndex: 'email', render: (e: string | null) => e ?? '—' },
@@ -159,14 +164,14 @@ export function UsersTable({
                   okButtonProps={{ danger: true }}
                   onConfirm={() => handleDelete(u)}
                 >
-                  <Button size="small" danger>
-                    {t('admin.delete')}
-                  </Button>
+                  <Tooltip title={t('admin.delete')}>
+                    <Button size="small" danger type="text" icon={<DeleteOutlined />} aria-label={t('admin.delete')} />
+                  </Tooltip>
                 </Popconfirm>
               </Space>
             ),
           },
-        ]}
+        ])}
       />
     </Card>
   );

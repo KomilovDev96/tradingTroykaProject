@@ -18,6 +18,7 @@ import { SummaryStatCards } from '../../widgets/stats-cards/SummaryStatCards';
 import { ByDirectionStatsCard, DayOfWeekTable, StopLossStatsCard } from '../../widgets/stats-cards/BreakdownStats';
 import { PnlChart } from '../../widgets/pnl-chart/PnlChart';
 import { useT } from '../../shared/i18n';
+import { PageTitle } from '../../shared/ui/PageTitle';
 
 export function AnalyticsPage() {
   const t = useT();
@@ -40,6 +41,7 @@ export function AnalyticsPage() {
 
   return (
     <Space orientation="vertical" size="large" className="page">
+      <PageTitle>{t('nav.analytics')}</PageTitle>
       <Segmented
         value={strategy}
         onChange={(v) => setStrategy(v as StrategyId | 'ALL')}

@@ -253,6 +253,7 @@ export const uzCyrl: Dictionary = {
   'admin.markResolved': 'Ҳал қилинди',
   'admin.noResets': 'Аризалар йўқ',
   'admin.never': 'ҳеч қачон',
+  'settings.developer': 'Дастурчи учун',
   'admin.tabOverview': 'Умумий кўриниш',
   'admin.tabAuthors': 'Муаллифлар',
 

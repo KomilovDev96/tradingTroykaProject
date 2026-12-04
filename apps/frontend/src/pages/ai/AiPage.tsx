@@ -219,7 +219,7 @@ export function AiPage() {
         }
       >
         <Space orientation="vertical" size={8} style={{ width: '100%' }}>
-          {!status.configured && <Alert type="error" showIcon title={t('ai.noKey')} />}
+          {!status.configured && <Alert type="warning" showIcon title={t('ai.noKey')} />}
           <Typography.Text type="secondary">{t('ai.description')}</Typography.Text>
           <Typography.Text strong>{stateText}</Typography.Text>
           {status.lastError && <Alert type="warning" showIcon title={status.lastError} />}

@@ -251,6 +251,7 @@ export const ru = {
   'admin.markResolved': 'Решено',
   'admin.noResets': 'Заявок нет',
   'admin.never': 'никогда',
+  'settings.developer': 'Для разработчика',
   'admin.tabOverview': 'Обзор',
   'admin.tabAuthors': 'Авторы',
 

@@ -1,4 +1,4 @@
-import { Alert, App, Button, Card, Form, Input, Popconfirm, Space, Typography } from 'antd';
+import { Alert, App, Button, Collapse, Form, Input, Popconfirm, Space, Typography } from 'antd';
 import { useState } from 'react';
 import { useAiConfig, useDeleteAiKey, useSaveAiConfig, useTestAi, type AiTestResult } from '../../entities/ai/api/ai';
 import { ApiError } from '../../shared/api/httpClient';
@@ -42,11 +42,21 @@ export function AiSettingsCard() {
   };
 
   return (
-    <Card title={t('aiSettings.title')}>
+    <Collapse
+      defaultActiveKey={config.configured ? [] : ['key']}
+      items={[
+        {
+          key: 'key',
+          label: (
+            <Space wrap>
+              {t('aiSettings.title')}
+              <Typography.Text type="secondary">
+                {config.configured ? t('aiSettings.current').replace('{key}', config.apiKeyMask ?? '') : t('aiSettings.noKey')}
+              </Typography.Text>
+            </Space>
+          ),
+          children: (
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-        <Typography.Text type="secondary">
-          {config.configured ? t('aiSettings.current').replace('{key}', config.apiKeyMask ?? '') : t('aiSettings.noKey')}
-        </Typography.Text>
         <Form form={form} layout="vertical" onFinish={onSave}>
           <Form.Item name="apiKey" label={t('aiSettings.apiKey')} extra={t('aiSettings.apiKeyHint')}>
             <Input.Password autoComplete="off" placeholder={config.apiKeyMask ?? ''} />
@@ -74,6 +84,9 @@ export function AiSettingsCard() {
             <Alert type="error" showIcon title={t('aiSettings.testFail')} description={result.error} />
           ))}
       </Space>
-    </Card>
+          ),
+        },
+      ]}
+    />
   );
 }

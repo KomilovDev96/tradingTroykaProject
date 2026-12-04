@@ -5,6 +5,7 @@ import { useMarketStore } from '../../entities/market/model/store';
 import { BriefingCard } from '../../widgets/ai-briefing/BriefingCard';
 import { TelegramCard } from '../../widgets/telegram-settings/TelegramCard';
 import { useT } from '../../shared/i18n';
+import { PageTitle } from '../../shared/ui/PageTitle';
 import { formatTime } from '../../shared/lib/time';
 
 /** News, the economic calendar and the Telegram bot — for the super admin. */
@@ -28,6 +29,7 @@ export function NewsPage() {
 
   return (
     <Space orientation="vertical" size="large" className="page">
+      <PageTitle>{t('nav.news')}</PageTitle>
       <BriefingCard showLists={false} />
 
       <Row gutter={[16, 16]}>

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Button, Card, DatePicker, Empty, Select, Space, Table } from 'antd';
+import { Button, Card, DatePicker, Empty, Grid, Select, Space, Table } from 'antd';
 import { useTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO, TradeFilters } from '../../entities/trade/model/types';
 import { AI, AI_LONG, LONG_TERM, SCALPING } from '../../entities/strategy/model/types';
 import { exportTradesCsv } from '../../features/export-trades/model/useExportTrades';
 import { useMeQuery } from '../../entities/session/api/session';
 import { useT } from '../../shared/i18n';
+import { stackColumns } from '../../shared/lib/stackColumns';
 import { useTradeHistoryColumns } from './useTradeHistoryColumns';
 
 export function TradeHistoryTable() {
@@ -13,6 +14,7 @@ export function TradeHistoryTable() {
   const t = useT();
   const columns = useTradeHistoryColumns();
   const isSuperAdmin = useMeQuery().data?.role === 'SUPERADMIN';
+  const isPhone = !Grid.useBreakpoint().sm;
 
   const { data: trades = [], isLoading } = useTradesQuery(filters);
 
@@ -82,14 +84,15 @@ export function TradeHistoryTable() {
       </Space>
 
       <Table<TradeDTO>
-        scroll={{ x: 'max-content' }}
+        className="table-stack"
+        scroll={isPhone ? undefined : { x: 'max-content' }}
         size="small"
         rowKey="id"
         loading={isLoading}
         dataSource={trades}
         pagination={{ pageSize: 15 }}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<><div>{t('trades.noData')}</div><div style={{ fontSize: 12 }}>{t('trades.noDataHint')}</div></>} /> }}
-        columns={columns}
+        columns={stackColumns(columns)}
       />
     </Card>
   );

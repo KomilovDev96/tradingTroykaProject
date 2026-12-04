@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Card, Empty, Table, Tag } from 'antd';
+import { Card, Empty, Grid, Table, Tag } from 'antd';
 import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO } from '../../entities/trade/model/types';
 import { AI_LONG, LONG_TERM, strategyNameKey, type StrategyId } from '../../entities/strategy/model/types';
 import { useMarketStore } from '../../entities/market/model/store';
 import { ClosePositionButton } from '../../features/close-position/ui/ClosePositionButton';
 import { useT } from '../../shared/i18n';
+import { stackColumns } from '../../shared/lib/stackColumns';
 
 function formatDuration(ms: number): string {
   const totalMinutes = Math.max(0, Math.floor(ms / 60000));
@@ -20,6 +21,7 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
   const currentPrice = useMarketStore((s) => s.output?.currentPrice ?? null);
   const [now, setNow] = useState(() => Date.now());
   const t = useT();
+  const isPhone = !Grid.useBreakpoint().sm;
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -29,13 +31,14 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
   return (
     <Card title={t('trades.open')}>
       <Table<TradeDTO>
-        scroll={{ x: 'max-content' }}
+        className="table-stack"
+        scroll={isPhone ? undefined : { x: 'max-content' }}
         size="small"
         rowKey="id"
         dataSource={trades}
         pagination={false}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<><div>{t('trades.noOpen')}</div><div style={{ fontSize: 12 }}>{t('trades.noOpenHint')}</div></>} /> }}
-        columns={[
+        columns={stackColumns<TradeDTO>([
           { title: t('trades.colSymbol'), dataIndex: 'symbol' },
           ...(strategy ? [] : [{ title: t('trades.colStrategy'), dataIndex: 'strategy', render: (s: string) => t(strategyNameKey(s)) }]),
           { title: t('trades.colDirection'), dataIndex: 'direction', render: (d: string) => <Tag color={d === 'BUY' ? 'success' : 'error'}>{d}</Tag> },
@@ -53,7 +56,7 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
           },
           { title: t('trades.colDuration'), render: (_, trade) => formatDuration(now - trade.confirmationTime) },
           { title: '', key: 'close', render: (_: unknown, trade: TradeDTO) => <ClosePositionButton strategy={trade.strategy as StrategyId} size="small" /> },
-        ]}
+        ])}
       />
     </Card>
   );

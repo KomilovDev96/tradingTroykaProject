@@ -259,7 +259,7 @@ export function AiLongPage() {
         }
       >
         <Space orientation="vertical" size={8} style={{ width: '100%' }}>
-          {!status.configured && <Alert type="error" showIcon title={t('aiLong.noKey')} />}
+          {!status.configured && <Alert type="warning" showIcon title={t('aiLong.noKey')} />}
           <Typography.Text type="secondary">{t('aiLong.description')}</Typography.Text>
           <Typography.Text strong>{stateText}</Typography.Text>
           {status.lastError && <Alert type="warning" showIcon title={status.lastError} />}

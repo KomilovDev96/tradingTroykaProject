@@ -16,6 +16,55 @@ body {
   box-sizing: border-box;
 }
 
+/* Very wide screens: keep content readable instead of stretching edge to edge. */
+.page {
+  max-width: 1600px;
+  margin-inline: auto;
+}
+.page.ant-space {
+  display: flex;
+}
+.page--narrow {
+  max-width: 960px;
+}
+
+/* Slightly larger text in dense tables and tags. */
+.ant-table-small {
+  font-size: 13px;
+}
+.ant-tag {
+  font-size: 13px;
+}
+
+/* Phones: a table row becomes a card, each cell labelled with its column. */
+@media (max-width: 575px) {
+  .table-stack .ant-table-thead {
+    display: none;
+  }
+  .table-stack .ant-table-tbody > tr:not(.ant-table-placeholder) {
+    display: block;
+    margin-bottom: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .table-stack .ant-table-tbody > tr:not(.ant-table-placeholder) > td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    text-align: right;
+    padding: 6px 12px !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  }
+  .table-stack .ant-table-tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    color: rgba(255, 255, 255, 0.6);
+    text-align: left;
+    flex-shrink: 0;
+  }
+}
+
 /* Tablet and phone: tighter gutters so content gets the width. */
 @media (max-width: 991px) {
   .page {
