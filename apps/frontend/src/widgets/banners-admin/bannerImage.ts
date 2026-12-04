@@ -2,6 +2,7 @@ import { BANNER_LIMITS } from '../../entities/banner/api/banners';
 
 const MAX_WIDTH = 1600;
 const MAX_SOURCE_BYTES = 12 * 1024 * 1024;
+const PASS_THROUGH = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 export class BannerImageError extends Error {
   readonly reason: 'bad' | 'big';
@@ -11,9 +12,21 @@ export class BannerImageError extends Error {
   }
 }
 
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new BannerImageError('bad'));
+    r.readAsDataURL(file);
+  });
+}
+
 /**
- * Resizes to at most 1600px wide and re-encodes as JPEG (0.85). If the result is still above the server's cap it
- * retries with lower quality and a smaller width, and gives up with a 'big' error if nothing fits.
+ * Prepares a banner picture, always keeping its aspect ratio (it is shown whole, never cropped).
+ * 1. A PNG/JPEG/WebP that is at most 1600px wide and already fits the server cap is sent as it is (no re-encoding, so
+ *    dark gradients keep their quality).
+ * 2. Otherwise it is scaled down to at most 1600px wide and encoded as WebP (falls back to JPEG where the browser
+ *    cannot encode WebP), retrying with lower quality / smaller width; 'big' if nothing fits the cap.
  */
 export async function bannerImageFromFile(file: File): Promise<string> {
   if (!file.type.startsWith('image/') || file.size > MAX_SOURCE_BYTES) throw new BannerImageError(file.type.startsWith('image/') ? 'big' : 'bad');
@@ -25,7 +38,11 @@ export async function bannerImageFromFile(file: File): Promise<string> {
       el.onerror = () => reject(new BannerImageError('bad'));
       el.src = url;
     });
-    for (const [width, quality] of [[MAX_WIDTH, 0.85], [MAX_WIDTH, 0.7], [1200, 0.7], [960, 0.65]] as const) {
+    if (PASS_THROUGH.has(file.type) && img.width <= MAX_WIDTH) {
+      const data = await readAsDataUrl(file);
+      if (data.length <= BANNER_LIMITS.imageChars) return data;
+    }
+    for (const [width, quality] of [[MAX_WIDTH, 0.9], [MAX_WIDTH, 0.8], [1200, 0.8], [960, 0.7]] as const) {
       const w = Math.min(width, img.width);
       const canvas = document.createElement('canvas');
       canvas.width = w;
@@ -35,7 +52,8 @@ export async function bannerImageFromFile(file: File): Promise<string> {
       ctx.fillStyle = '#050b1a'; // transparent PNGs flatten onto the page background, not black
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const data = canvas.toDataURL('image/jpeg', quality);
+      let data = canvas.toDataURL('image/webp', quality);
+      if (!data.startsWith('data:image/webp')) data = canvas.toDataURL('image/jpeg', quality); // no WebP encoder in this browser
       if (data.length <= BANNER_LIMITS.imageChars) return data;
     }
     throw new BannerImageError('big');

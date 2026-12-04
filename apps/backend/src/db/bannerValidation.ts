@@ -98,9 +98,9 @@ export function parseBannerInput(body: unknown, partial: boolean): Partial<Banne
   }
   if (out.startsAt && out.endsAt && out.startsAt > out.endsAt) return null;
 
-  // A button needs both a label and a link (or neither).
+  // A link alone makes the whole banner clickable; a button label needs a link to point to.
   if (!partial) {
-    if (Boolean(out.buttonLabel) !== Boolean(out.linkUrl)) return null;
+    if (out.buttonLabel && !out.linkUrl) return null;
   }
   return out;
 }

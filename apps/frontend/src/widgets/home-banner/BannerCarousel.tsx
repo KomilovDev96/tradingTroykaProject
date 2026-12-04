@@ -27,38 +27,41 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-/** One slide: picture, optional title/text and a button. `preview` renders the button inert (admin live preview). */
+/**
+ * One slide: the picture (never cropped: it is shown whole on a navy background), optional title/text and a button.
+ * A slide with only a picture renders no overlay at all (the text may be part of the picture). With a link the whole
+ * slide is clickable; the button is then just a label inside it. `preview` renders everything inert (admin preview).
+ */
 export function BannerSlide({ slide, active = true, preview = false }: { slide: SlideData; active?: boolean; preview?: boolean }) {
+  const t = useT();
   const link = parseBannerLink(slide.linkUrl);
   const hasText = Boolean(slide.title || slide.text || (slide.buttonLabel && link));
   const tab = active && !preview ? 0 : -1;
-  let button: React.ReactNode = null;
-  if (slide.buttonLabel && link) {
-    if (preview) button = <span className="home-btn">{slide.buttonLabel}</span>;
-    else if (link.kind === 'internal')
-      button = (
-        <Link to={link.to} className="home-btn" tabIndex={tab}>
-          {slide.buttonLabel}
-        </Link>
-      );
-    else
-      button = (
-        <a href={link.href} className="home-btn" target="_blank" rel="noopener noreferrer" tabIndex={tab}>
-          {slide.buttonLabel}
-        </a>
-      );
-  }
-  return (
-    <div className={`banner-slide${hasText ? ' banner-slide--text' : ''}`}>
-      <img className="banner-slide__img" src={slide.image} alt="" draggable={false} />
+  const className = `banner-slide${hasText ? ' banner-slide--text' : ''}${link && !preview ? ' banner-slide--link' : ''}`;
+  // The title is already on the slide as a heading; a picture-only slide needs a text alternative instead.
+  const content = (
+    <>
+      <img className="banner-slide__img" src={slide.image} alt={slide.title ? '' : t('home.bannerAlt')} draggable={false} />
       {hasText && (
         <div className="banner-slide__body">
           {slide.title && <h2 className="banner-slide__title">{slide.title}</h2>}
           {slide.text && <p className="banner-slide__text">{slide.text}</p>}
-          {button}
+          {slide.buttonLabel && link && <span className="home-btn">{slide.buttonLabel}</span>}
         </div>
       )}
-    </div>
+    </>
+  );
+  if (preview || !link) return <div className={className}>{content}</div>;
+  if (link.kind === 'internal')
+    return (
+      <Link to={link.to} className={className} tabIndex={tab}>
+        {content}
+      </Link>
+    );
+  return (
+    <a href={link.href} className={className} target="_blank" rel="noopener noreferrer" tabIndex={tab}>
+      {content}
+    </a>
   );
 }
 

@@ -130,7 +130,7 @@ export function BannerForm({ banner, onClose }: { banner: BannerDTO | 'new' | nu
           <Input.TextArea maxLength={BANNER_LIMITS.text} showCount autoSize={{ minRows: 2, maxRows: 4 }} />
         </Form.Item>
         <div className="banner-form-row">
-          <Form.Item name="buttonLabel" label={t('banners.fieldButton')} dependencies={['linkUrl']} rules={[({ getFieldValue }) => ({ validator: (_, v: string | undefined) => (getFieldValue('linkUrl')?.trim() && !v?.trim() ? Promise.reject(new Error(t('banners.buttonNeedsLabel'))) : Promise.resolve()) })]}>
+          <Form.Item name="buttonLabel" label={t('banners.fieldButton')}>
             <Input maxLength={BANNER_LIMITS.button} showCount />
           </Form.Item>
           <Form.Item
