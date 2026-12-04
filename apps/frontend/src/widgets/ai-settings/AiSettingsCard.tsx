@@ -4,6 +4,10 @@ import { useAiConfig, useDeleteAiKey, useSaveAiConfig, useTestAi, type AiConfigV
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT } from '../../shared/i18n';
 
+/** «По ключу»: just the project key — address, model and format are preset for doppitech.uz. */
+const KEY_PRESET = { baseUrl: 'https://doppitech.uz/api/v1/ai', model: 'auto', authStyle: 'bearer', protocol: 'openai' } as const;
+type Mode = 'key' | 'custom';
+
 interface FormValues {
   apiKey: string;
   baseUrl: string;
@@ -21,6 +25,7 @@ export function AiSettingsCard() {
   const deleteKey = useDeleteAiKey();
   const test = useTestAi();
   const [result, setResult] = useState<AiTestResult | null>(null);
+  const [mode, setMode] = useState<Mode>(config && config.baseUrl === KEY_PRESET.baseUrl && config.protocol === 'openai' ? 'key' : config && config.configured ? 'custom' : 'key');
   const [form] = Form.useForm<FormValues>();
 
   if (!config) return null;
@@ -29,7 +34,8 @@ export function AiSettingsCard() {
 
   const onSave = async (values: FormValues) => {
     try {
-      await save.mutateAsync({ apiKey: values.apiKey?.trim() || undefined, baseUrl: values.baseUrl ?? '', model: values.model, authStyle: values.authStyle, protocol: values.protocol });
+      const apiKey = values.apiKey?.trim() || undefined;
+      await save.mutateAsync(mode === 'key' ? { apiKey, ...KEY_PRESET } : { apiKey, baseUrl: values.baseUrl ?? '', model: values.model, authStyle: values.authStyle, protocol: values.protocol });
       form.setFieldValue('apiKey', '');
       setResult(null);
       message.success(t('aiSettings.saved'));
@@ -52,6 +58,15 @@ export function AiSettingsCard() {
         <Typography.Text type="secondary">
           {config.configured ? t('aiSettings.current').replace('{key}', config.apiKeyMask ?? '') : t('aiSettings.noKey')}
         </Typography.Text>
+        <Segmented
+          value={mode}
+          onChange={(v) => setMode(v as Mode)}
+          options={[
+            { value: 'key', label: t('aiSettings.modeKey') },
+            { value: 'custom', label: t('aiSettings.modeCustom') },
+          ]}
+        />
+        {mode === 'key' && <Typography.Text type="secondary">{t('aiSettings.modeKeyHint')}</Typography.Text>}
         <Form
           form={form}
           layout="vertical"
@@ -61,6 +76,11 @@ export function AiSettingsCard() {
             if (changed.protocol === 'openai') form.setFieldValue('authStyle', 'bearer');
           }}
         >
+          <Form.Item name="apiKey" label={t('aiSettings.apiKey')} extra={t('aiSettings.apiKeyHint')}>
+            <Input.Password autoComplete="off" placeholder={config.apiKeyMask ?? ''} />
+          </Form.Item>
+          {mode === 'custom' && (
+            <>
           <Form.Item name="protocol" label={t('aiSettings.protocol')} extra={t('aiSettings.protocolHint')}>
             <Segmented
               options={[
@@ -68,9 +88,6 @@ export function AiSettingsCard() {
                 { value: 'openai', label: 'OpenAI (doppitech.uz)' },
               ]}
             />
-          </Form.Item>
-          <Form.Item name="apiKey" label={t('aiSettings.apiKey')} extra={t('aiSettings.apiKeyHint')}>
-            <Input.Password autoComplete="off" placeholder={config.apiKeyMask ?? ''} />
           </Form.Item>
           <Form.Item name="baseUrl" label={t('aiSettings.baseUrl')} extra={t('aiSettings.baseUrlHint')}>
             <Input autoComplete="off" placeholder="https://api.anthropic.com" />
@@ -86,6 +103,8 @@ export function AiSettingsCard() {
               ]}
             />
           </Form.Item>
+            </>
+          )}
           <Space wrap>
             <Button type="primary" htmlType="submit" loading={save.isPending}>
               {t('aiSettings.save')}
