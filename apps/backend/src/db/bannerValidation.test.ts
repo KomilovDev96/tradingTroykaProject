@@ -50,6 +50,9 @@ assert.equal(parseBannerInput({ image: IMG, startsAt: 'garbage' }, false), null)
 assert.equal(parseBannerInput({ image: IMG, active: 'yes' }, false), null);
 assert.equal(parseBannerInput([], false), null);
 
+assert.ok(parseBannerInput({ image: '/banners/default-globe.svg' }, false));
+for (const bad of ['/banners/../x.svg', '/banners/a/b.svg', '//evil.com/a.svg', '/other/a.svg', '/banners/a.html']) assert.equal(parseBannerInput({ image: bad }, false), null, bad);
+
 // PATCH leaves absent fields alone.
 assert.deepEqual(parseBannerInput({ active: false }, true), { active: false });
 assert.equal(parseBannerInput({ linkUrl: '//evil.com' }, true), null);

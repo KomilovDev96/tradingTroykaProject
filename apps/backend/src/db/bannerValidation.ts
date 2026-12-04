@@ -8,6 +8,10 @@ const LINK_MAX = 300;
 /** Cap on the data URL (≈ 450 KB of image). The JSON body limit for /api/banners is set above this. */
 export const IMAGE_MAX = 600_000;
 const IMAGE_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+/** Bundled artwork served by the frontend (public/banners), e.g. the opt-in example banners. */
+const STATIC_IMAGE_RE = /^\/banners\/[A-Za-z0-9._-]{1,80}\.(svg|png|jpe?g|webp)$/;
+export const isValidBannerImage = (v: unknown): v is string =>
+  typeof v === 'string' && (STATIC_IMAGE_RE.test(v) || (v.length <= IMAGE_MAX && IMAGE_RE.test(v)));
 
 /**
  * A banner link is either an app-relative path ("/strategies", never "//host" or "/\host") or an http(s) URL.
@@ -76,7 +80,7 @@ export function parseBannerInput(body: unknown, partial: boolean): Partial<Banne
   } else if (!partial) out.linkUrl = '';
 
   if (b.image !== undefined) {
-    if (typeof b.image !== 'string' || b.image.length > IMAGE_MAX || !IMAGE_RE.test(b.image)) return null;
+    if (!isValidBannerImage(b.image)) return null;
     out.image = b.image;
   } else if (!partial) return null; // a banner without a picture makes no sense
 
