@@ -9,6 +9,8 @@ order**. Positions are virtual: the app tracks entry, stop loss, targets and P&L
 
 Live at https://brokerkillers.uz.
 
+📖 **How each strategy works, why, and where to tune it (in Russian): [docs/STRATEGIES.md](docs/STRATEGIES.md).**
+
 ## Status
 
 - ✅ **Phase 1 — real-time engine + dashboard**: `strategyEngine` (pure, framework-free, 23 unit
