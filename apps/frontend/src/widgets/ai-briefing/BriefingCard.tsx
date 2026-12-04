@@ -1,8 +1,9 @@
-import { App, Button, Card, Collapse, List, Space, Tag, Typography } from 'antd';
+import { App, Button, Card, Collapse, Space, Tag, Typography } from 'antd';
 import { useAiBriefing, useRefreshAiBriefing } from '../../entities/ai/api/ai';
 import { useMarketStore } from '../../entities/market/model/store';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { formatTime } from '../../shared/lib/time';
+import { ItemList } from '../../shared/ui/ItemList';
 
 const BIAS_COLOR = { bullish: 'success', bearish: 'error', neutral: 'default' } as const;
 const ADVICE_COLOR = { normal: 'success', cautious: 'warning', 'no-trade': 'error' } as const;
@@ -68,12 +69,12 @@ export function BriefingCard({ showLists = true }: { showLists?: boolean }) {
               key: 'events',
               label: `${t('briefing.events')} (${data?.events.length ?? 0})`,
               children: (
-                <List
+                <ItemList
                   size="small"
-                  dataSource={data?.events ?? []}
-                  locale={{ emptyText: t('briefing.noEvents') }}
+                  items={data?.events ?? []}
+                  rowKey={(e) => `${e.time}-${e.title}`}
+                  emptyText={t('briefing.noEvents')}
                   renderItem={(e) => (
-                    <List.Item>
                       <Space wrap>
                         <Tag color={e.impact === 'High' ? 'error' : 'warning'}>{e.impact}</Tag>
                         <Typography.Text type="secondary">{formatTime(e.time, timezone)}</Typography.Text>
@@ -81,7 +82,6 @@ export function BriefingCard({ showLists = true }: { showLists?: boolean }) {
                         {e.forecast && <Typography.Text type="secondary">{t('briefing.forecast')} {e.forecast}</Typography.Text>}
                         {e.previous && <Typography.Text type="secondary">{t('briefing.previous')} {e.previous}</Typography.Text>}
                       </Space>
-                    </List.Item>
                   )}
                 />
               ),
@@ -90,18 +90,17 @@ export function BriefingCard({ showLists = true }: { showLists?: boolean }) {
               key: 'headlines',
               label: `${t('briefing.headlinesList')} (${data?.headlines.length ?? 0})`,
               children: (
-                <List
+                <ItemList
                   size="small"
-                  dataSource={data?.headlines ?? []}
-                  locale={{ emptyText: t('briefing.noHeadlines') }}
+                  items={data?.headlines ?? []}
+                  rowKey={(h) => `${h.time}-${h.title}`}
+                  emptyText={t('briefing.noHeadlines')}
                   renderItem={(h) => (
-                    <List.Item>
                       <Space wrap>
                         <Typography.Text type="secondary">{formatTime(h.time, timezone)}</Typography.Text>
                         <Tag>{h.source}</Tag>
                         <Typography.Text>{h.title}</Typography.Text>
                       </Space>
-                    </List.Item>
                   )}
                 />
               ),

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { App, Avatar, Button, Card, Form, Input, List, Modal, Popconfirm, Select, Space, Typography } from 'antd';
+import { App, Avatar, Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Typography } from 'antd';
 import {
   useAuthorsQuery,
   useCreateAuthor,
@@ -11,6 +11,7 @@ import {
 } from '../../entities/author/api/authors';
 import { CATALOG } from '../../entities/strategy/model/catalog';
 import { useT } from '../../shared/i18n';
+import { ItemList } from '../../shared/ui/ItemList';
 
 const initials = (name: string) => name.trim().slice(0, 2).toUpperCase() || '?';
 
@@ -151,33 +152,33 @@ export function AuthorsCard() {
       }
     >
       <Typography.Paragraph type="secondary">{t('authors.hint')}</Typography.Paragraph>
-      <List
+      <ItemList
         loading={isLoading}
-        locale={{ emptyText: t('authors.empty') }}
-        dataSource={authors}
+        emptyText={t('authors.empty')}
+        items={authors}
+        rowKey={(a) => a.id}
+        renderActions={(a) => (
+          <Space>
+            <Button size="small" onClick={() => setEditing(a)}>
+              {t('authors.edit')}
+            </Button>
+            <Popconfirm title={t('authors.deleteConfirm')} onConfirm={() => remove.mutate(a.id)}>
+              <Button size="small" danger>
+                {t('authors.delete')}
+              </Button>
+            </Popconfirm>
+          </Space>
+        )}
         renderItem={(a) => (
-          <List.Item
-            actions={[
-              <Button key="e" size="small" onClick={() => setEditing(a)}>
-                {t('authors.edit')}
-              </Button>,
-              <Popconfirm key="d" title={t('authors.deleteConfirm')} onConfirm={() => remove.mutate(a.id)}>
-                <Button size="small" danger>
-                  {t('authors.delete')}
-                </Button>
-              </Popconfirm>,
-            ]}
-          >
-            <List.Item.Meta
-              avatar={
-                <Avatar size={44} src={a.avatar ?? undefined} style={{ background: a.color, fontWeight: 700 }}>
-                  {initials(a.name)}
-                </Avatar>
-              }
-              title={a.name}
-              description={a.bio}
-            />
-          </List.Item>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <Avatar size={44} src={a.avatar ?? undefined} style={{ background: a.color, fontWeight: 700, flexShrink: 0 }}>
+              {initials(a.name)}
+            </Avatar>
+            <div style={{ minWidth: 0 }}>
+              <Typography.Text strong style={{ display: 'block' }}>{a.name}</Typography.Text>
+              <Typography.Text type="secondary">{a.bio}</Typography.Text>
+            </div>
+          </div>
         )}
       />
       <Typography.Title level={5} style={{ marginTop: 16 }}>

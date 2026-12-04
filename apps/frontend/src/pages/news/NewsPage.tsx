@@ -1,4 +1,4 @@
-import { Card, Col, Empty, Input, List, Row, Select, Space, Tag, Typography } from 'antd';
+import { Card, Col, Empty, Input, Row, Select, Space, Tag, Typography } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { useNews } from '../../entities/news/api/news';
 import { useMarketStore } from '../../entities/market/model/store';
@@ -7,6 +7,7 @@ import { TelegramCard } from '../../widgets/telegram-settings/TelegramCard';
 import { useT } from '../../shared/i18n';
 import { PageTitle } from '../../shared/ui/PageTitle';
 import { formatTime } from '../../shared/lib/time';
+import { ItemList } from '../../shared/ui/ItemList';
 
 /** News, the economic calendar and the Telegram bot — for the super admin. */
 export function NewsPage() {
@@ -43,19 +44,18 @@ export function NewsPage() {
               </Space>
             }
           >
-            <List
+            <ItemList
               size="small"
-              dataSource={headlines}
-              locale={{ emptyText: <Empty description={t('briefing.noHeadlines')} /> }}
-              pagination={{ pageSize: 15, hideOnSinglePage: true, showSizeChanger: false }}
+              items={headlines}
+              rowKey={(h) => `${h.time}-${h.title}`}
+              emptyText={<Empty description={t('briefing.noHeadlines')} />}
+              pagination={{ pageSize: 15, hideOnSinglePage: true }}
               renderItem={(h) => (
-                <List.Item>
-                  <Space wrap>
-                    <Typography.Text type="secondary">{formatTime(h.time, timezone)}</Typography.Text>
-                    <Tag>{h.source}</Tag>
-                    <Typography.Text>{h.title}</Typography.Text>
-                  </Space>
-                </List.Item>
+                <Space wrap>
+                  <Typography.Text type="secondary">{formatTime(h.time, timezone)}</Typography.Text>
+                  <Tag>{h.source}</Tag>
+                  <Typography.Text>{h.title}</Typography.Text>
+                </Space>
               )}
             />
             <Typography.Text type="secondary">{t('news.sourcesNote')}</Typography.Text>
@@ -63,12 +63,13 @@ export function NewsPage() {
         </Col>
         <Col xs={24} xl={9}>
           <Card title={`${t('briefing.events')} (${data?.events.length ?? 0})`}>
-            <List
+            <ItemList
               size="small"
-              dataSource={data?.events ?? []}
-              locale={{ emptyText: t('briefing.noEvents') }}
+              items={data?.events ?? []}
+              rowKey={(e) => `${e.time}-${e.title}`}
+              emptyText={t('briefing.noEvents')}
+              itemStyle={(e) => ({ opacity: e.time < now ? 0.5 : 1 })}
               renderItem={(e) => (
-                <List.Item style={{ opacity: e.time < now ? 0.5 : 1 }}>
                   <Space orientation="vertical" size={2}>
                     <Space wrap>
                       <Tag color={e.impact === 'High' ? 'error' : 'warning'}>{e.impact}</Tag>
@@ -80,7 +81,6 @@ export function NewsPage() {
                       {e.previous ? ` · ${t('briefing.previous')} ${e.previous}` : ''}
                     </Typography.Text>
                   </Space>
-                </List.Item>
               )}
             />
           </Card>

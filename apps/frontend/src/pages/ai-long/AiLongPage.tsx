@@ -1,4 +1,4 @@
-import { Alert, App, Button, Card, Col, Descriptions, List, Popconfirm, Row, Space, Statistic, Switch, Tag, Timeline, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, Descriptions, Popconfirm, Row, Space, Statistic, Switch, Tag, Timeline, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMarketStore } from '../../entities/market/model/store';
@@ -21,6 +21,7 @@ import { TradingChart, type ChartLevel } from '../../widgets/trading-chart/Tradi
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT, type TranslationKey } from '../../shared/i18n';
 import { formatTime } from '../../shared/lib/time';
+import { ItemList } from '../../shared/ui/ItemList';
 
 const fmt = (value: number | null | undefined) => (value === null || value === undefined ? '—' : value.toFixed(2));
 const signed = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(2)}`;
@@ -115,12 +116,13 @@ function PlansHistory() {
   const { data, isFetching } = useAiLongPlans(page, PAGE_SIZE);
   return (
     <Card title={t('aiLong.plansHistory')}>
-      <List
+      <ItemList
         loading={isFetching && !data}
-        dataSource={data?.items ?? []}
-        locale={{ emptyText: t('aiLong.noPlans') }}
+        items={data?.items ?? []}
+        rowKey={(plan) => plan.id}
+        emptyText={t('aiLong.noPlans')}
         renderItem={(plan) => (
-          <List.Item key={plan.id}>
+          <>
             <Space orientation="vertical" size={8} style={{ width: '100%' }}>
               <Space wrap>
                 <Tag color={plan.direction === 'BUY' ? 'success' : 'error'}>{plan.direction}</Tag>
@@ -134,9 +136,9 @@ function PlansHistory() {
               </Space>
               <PlanDetails plan={plan} />
             </Space>
-          </List.Item>
+          </>
         )}
-        pagination={{ current: page, pageSize: PAGE_SIZE, total: data?.total ?? 0, showSizeChanger: false, hideOnSinglePage: true, onChange: setPage, showTotal: (n) => `${t('ai.total')}: ${n}` }}
+        pagination={{ current: page, pageSize: PAGE_SIZE, total: data?.total ?? 0, hideOnSinglePage: true, onChange: setPage, showTotal: (n) => `${t('ai.total')}: ${n}` }}
       />
     </Card>
   );
@@ -174,16 +176,13 @@ function AnalysesHistory({ latestId }: { latestId: string | null }) {
   }, [latestId, queryClient]);
   return (
     <Card title={t('aiLong.analysesHistory')}>
-      <List
+      <ItemList
         loading={isFetching && !data}
-        dataSource={data?.items ?? []}
-        locale={{ emptyText: t('ai.noAnalysis') }}
-        renderItem={(item) => (
-          <List.Item key={item.id}>
-            <AnalysisRow item={item} />
-          </List.Item>
-        )}
-        pagination={{ current: page, pageSize: 10, total: data?.total ?? 0, showSizeChanger: false, hideOnSinglePage: true, onChange: setPage, showTotal: (n) => `${t('ai.total')}: ${n}` }}
+        items={data?.items ?? []}
+        rowKey={(item) => item.id}
+        emptyText={t('ai.noAnalysis')}
+        renderItem={(item) => <AnalysisRow item={item} />}
+        pagination={{ current: page, pageSize: 10, total: data?.total ?? 0, hideOnSinglePage: true, onChange: setPage, showTotal: (n) => `${t('ai.total')}: ${n}` }}
       />
     </Card>
   );

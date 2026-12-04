@@ -1,4 +1,4 @@
-import { Alert, App, Button, Card, Checkbox, Form, Input, List, Popconfirm, Space, Switch, Typography } from 'antd';
+import { Alert, App, Button, Card, Checkbox, Form, Input, Popconfirm, Space, Switch, Typography } from 'antd';
 import { useState } from 'react';
 import {
   useDeleteTelegramToken,
@@ -12,6 +12,7 @@ import { useMarketStore } from '../../entities/market/model/store';
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT } from '../../shared/i18n';
 import { formatTime } from '../../shared/lib/time';
+import { ItemList } from '../../shared/ui/ItemList';
 
 interface FormValues {
   token: string;
@@ -116,25 +117,23 @@ export function TelegramCard() {
           </Space>
         </Form>
         {chats && (
-          <List
+          <ItemList
             size="small"
             header={t('telegram.foundChats')}
             bordered
-            dataSource={chats}
-            locale={{ emptyText: t('telegram.noChats') }}
+            items={chats}
+            rowKey={(chat) => chat.id}
+            emptyText={t('telegram.noChats')}
+            renderActions={(chat) => (
+              <Button size="small" onClick={() => form.setFieldValue('chatId', chat.id)}>
+                {t('telegram.useChat')}
+              </Button>
+            )}
             renderItem={(chat) => (
-              <List.Item
-                actions={[
-                  <Button key="use" size="small" onClick={() => form.setFieldValue('chatId', chat.id)}>
-                    {t('telegram.useChat')}
-                  </Button>,
-                ]}
-              >
-                <Space wrap>
-                  <Typography.Text strong>{chat.title}</Typography.Text>
-                  <Typography.Text type="secondary">{chat.type} · {chat.id}</Typography.Text>
-                </Space>
-              </List.Item>
+              <Space wrap>
+                <Typography.Text strong>{chat.title}</Typography.Text>
+                <Typography.Text type="secondary">{chat.type} · {chat.id}</Typography.Text>
+              </Space>
             )}
           />
         )}

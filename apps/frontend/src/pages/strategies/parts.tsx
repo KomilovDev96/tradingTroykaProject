@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Card, Col, Empty, List, Row, Statistic, Tag, Typography } from 'antd';
+import { Card, Col, Empty, Row, Statistic, Tag, Typography } from 'antd';
 import { useMarketStore } from '../../entities/market/model/store';
 import type { StrategyId } from '../../entities/strategy/model/types';
 import { useTradesQuery } from '../../entities/trade/api/queries';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { formatDateTime } from '../../shared/lib/time';
 import { fmt } from './format';
+import { ItemList } from '../../shared/ui/ItemList';
 
 export interface Stat {
   label: string;
@@ -43,13 +44,14 @@ export function PlanLadder({ entry, rows }: { entry: number | null; rows: PlanRo
   const t = useT();
   const visible = rows.filter((r) => r.price !== null);
   return (
-    <List
+    <ItemList
       size="small"
-      dataSource={visible}
+      items={visible}
+      rowKey={(r) => r.label}
       renderItem={(r) => {
         const diff = entry !== null && r.price !== null ? r.price - entry : null;
         return (
-          <List.Item style={{ gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
               <span style={{ width: 10, height: 10, borderRadius: 5, background: r.color, flexShrink: 0 }} />
               <Typography.Text strong>{r.label}</Typography.Text>
@@ -66,7 +68,7 @@ export function PlanLadder({ entry, rows }: { entry: number | null; rows: PlanRo
                 </Typography.Text>
               )}
             </span>
-          </List.Item>
+          </div>
         );
       }}
     />
@@ -99,11 +101,12 @@ export function RecentTrades({ strategy }: { strategy: StrategyId }) {
       {closed.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('strat.e.noRecent')} />
       ) : (
-        <List
+        <ItemList
           size="small"
-          dataSource={closed}
+          items={closed}
+          rowKey={(x) => x.id}
           renderItem={(x) => (
-            <List.Item style={{ gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span>
                 <Tag color={x.direction === 'BUY' ? 'success' : 'error'}>{x.direction}</Tag>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -114,7 +117,7 @@ export function RecentTrades({ strategy }: { strategy: StrategyId }) {
                 {(x.pnlPoints ?? 0) >= 0 ? '+' : ''}
                 {fmt(x.pnlPoints)}
               </Typography.Text>
-            </List.Item>
+            </div>
           )}
         />
       )}

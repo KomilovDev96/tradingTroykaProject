@@ -1,4 +1,4 @@
-import { Alert, App, Button, Card, Col, Descriptions, List, Progress, Row, Segmented, Space, Statistic, Switch, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, Descriptions, Progress, Row, Segmented, Space, Statistic, Switch, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMarketStore } from '../../entities/market/model/store';
@@ -13,6 +13,7 @@ import { useAiAnalyses, useAiClosePosition, useAiToggle, useAiStatus, type AiAna
 import { formatTime } from '../../shared/lib/time';
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT } from '../../shared/i18n';
+import { ItemList } from '../../shared/ui/ItemList';
 
 const fmt = (value: number | null | undefined) => (value === null || value === undefined ? '—' : value.toFixed(2));
 const fmtInt = (value: number) => value.toLocaleString('ru-RU');
@@ -132,20 +133,16 @@ function AnalysisHistory({ latestId }: { latestId: string | null }) {
         />
       }
     >
-      <List
+      <ItemList
         loading={isFetching && !data}
-        dataSource={data?.items ?? []}
-        locale={{ emptyText: t('ai.noAnalysis') }}
-        renderItem={(item) => (
-          <List.Item key={item.id}>
-            <AnalysisBlock item={item} />
-          </List.Item>
-        )}
+        items={data?.items ?? []}
+        rowKey={(item) => item.id}
+        emptyText={t('ai.noAnalysis')}
+        renderItem={(item) => <AnalysisBlock item={item} />}
         pagination={{
           current: page,
           pageSize: PAGE_SIZE,
           total: data?.total ?? 0,
-          showSizeChanger: false,
           hideOnSinglePage: true,
           onChange: setPage,
           showTotal: (total) => `${t('ai.total')}: ${total}`,
