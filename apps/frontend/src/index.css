@@ -742,3 +742,60 @@ h1.ant-typography, h2.ant-typography, h3.ant-typography, h4.ant-typography,
     animation: fade-up 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
 }
+
+/* ---------- Phones / small tablets: touch targets and no sideways page scroll ---------- */
+html, body {
+  overflow-x: hidden;
+}
+@media (max-width: 767px) {
+  .ant-btn:not(.ant-btn-sm):not(.ant-btn-link),
+  .ant-btn-sm {
+    min-height: 44px;
+  }
+  .ant-input, .ant-input-affix-wrapper, .ant-select-single .ant-select-selector, .ant-input-search .ant-btn {
+    min-height: 44px;
+  }
+  .ant-select-single:not(.ant-select-customize-input) .ant-select-selector {
+    align-items: center;
+  }
+  .ant-select-small .ant-select-selector {
+    min-height: 44px !important;
+  }
+  .ant-segmented .ant-segmented-item-label {
+    min-height: 40px;
+    line-height: 40px;
+    padding-inline: 14px;
+  }
+  .ant-menu-dark .ant-menu-item {
+    min-height: 44px;
+    line-height: 44px;
+  }
+  .ant-tabs .ant-tabs-tab {
+    min-height: 44px;
+  }
+  .chip {
+    height: 44px;
+  }
+  .author-head {
+    min-height: 48px;
+  }
+  .ant-pagination .ant-pagination-item, .ant-pagination .ant-pagination-prev, .ant-pagination .ant-pagination-next {
+    min-width: 40px;
+    height: 40px;
+    line-height: 38px;
+  }
+  .ant-card, .ant-table-wrapper, .ant-tabs, .page {
+    max-width: 100%;
+  }
+  .ant-table-wrapper .ant-table-content {
+    overflow-x: auto;
+  }
+}
+@media (max-width: 767px) {
+  .ant-segmented .ant-segmented-item-label { min-height: 44px; line-height: 44px; }
+  .ant-pagination .ant-pagination-item, .ant-pagination .ant-pagination-prev, .ant-pagination .ant-pagination-next {
+    min-width: 44px; height: 44px; line-height: 42px;
+  }
+  .ant-pagination .ant-pagination-item-link { height: 44px; min-width: 44px; }
+  .page > a, .page > .ant-space-item > a { display: inline-flex; align-items: center; min-height: 44px; }
+}

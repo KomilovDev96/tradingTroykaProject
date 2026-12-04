@@ -48,7 +48,7 @@ export function Layout() {
   const isPhone = !screens.sm;
 
   const logo = (
-    <Link to="/" aria-label={t('app.name')} style={{ display: 'flex', alignItems: 'center', flexShrink: 0, height: 42, maxWidth: isPhone ? 150 : 190 }}>
+    <Link to="/" aria-label={t('app.name')} style={{ display: 'flex', alignItems: 'center', flexShrink: 0, height: 44, maxWidth: isPhone ? 150 : 190 }}>
       <img
         src="/brand/bkx-signals-logo.png"
         alt={t('app.name')}

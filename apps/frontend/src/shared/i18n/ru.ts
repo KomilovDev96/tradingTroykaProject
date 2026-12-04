@@ -611,6 +611,20 @@ export const ru = {
   'auth.optional': "необязательно",
   'error.LOGIN_INVALID': "Логин: 3–32 символа, латинские буквы, цифры, . _ -",
   'error.LOGIN_TAKEN': "Этот логин уже занят",
+  'tgapp.title': "Telegram Mini App",
+  'tgapp.intro': "Пользователи открывают сайт прямо из бота и входят автоматически через Telegram — без логина и пароля.",
+  'tgapp.disabled': "На сервере не задан TELEGRAM_BOT_TOKEN — автоматический вход выключен. Добавьте токен бота в .env бэкенда и перезапустите сервер.",
+  'tgapp.urlLabel': "Ссылка для BotFather (URL Mini App)",
+  'tgapp.botLinkLabel': "Прямая ссылка на Mini App",
+  'tgapp.copy': "Копировать",
+  'tgapp.copied': "Ссылка скопирована",
+  'tgapp.copyFailed': "Не удалось скопировать — выделите и скопируйте вручную",
+  'tgapp.stepsTitle': "Как подключить в BotFather",
+  'tgapp.step1': "Откройте @BotFather и отправьте /newapp, выберите своего бота (или /mybots → бот → Bot Settings → Menu Button).",
+  'tgapp.step2': "Для /newapp: введите название и описание, затем в поле Web App URL вставьте ссылку выше. Для кнопки меню: /setmenubutton → бот → вставьте ссылку выше → задайте название кнопки.",
+  'tgapp.step3': "Добавьте токен бота в .env бэкенда: TELEGRAM_BOT_TOKEN=... (и по желанию TELEGRAM_BOT_USERNAME=имя_бота без @), перезапустите сервер.",
+  'tgapp.step4': "Откройте бота в Telegram и нажмите кнопку меню — вход выполнится автоматически.",
+  'tgapp.note': "Новый пользователь Telegram получает обычный аккаунт (не админ). Чтобы привязать существующий аккаунт, пользователь входит в него и привязывает Telegram.",
 } as const;
 
 export type TranslationKey = keyof typeof ru;

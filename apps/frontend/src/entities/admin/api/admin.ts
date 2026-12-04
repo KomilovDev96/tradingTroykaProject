@@ -92,3 +92,13 @@ export const useUpdateUser = () =>
   useAdminMutation(({ id, ...input }: Partial<UserInput> & { id: string }) => sendJson('PATCH', `/api/admin/users/${id}`, input));
 export const useDeleteUser = () => useAdminMutation((id: string) => sendJson('DELETE', `/api/admin/users/${id}`));
 export const useResolveResetRequest = () => useAdminMutation((id: string) => postJson(`/api/admin/reset-requests/${id}/resolve`));
+
+export interface TelegramMiniAppInfo {
+  /** TELEGRAM_BOT_TOKEN is set on the server. */
+  enabled: boolean;
+  botUsername: string | null;
+}
+
+export function useTelegramMiniAppInfo() {
+  return useQuery({ queryKey: [ADMIN_KEY, 'telegram-miniapp'], queryFn: () => getJson<TelegramMiniAppInfo>('/api/admin/telegram-miniapp') });
+}

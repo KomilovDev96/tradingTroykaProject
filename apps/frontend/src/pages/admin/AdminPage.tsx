@@ -4,6 +4,7 @@ import { useAdminDashboard, type AdminUser } from '../../entities/admin/api/admi
 import { AdminOverviewCards } from '../../widgets/admin/AdminOverviewCards';
 import { AuthorsCard } from '../../widgets/authors-admin/AuthorsCard';
 import { ResetRequestsCard } from '../../widgets/admin/ResetRequestsCard';
+import { TelegramMiniAppCard } from '../../widgets/admin/TelegramMiniAppCard';
 import { UserDetailDrawer } from '../../widgets/admin/UserDetailDrawer';
 import { UserFormModal } from '../../widgets/admin/UserFormModal';
 import { UsersTable } from '../../widgets/admin/UsersTable';
@@ -37,6 +38,7 @@ export function AdminPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
                   <AdminOverviewCards overview={data?.overview} loading={isLoading} />
                   <ResetRequestsCard onSetPassword={openEditById} />
+                  <TelegramMiniAppCard />
                 </div>
               ),
             },

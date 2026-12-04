@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, getJson, postJson } from '../../../shared/api/httpClient';
+import { getTelegramInitData } from '../../../shared/telegram/miniApp';
 
 export interface Account {
   id: string;
@@ -17,6 +18,17 @@ export function homePathFor(account: Account): string {
   return account.role === 'SUPERADMIN' ? '/admin' : '/strategies';
 }
 
+/** Inside the Telegram Mini App: sign in with the signed initData before the login page is ever shown. Any failure = the normal form. */
+async function signInThroughTelegram(): Promise<Account | null> {
+  const initData = getTelegramInitData();
+  if (!initData) return null;
+  try {
+    return (await postJson<{ account: Account }>('/api/auth/telegram', { initData })).account;
+  } catch {
+    return null;
+  }
+}
+
 export const ME_QUERY_KEY = ['me'] as const;
 
 /** `null` = not signed in (401), never an error state. */
@@ -27,7 +39,7 @@ export function useMeQuery() {
       try {
         return (await getJson<{ account: Account }>('/api/auth/me')).account;
       } catch (err) {
-        if (err instanceof ApiError && err.status === 401) return null;
+        if (err instanceof ApiError && err.status === 401) return await signInThroughTelegram();
         throw err;
       }
     },
