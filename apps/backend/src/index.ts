@@ -8,7 +8,8 @@ import { LongTermRunner } from './engine/longTermRunner';
 import { startCalendar } from './marketdata/calendar';
 import { loadAiConfig } from './ai/aiConfig';
 import { AiRunner } from './engine/aiRunner';
-import { AI_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY } from './strategies';
+import { AiLongRunner } from './engine/aiLongRunner';
+import { AI_LONG_STRATEGY, AI_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY } from './strategies';
 import { fetchCandles, streamPrices } from './marketdata/derivClient';
 import { createApp } from './server';
 
@@ -59,9 +60,18 @@ async function main() {
     () => hub?.broadcast({ type: 'trades-changed' }),
   );
 
+  const aiLongRunner = new AiLongRunner(
+    { userId, symbol: env.instrument, strategy: AI_LONG_STRATEGY, timeframe: '4h' },
+    { m5: () => runner.candleStore.getCandles(), h1: () => longTermRunner.candleStore.getCandles() },
+    () => hub?.broadcast({ type: 'trades-changed' }),
+  );
+
   await loadAiConfig();
   startCalendar();
   await aiRunner.loadFromDb();
+  // The long-term module needs H4/daily history; if Deriv is unreachable it starts empty and loads on the first review.
+  await aiLongRunner.loadData().catch((err) => console.error('[ai-long] Initial data load failed:', err));
+  await aiLongRunner.loadFromDb();
 
   // Section 46: restore an open position across backend restarts from Postgres, not memory.
   // Only positions someone actually holds (legacy rows without an account are closed by migration).
@@ -138,7 +148,7 @@ async function main() {
   await joinSuperAdmins(openTrade);
   await joinSuperAdmins(openLongTerm);
 
-  const app = createApp(runner, longTermRunner, aiRunner);
+  const app = createApp(runner, longTermRunner, aiRunner, aiLongRunner);
   hub = app.hub;
 
   app.httpServer.listen(env.port, () => {
@@ -176,6 +186,7 @@ async function main() {
       void runner.tick(tick.price, tick.time);
       void longTermRunner.tick(tick.price, tick.time);
       void aiRunner.tick(tick.price, tick.time);
+      void aiLongRunner.tick(tick.price, tick.time);
     },
     (err) => console.error('[troyka] Price stream error (will retry):', err.message),
   );

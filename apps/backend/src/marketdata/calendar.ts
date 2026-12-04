@@ -80,9 +80,9 @@ export function newsBlackout(now: number, before = 20, after = 15): Blackout | n
   return null;
 }
 
-export function formatEvents(now: number): string {
-  const list = eventsAround(now, 3, 24);
-  if (list.length === 0) return 'Economic calendar: no high/medium USD events in the next 24h (or the calendar is unavailable).';
+export function formatEvents(now: number, aheadHours = 24): string {
+  const list = eventsAround(now, 3, aheadHours);
+  if (list.length === 0) return `Economic calendar: no high/medium USD events in the next ${aheadHours}h (or the calendar is unavailable).`;
   const rows = list.map((e) => {
     const min = Math.round((e.time - now) / 60_000);
     const when = min >= 0 ? `in ${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}m` : `${Math.floor(-min / 60)}h${String(-min % 60).padStart(2, '0')}m ago`;

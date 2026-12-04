@@ -38,17 +38,21 @@ function toRecord(row: Awaited<ReturnType<typeof prisma.aiAnalysis.findFirstOrTh
   };
 }
 
-export async function saveAiAnalysis(params: Omit<AiAnalysisRecord, 'id' | 'time'> & { symbol: string; model: string; price: number | null }): Promise<AiAnalysisRecord> {
-  const { symbol, model, price, ...rest } = params;
+export const AI_SCALP = 'AI';
+
+export async function saveAiAnalysis(
+  params: Omit<AiAnalysisRecord, 'id' | 'time'> & { symbol: string; model: string; price: number | null; strategy?: string },
+): Promise<AiAnalysisRecord> {
+  const { symbol, model, price, strategy = AI_SCALP, ...rest } = params;
   const row = await prisma.aiAnalysis.create({
-    data: { symbol, model, price, decision: rest.decision, analysis: rest.analysis, entry: rest.entry, stopLoss: rest.stopLoss, takeProfit: rest.takeProfit, rejected: rest.rejected, setup: rest.setup, confidence: rest.confidence, signalId: rest.signalId, inputTokens: rest.inputTokens, outputTokens: rest.outputTokens, costUsd: rest.costUsd },
+    data: { symbol, model, price, strategy, decision: rest.decision, analysis: rest.analysis, entry: rest.entry, stopLoss: rest.stopLoss, takeProfit: rest.takeProfit, rejected: rest.rejected, setup: rest.setup, confidence: rest.confidence, signalId: rest.signalId, inputTokens: rest.inputTokens, outputTokens: rest.outputTokens, costUsd: rest.costUsd },
   });
   return toRecord(row);
 }
 
-export async function listAiAnalyses(limit: number, before?: number): Promise<AiAnalysisRecord[]> {
+export async function listAiAnalyses(limit: number, before?: number, strategy = AI_SCALP): Promise<AiAnalysisRecord[]> {
   const rows = await prisma.aiAnalysis.findMany({
-    where: before ? { createdAt: { lt: new Date(before) } } : undefined,
+    where: { strategy, ...(before ? { createdAt: { lt: new Date(before) } } : {}) },
     orderBy: { createdAt: 'desc' },
     take: limit,
   });
@@ -56,8 +60,8 @@ export async function listAiAnalyses(limit: number, before?: number): Promise<Ai
 }
 
 /** All-time totals, so the usage counters survive a restart. */
-export async function aiUsageTotals() {
-  const sum = await prisma.aiAnalysis.aggregate({ _count: { _all: true }, _sum: { inputTokens: true, outputTokens: true, costUsd: true }, _min: { createdAt: true } });
+export async function aiUsageTotals(strategy = AI_SCALP) {
+  const sum = await prisma.aiAnalysis.aggregate({ where: { strategy }, _count: { _all: true }, _sum: { inputTokens: true, outputTokens: true, costUsd: true }, _min: { createdAt: true } });
   return {
     requests: sum._count._all,
     inputTokens: sum._sum.inputTokens ?? 0,
@@ -84,8 +88,8 @@ export async function writeAiEnabled(enabled: boolean): Promise<void> {
 }
 
 /** One page of stored answers, newest first, optionally only BUY / SELL / SKIP. */
-export async function listAiAnalysesPage(page: number, pageSize: number, decision?: 'BUY' | 'SELL' | 'SKIP') {
-  const where = decision ? { decision } : undefined;
+export async function listAiAnalysesPage(page: number, pageSize: number, decision?: 'BUY' | 'SELL' | 'SKIP', strategy = AI_SCALP) {
+  const where = { strategy, ...(decision ? { decision } : {}) };
   const [rows, total] = await Promise.all([
     prisma.aiAnalysis.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
     prisma.aiAnalysis.count({ where }),
@@ -94,8 +98,8 @@ export async function listAiAnalysesPage(page: number, pageSize: number, decisio
 }
 
 /** How the AI behaved in a period: answers by decision, how many became trades, what it cost. */
-export async function aiStatsInRange(from: number, to: number) {
-  const where = { createdAt: { gte: new Date(from), lte: new Date(to) } };
+export async function aiStatsInRange(from: number, to: number, strategy = AI_SCALP) {
+  const where = { strategy, createdAt: { gte: new Date(from), lte: new Date(to) } };
   const [byDecision, opened, rejected, sum] = await Promise.all([
     prisma.aiAnalysis.groupBy({ by: ['decision'], where, _count: { _all: true } }),
     prisma.aiAnalysis.count({ where: { ...where, signalId: { not: null } } }),

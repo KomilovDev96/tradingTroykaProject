@@ -11,7 +11,7 @@ import { useAiStats } from '../../entities/ai/api/ai';
 import { useMeQuery } from '../../entities/session/api/session';
 import { AiStatsCard } from '../../widgets/ai-stats/AiStatsCard';
 import { useMarketStore } from '../../entities/market/model/store';
-import { AI, LONG_TERM, SCALPING, type StrategyId } from '../../entities/strategy/model/types';
+import { AI, AI_LONG, LONG_TERM, SCALPING, type StrategyId } from '../../entities/strategy/model/types';
 import { PeriodSelector } from '../../shared/ui/PeriodSelector';
 import { resolvePeriod, type PeriodKey, type PeriodRange } from '../../shared/lib/period';
 import { SummaryStatCards } from '../../widgets/stats-cards/SummaryStatCards';
@@ -47,7 +47,7 @@ export function AnalyticsPage() {
           { value: 'ALL', label: t('trades.allStrategies') },
           { value: SCALPING, label: t('strategyName.scalping') },
           { value: LONG_TERM, label: t('strategyName.longTerm') },
-          ...(isSuperAdmin ? [{ value: AI, label: t('strategyName.ai') }] : []),
+          ...(isSuperAdmin ? [{ value: AI, label: t('strategyName.ai') }, { value: AI_LONG, label: t('strategyName.aiLong') }] : []),
         ]}
       />
       <PeriodSelector period={period} onPeriodChange={setPeriod} customRange={customRange} onCustomRangeChange={setCustomRange} />

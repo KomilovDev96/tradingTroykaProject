@@ -186,6 +186,16 @@ export async function closeTradeByTakeProfit(signalId: string, exitPrice: number
   return trade.count > 0;
 }
 
+/** The AI itself decided to leave (review says EXIT): closes everyone still holding the signal; PROFIT if in the green. */
+export async function closeTradeByAi(signalId: string, exitPrice: number, exitTime: number, pnlPoints: number) {
+  const result = pnlPoints > 0 ? 'PROFIT' : 'MANUAL_CLOSE';
+  const trade = await prisma.trade.updateMany({
+    where: { signalId, status: 'OPEN' },
+    data: { status: 'CLOSED', result, exitPrice, exitTime: new Date(exitTime), pnlPoints },
+  });
+  return trade.count > 0;
+}
+
 /**
  * Section 30/31: closes only this account's position, booked as PROFIT if it closed in the green,
  * otherwise MANUAL_CLOSE. Everyone else keeps theirs.

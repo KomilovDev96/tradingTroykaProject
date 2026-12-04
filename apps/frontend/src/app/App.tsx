@@ -15,6 +15,7 @@ import { SettingsPage } from '../pages/settings/SettingsPage';
 import { LoginPage } from '../pages/login/LoginPage';
 import { RegisterPage } from '../pages/register/RegisterPage';
 import { AiPage } from '../pages/ai/AiPage';
+import { AiLongPage } from '../pages/ai-long/AiLongPage';
 import { AdminPage } from '../pages/admin/AdminPage';
 
 const queryClient: QueryClient = new QueryClient({
@@ -46,6 +47,7 @@ export default function App() {
               <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/ai" element={<RequireAuth superAdmin><AiPage /></RequireAuth>} />
+              <Route path="/ai-long" element={<RequireAuth superAdmin><AiLongPage /></RequireAuth>} />
             </Route>
           </Routes>
         </BrowserRouter>

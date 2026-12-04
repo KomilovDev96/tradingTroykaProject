@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Card, DatePicker, Select, Space, Table } from 'antd';
 import { useTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO, TradeFilters } from '../../entities/trade/model/types';
-import { AI, LONG_TERM, SCALPING } from '../../entities/strategy/model/types';
+import { AI, AI_LONG, LONG_TERM, SCALPING } from '../../entities/strategy/model/types';
 import { exportTradesCsv } from '../../features/export-trades/model/useExportTrades';
 import { useMeQuery } from '../../entities/session/api/session';
 import { useT } from '../../shared/i18n';
@@ -43,7 +43,7 @@ export function TradeHistoryTable() {
           options={[
             { value: SCALPING, label: t('strategyName.scalping') },
             { value: LONG_TERM, label: t('strategyName.longTerm') },
-            ...(isSuperAdmin ? [{ value: AI, label: t('strategyName.ai') }] : []),
+            ...(isSuperAdmin ? [{ value: AI, label: t('strategyName.ai') }, { value: AI_LONG, label: t('strategyName.aiLong') }] : []),
           ]}
           onChange={(v) => setFilters((f) => ({ ...f, strategy: v }))}
         />

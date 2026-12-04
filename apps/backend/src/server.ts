@@ -6,10 +6,12 @@ import { env } from './env';
 import type { EngineRunner } from './engine/runner';
 import type { LongTermRunner } from './engine/longTermRunner';
 import type { AiRunner } from './engine/aiRunner';
+import type { AiLongRunner } from './engine/aiLongRunner';
+import { listPlansPage } from './db/aiLongRepository';
 import { askClaude } from './ai/claudeClient';
 import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
-import { AI_STRATEGY, LONG_TERM_STRATEGY, parseStrategy } from './strategies';
+import { AI_LONG_STRATEGY, AI_STRATEGY, LONG_TERM_STRATEGY, parseStrategy } from './strategies';
 import { getAllClosedTrades, getClosedTradesInRange, getOpenTrades, listTrades, type TradeFilters } from './db/tradeRepository';
 import { computeByDayOfWeek, computeByDirection, computePnlCurve, computeStopLossStats, computeSummary } from './stats/computeStats';
 import { Hub } from './ws/hub';
@@ -61,7 +63,7 @@ function route(handler: (req: Request, res: Response) => Promise<unknown>) {
   };
 }
 
-export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, aiRunner: AiRunner) {
+export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, aiRunner: AiRunner, aiLongRunner: AiLongRunner) {
   const app = express();
   // Behind Caddy in production: trust the private-network proxy so req.ip is the real client.
   app.set('trust proxy', 'loopback, uniquelocal');
@@ -184,8 +186,9 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
 
   /** «Закрыть позицию»: closes only the caller's own position — of the scalping or, with `strategy`, the long-term Troika. */
   app.post('/api/close-position', route(async (req, res) => {
-    const target = req.body?.strategy === AI_STRATEGY ? aiRunner : req.body?.strategy === LONG_TERM_STRATEGY ? longTermRunner : runner;
-    const price = target === aiRunner ? aiRunner.getStatus().price : ((target as EngineRunner | LongTermRunner).getLatest()?.currentPrice ?? null);
+    const strategy = req.body?.strategy;
+    const target = strategy === AI_LONG_STRATEGY ? aiLongRunner : strategy === AI_STRATEGY ? aiRunner : strategy === LONG_TERM_STRATEGY ? longTermRunner : runner;
+    const price = target === aiRunner || target === aiLongRunner ? (target as AiRunner | AiLongRunner).getStatus().price : ((target as EngineRunner | LongTermRunner).getLatest()?.currentPrice ?? null);
     if (price === null) {
       res.status(409).json({ error: 'NO_DATA' });
       return;
@@ -240,12 +243,16 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
       authStyle: body.authStyle === 'bearer' || body.authStyle === 'x-api-key' ? body.authStyle : undefined,
       protocol: body.protocol === 'openai' || body.protocol === 'anthropic' ? body.protocol : undefined,
     });
-    if (!getAiConfig().apiKey && aiRunner.isEnabled()) aiRunner.setEnabled(false);
+    if (!getAiConfig().apiKey) {
+      if (aiRunner.isEnabled()) aiRunner.setEnabled(false);
+      if (aiLongRunner.isEnabled()) aiLongRunner.setEnabled(false);
+    }
     res.json(describeAiConfig());
   }));
   app.delete('/api/ai/config/key', requireSuperAdmin, route(async (_req, res) => {
     await clearAiKey();
     if (aiRunner.isEnabled()) aiRunner.setEnabled(false);
+    if (aiLongRunner.isEnabled()) aiLongRunner.setEnabled(false);
     res.json(describeAiConfig());
   }));
   /** One tiny request with the saved settings: tells the super admin whether the key/endpoint/model work. */
@@ -258,6 +265,49 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
       res.json({ ok: false, ms: Date.now() - started, error: err instanceof Error ? err.message.slice(0, 300) : 'request failed' });
     }
   }));
+  // --- long-term AI module (separate from the scalping AI above) ---
+  const aiLongStatus = (res: Response) => res.json(aiLongRunner.getStatus());
+  app.get('/api/ai-long/status', requireSuperAdmin, (_req, res) => aiLongStatus(res));
+  app.get('/api/ai-long/plans', requireSuperAdmin, route(async (req, res) => {
+    const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize) || 10));
+    const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
+    res.json(await listPlansPage(page, pageSize));
+  }));
+  app.get('/api/ai-long/analyses', requireSuperAdmin, route(async (req, res) => {
+    const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize) || 10));
+    const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
+    res.json(await listAiAnalysesPage(page, pageSize, undefined, AI_LONG_STRATEGY));
+  }));
+  app.post('/api/ai-long/enable', requireSuperAdmin, (_req, res) => {
+    try {
+      aiLongRunner.setEnabled(true);
+    } catch {
+      res.status(409).json({ error: 'AI_NOT_CONFIGURED' });
+      return;
+    }
+    aiLongStatus(res);
+  });
+  app.post('/api/ai-long/disable', requireSuperAdmin, (_req, res) => {
+    aiLongRunner.setEnabled(false);
+    aiLongStatus(res);
+  });
+  /** «Проверить сейчас»: asks the model without waiting for the next 4-hour close. */
+  app.post('/api/ai-long/analyze-now', requireSuperAdmin, route(async (_req, res) => {
+    if (!aiLongRunner.isEnabled()) {
+      res.status(409).json({ error: 'AI_LONG_OFF' });
+      return;
+    }
+    void aiLongRunner.analyzeNow();
+    aiLongStatus(res);
+  }));
+  app.post('/api/ai-long/cancel-plan', requireSuperAdmin, route(async (_req, res) => {
+    if (!(await aiLongRunner.cancelPending())) {
+      res.status(409).json({ error: 'NO_PENDING_PLAN' });
+      return;
+    }
+    aiLongStatus(res);
+  }));
+
   app.post('/api/ai/enable', requireSuperAdmin, (_req, res) => {
     try {
       aiRunner.setEnabled(true);
