@@ -6,6 +6,9 @@ import { createTradesForSignal, getOpenTrades, type TradeDTO } from './db/tradeR
 import { EngineRunner } from './engine/runner';
 import { LongTermRunner } from './engine/longTermRunner';
 import { startCalendar } from './marketdata/calendar';
+import { startNews } from './marketdata/news';
+import { BRIEFING_MAX_AGE_MS, briefingAgeMs, loadBriefing, refreshBriefing, releasedSince } from './ai/briefing';
+import { computeContext, formatContext } from './ai/marketContext';
 import { loadAiConfig } from './ai/aiConfig';
 import { AiRunner } from './engine/aiRunner';
 import { AiLongRunner } from './engine/aiLongRunner';
@@ -68,6 +71,8 @@ async function main() {
 
   await loadAiConfig();
   startCalendar();
+  startNews();
+  await loadBriefing();
   await aiRunner.loadFromDb();
   // The long-term module needs H4/daily history; if Deriv is unreachable it starts empty and loads on the first review.
   await aiLongRunner.loadData().catch((err) => console.error('[ai-long] Initial data load failed:', err));
@@ -148,7 +153,18 @@ async function main() {
   await joinSuperAdmins(openTrade);
   await joinSuperAdmins(openLongTerm);
 
-  const app = createApp(runner, longTermRunner, aiRunner, aiLongRunner);
+  /** Writes the news briefing from the current headlines, calendar and a short market snapshot. */
+  const writeBriefing = () => {
+    const price = aiRunner.getStatus().price;
+    const snapshot =
+      price === null
+        ? 'Market snapshot: no live price.'
+        : `Market snapshot (price ${price.toFixed(2)}):
+${formatContext(computeContext({ price, now: Date.now(), m5: runner.candleStore.getCandles(), h1: longTermRunner.candleStore.getCandles(), daily: longTermRunner.getDailyCandles() }))}`;
+    return refreshBriefing(snapshot, env.instrument, price);
+  };
+
+  const app = createApp(runner, longTermRunner, aiRunner, aiLongRunner, writeBriefing);
   hub = app.hub;
 
   app.httpServer.listen(env.port, () => {
@@ -179,6 +195,15 @@ async function main() {
       console.error('[troyka] Daily candle refresh failed:', err);
     }
   }, DAILY_REFRESH_INTERVAL_MS);
+
+  // While an AI module is on, keep the briefing fresh: every few hours and right after a high-impact USD release.
+  const briefingTick = async () => {
+    if (!aiRunner.isEnabled() && !aiLongRunner.isEnabled()) return;
+    const now = Date.now();
+    if (briefingAgeMs(now) > BRIEFING_MAX_AGE_MS || releasedSince(now)) await writeBriefing().catch((err) => console.error('[briefing] Refresh failed:', err instanceof Error ? err.message : err));
+  };
+  setTimeout(() => void briefingTick(), 45_000).unref();
+  setInterval(() => void briefingTick(), 5 * 60_000).unref();
 
   streamPrices(
     env.instrument,

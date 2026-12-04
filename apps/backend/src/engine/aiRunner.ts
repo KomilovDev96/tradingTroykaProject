@@ -18,6 +18,7 @@ import {
 } from '../db/tradeRepository';
 import { env } from '../env';
 import { computeContext, formatContext } from '../ai/marketContext';
+import { formatBriefing, noTradeReason } from '../ai/briefing';
 import { formatEvents, newsBlackout } from '../marketdata/calendar';
 import type { EngineRunnerConfig } from './runner';
 
@@ -284,6 +285,8 @@ export class AiRunner {
       const m = news.minutesFromEvent;
       return { reason: `Новости: ${news.event.title} (${m < 0 ? `через ${-m} мин` : `${m} мин назад`}) — вход запрещён`, until: news.event.time + 15 * 60_000 };
     }
+    const verdict = noTradeReason(now);
+    if (verdict) return { reason: verdict, until: null };
     try {
       const rows = await getAllClosedTrades(this.config.symbol, undefined, this.config.strategy);
       const seen = new Set<string>();
@@ -379,6 +382,7 @@ export class AiRunner {
       `Now (UTC): ${new Date(now).toISOString()}`,
       formatContext(context),
       formatEvents(now),
+      formatBriefing(now),
       `Indicators: ${JSON.stringify(indicators)}`,
       `Last 24 hourly candles:\n${h1.slice(-24).map(fmt).join('\n')}`,
       `Last ${recent.length} five-minute candles (the last one is still forming):\n${recent.map(fmt).join('\n')}`,

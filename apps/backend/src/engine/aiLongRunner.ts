@@ -3,6 +3,7 @@ import { getAiConfig } from '../ai/aiConfig';
 import { askClaude, costUsd, modelPrice, type ClaudeUsage } from '../ai/claudeClient';
 import { atr, ema, round, rsi } from '../ai/indicators';
 import { computeContext, formatContext } from '../ai/marketContext';
+import { formatBriefing } from '../ai/briefing';
 import { listActiveSuperAdminIds } from '../db/accountRepository';
 import { aiUsageTotals, listAiAnalyses, readSetting, saveAiAnalysis, writeSetting, type AiAnalysisRecord } from '../db/aiRepository';
 import {
@@ -512,6 +513,7 @@ export class AiLongRunner {
       `Indicators: ${JSON.stringify(indicators)}`,
       formatContext(context),
       formatEvents(now, 72),
+      formatBriefing(now),
       `Last 30 daily candles:\n${daily.slice(-30).map(fmtDay).join('\n')}`,
       `Last 30 four-hour candles (the last one is still forming):\n${this.h4.slice(-30).map(fmt).join('\n')}`,
       `Last 12 hourly candles:\n${h1.slice(-12).map(fmt).join('\n')}`,

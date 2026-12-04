@@ -14,6 +14,7 @@ import {
   type PlanEvent,
 } from '../../entities/ai-long/api/aiLong';
 import type { AiAnalysis } from '../../entities/ai/api/ai';
+import { BriefingCard } from '../../widgets/ai-briefing/BriefingCard';
 import { MarketHeader } from '../../widgets/market-header/MarketHeader';
 import { OpenTrades } from '../../widgets/open-trades/OpenTrades';
 import { TradingChart, type ChartLevel } from '../../widgets/trading-chart/TradingChart';
@@ -283,6 +284,8 @@ export function AiLongPage() {
           <Typography.Text type="secondary">{t('aiLong.settingsNote')}</Typography.Text>
         </Space>
       </Card>
+
+      <BriefingCard />
 
       <MarketHeader />
 

@@ -9,6 +9,8 @@ import type { AiRunner } from './engine/aiRunner';
 import type { AiLongRunner } from './engine/aiLongRunner';
 import { listPlansPage } from './db/aiLongRepository';
 import { askClaude } from './ai/claudeClient';
+import { briefingState, type Briefing } from './ai/briefing';
+import { newsStatus } from './marketdata/news';
 import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
 import { AI_LONG_STRATEGY, AI_STRATEGY, LONG_TERM_STRATEGY, parseStrategy } from './strategies';
@@ -63,7 +65,7 @@ function route(handler: (req: Request, res: Response) => Promise<unknown>) {
   };
 }
 
-export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, aiRunner: AiRunner, aiLongRunner: AiLongRunner) {
+export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, aiRunner: AiRunner, aiLongRunner: AiLongRunner, writeBriefing: () => Promise<Briefing>) {
   const app = express();
   // Behind Caddy in production: trust the private-network proxy so req.ip is the real client.
   app.set('trust proxy', 'loopback, uniquelocal');
@@ -265,6 +267,18 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
       res.json({ ok: false, ms: Date.now() - started, error: err instanceof Error ? err.message.slice(0, 300) : 'request failed' });
     }
   }));
+  /** News briefing shared by both AI strategies. */
+  app.get('/api/ai/briefing', requireSuperAdmin, (_req, res) => res.json({ ...briefingState(), news: newsStatus() }));
+  app.post('/api/ai/briefing/refresh', requireSuperAdmin, route(async (_req, res) => {
+    try {
+      await writeBriefing();
+    } catch (err) {
+      res.status(409).json({ error: 'BRIEFING_FAILED', detail: err instanceof Error ? err.message.slice(0, 300) : undefined });
+      return;
+    }
+    res.json({ ...briefingState(), news: newsStatus() });
+  }));
+
   // --- long-term AI module (separate from the scalping AI above) ---
   const aiLongStatus = (res: Response) => res.json(aiLongRunner.getStatus());
   app.get('/api/ai-long/status', requireSuperAdmin, (_req, res) => aiLongStatus(res));

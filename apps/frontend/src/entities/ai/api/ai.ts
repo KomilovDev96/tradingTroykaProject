@@ -169,3 +169,38 @@ export function useDeleteAiKey() {
 export function useTestAi() {
   return useMutation({ mutationFn: () => postJson<AiTestResult>('/api/ai/test') });
 }
+
+export interface AiBriefing {
+  createdAt: number;
+  bias: 'bullish' | 'bearish' | 'neutral';
+  score: number;
+  advice: 'normal' | 'cautious' | 'no-trade';
+  adviceReason: string;
+  summary: string;
+  drivers: string[];
+  headlines: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number | null;
+}
+
+export interface AiBriefingState {
+  briefing: AiBriefing | null;
+  refreshing: boolean;
+  lastError: string | null;
+  news: { headlines: number; lastOk: number | null; lastError: string | null };
+}
+
+const BRIEFING_KEY = ['ai-briefing'] as const;
+
+export function useAiBriefing() {
+  return useQuery({ queryKey: BRIEFING_KEY, queryFn: () => getJson<AiBriefingState>('/api/ai/briefing'), refetchInterval: 20000 });
+}
+
+export function useRefreshAiBriefing() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => postJson<AiBriefingState>('/api/ai/briefing/refresh'),
+    onSuccess: (state) => queryClient.setQueryData(BRIEFING_KEY, state),
+  });
+}
