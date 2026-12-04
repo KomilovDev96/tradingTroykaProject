@@ -578,6 +578,9 @@ export const ru = {
   'authors.assignTitle': "Чья какая стратегия",
   'authors.none': "Без автора",
   'authors.empty': "Авторов пока нет.",
+  'nav.groupMain': "Основное",
+  'nav.groupAi': "ИИ и новости",
+  'nav.groupManage': "Управление",
 } as const;
 
 export type TranslationKey = keyof typeof ru;

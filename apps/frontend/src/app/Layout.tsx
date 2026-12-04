@@ -16,18 +16,20 @@ export function Layout() {
   const logout = useLogout();
   useMarketSocket();
 
-  const navItems = [
-    { key: '/strategies', label: <Link to="/strategies">{t('nav.strategies')}</Link> },
-    { key: '/', label: <Link to="/">{t('nav.scalping')}</Link> },
-    { key: '/long-term', label: <Link to="/long-term">{t('nav.longTerm')}</Link> },
-    { key: '/trades', label: <Link to="/trades">{t('nav.trades')}</Link> },
-    { key: '/analytics', label: <Link to="/analytics">{t('nav.analytics')}</Link> },
-    { key: '/settings', label: <Link to="/settings">{t('nav.settings')}</Link> },
-    ...(me.data?.role === 'SUPERADMIN' ? [{ key: '/ai', label: <Link to="/ai">{t('nav.ai')}</Link> }] : []),
-    ...(me.data?.role === 'SUPERADMIN' ? [{ key: '/ai-long', label: <Link to="/ai-long">{t('nav.aiLong')}</Link> }] : []),
-    ...(me.data?.role === 'SUPERADMIN' ? [{ key: '/news', label: <Link to="/news">{t('nav.news')}</Link> }] : []),
-    ...(me.data?.role === 'SUPERADMIN' ? [{ key: '/admin', label: <Link to="/admin">{t('nav.admin')}</Link> }] : []),
-  ];
+  const isSuper = me.data?.role === 'SUPERADMIN';
+  const item = (path: string, label: string) => ({ key: path, label: <Link to={path}>{label}</Link> });
+  const mainItems = [item('/strategies', t('nav.strategies')), item('/', t('nav.scalping')), item('/long-term', t('nav.longTerm')), item('/trades', t('nav.trades')), item('/analytics', t('nav.analytics')), item('/settings', t('nav.settings'))];
+  // The super admin has too many sections for one row: they live in a side panel on the right, grouped.
+  const navItems = isSuper
+    ? [
+        { type: 'group' as const, label: t('nav.groupMain'), children: mainItems },
+        { type: 'group' as const, label: t('nav.groupAi'), children: [item('/ai', t('nav.ai')), item('/ai-long', t('nav.aiLong')), item('/news', t('nav.news'))] },
+        { type: 'group' as const, label: t('nav.groupManage'), children: [item('/admin', t('nav.admin'))] },
+      ]
+    : mainItems;
+  const currentLabel = [...mainItems, item('/ai', t('nav.ai')), item('/ai-long', t('nav.aiLong')), item('/news', t('nav.news'))].find((i) =>
+    i.key === '/' ? location.pathname === '/' : location.pathname.startsWith(i.key),
+  )?.label;
 
   const handleLogout = () => {
     setMenuOpen(false);
@@ -35,7 +37,7 @@ export function Layout() {
   };
 
   const isPhone = !screens.sm;
-  const accountInline = Boolean(screens.lg);
+  const accountInline = Boolean(screens.lg) && !isSuper;
 
   const accountControls = (
     <>
@@ -56,6 +58,11 @@ export function Layout() {
           paddingInline: isPhone ? 16 : 24,
         }}
       >
+        {!accountInline && (
+          <Button type="text" aria-label={t('nav.menu')} onClick={() => setMenuOpen(true)} style={{ color: '#fff', fontSize: 22, flexShrink: 0, paddingInline: 8 }}>
+            ☰
+          </Button>
+        )}
         <Link
           to="/"
           aria-label={t('app.name')}
@@ -73,29 +80,27 @@ export function Layout() {
             style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'left center' }}
           />
         </Link>
-        {!isPhone && (
+        {!isPhone && !isSuper && (
           <Menu theme="dark" mode="horizontal" selectedKeys={[location.pathname.startsWith('/strategies') ? '/strategies' : location.pathname]} items={navItems} style={{ flex: 1, minWidth: 0 }} />
         )}
+        {isSuper && !isPhone && <div style={{ flex: 1, color: '#fff', fontWeight: 600, fontSize: 16 }}>{currentLabel}</div>}
+        {isPhone && <div style={{ flex: 1 }} />}
         {accountInline ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <Typography.Text style={{ color: '#c9d1d9', whiteSpace: 'nowrap' }}>{me.data?.name}</Typography.Text>
             {accountControls}
           </div>
-        ) : (
-          <Button type="text" aria-label={t('nav.menu')} onClick={() => setMenuOpen(true)} style={{ color: '#fff', fontSize: 22 }}>
-            ☰
-          </Button>
-        )}
+        ) : null}
       </AntLayout.Header>
       <Drawer
         title={me.data?.name ?? t('app.name')}
-        placement="right"
+        placement="left"
         size={260}
         open={!accountInline && menuOpen}
         onClose={() => setMenuOpen(false)}
         styles={{ body: { padding: 0 } }}
       >
-        {isPhone && (
+        {(isPhone || isSuper) && (
           <Menu mode="vertical" selectedKeys={[location.pathname.startsWith('/strategies') ? '/strategies' : location.pathname]} items={navItems} onClick={() => setMenuOpen(false)} style={{ borderInlineEnd: 'none' }} />
         )}
         <div style={{ display: 'flex', gap: 12, padding: 16, alignItems: 'center', flexWrap: 'wrap' }}>{accountControls}</div>

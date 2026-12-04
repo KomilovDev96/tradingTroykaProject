@@ -580,4 +580,7 @@ export const uzLatn: Dictionary = {
   'authors.assignTitle': "Qaysi strategiya kimniki",
   'authors.none': "Muallifsiz",
   'authors.empty': "Hozircha mualliflar yo‘q.",
+  'nav.groupMain': "Asosiy",
+  'nav.groupAi': "AI va yangiliklar",
+  'nav.groupManage': "Boshqaruv",
 };

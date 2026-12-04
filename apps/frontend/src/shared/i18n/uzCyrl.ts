@@ -580,4 +580,7 @@ export const uzCyrl: Dictionary = {
   'authors.assignTitle': "Қайси стратегия кимники",
   'authors.none': "Муаллифсиз",
   'authors.empty': "Ҳозирча муаллифлар йўқ.",
+  'nav.groupMain': "Асосий",
+  'nav.groupAi': "AI ва янгиликлар",
+  'nav.groupManage': "Бошқарув",
 };
