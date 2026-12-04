@@ -4,18 +4,21 @@ import { BACKEND_HTTP_URL } from './config';
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | undefined;
+  /** Extra text from the backend (e.g. Telegram's own error description). */
+  readonly detail: string | undefined;
 
-  constructor(status: number, code: string | undefined) {
+  constructor(status: number, code: string | undefined, detail?: string) {
     super(code ?? `HTTP ${status}`);
     this.status = status;
     this.code = code;
+    this.detail = detail;
   }
 }
 
 async function handle<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, typeof body.error === 'string' ? body.error : undefined);
+    throw new ApiError(res.status, typeof body.error === 'string' ? body.error : undefined, typeof body.detail === 'string' ? body.detail : undefined);
   }
   return res.json();
 }

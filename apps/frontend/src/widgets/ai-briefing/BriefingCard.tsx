@@ -8,7 +8,7 @@ const BIAS_COLOR = { bullish: 'success', bearish: 'error', neutral: 'default' } 
 const ADVICE_COLOR = { normal: 'success', cautious: 'warning', 'no-trade': 'error' } as const;
 
 /** What the latest news mean for gold: shared by both AI strategies, written by the model every few hours. */
-export function BriefingCard() {
+export function BriefingCard({ showLists = true }: { showLists?: boolean }) {
   const t = useT();
   const { message } = App.useApp();
   const timezone = useMarketStore((s) => s.timezone);
@@ -60,6 +60,7 @@ export function BriefingCard() {
           <Typography.Text type="secondary">{data?.refreshing ? t('briefing.writing') : t('briefing.none')}</Typography.Text>
         )}
         {data?.lastError && <Typography.Text type="warning">{data.lastError}</Typography.Text>}
+        {showLists && (
         <Collapse
           size="small"
           items={[
@@ -107,6 +108,7 @@ export function BriefingCard() {
             },
           ]}
         />
+        )}
         <Typography.Text type="secondary">{t('briefing.note')}</Typography.Text>
       </Space>
     </Card>

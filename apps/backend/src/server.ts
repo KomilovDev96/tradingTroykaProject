@@ -12,6 +12,7 @@ import { askClaude } from './ai/claudeClient';
 import { briefingState, type Briefing } from './ai/briefing';
 import { getHeadlines, newsStatus } from './marketdata/news';
 import { eventsAround } from './marketdata/calendar';
+import { clearTelegramToken, describeTelegram, listChats, saveTelegram, sendBriefingNow, sendHeadlinesNow, sendTest } from './notify/telegram';
 import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
 import { AI_LONG_STRATEGY, AI_STRATEGY, LONG_TERM_STRATEGY, parseStrategy } from './strategies';
@@ -279,6 +280,60 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
       return;
     }
     res.json(briefingPayload());
+  }));
+
+  // --- News page and Telegram (super admin only) ---
+  app.get('/api/news', requireSuperAdmin, (_req, res) =>
+    res.json({ ...briefingState(), news: newsStatus(), headlines: getHeadlines(Date.now(), 36, 80), events: eventsAround(Date.now(), 6, 96) }),
+  );
+  app.get('/api/news/telegram', requireSuperAdmin, (_req, res) => res.json(describeTelegram()));
+  app.put('/api/news/telegram', requireSuperAdmin, route(async (req, res) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const chatId = typeof b.chatId === 'string' ? b.chatId.trim() : undefined;
+    if (chatId !== undefined && chatId !== '' && !/^-?\d{5,20}$|^@[A-Za-z0-9_]{4,}$/.test(chatId)) {
+      res.status(400).json({ error: 'TELEGRAM_CHAT_INVALID' });
+      return;
+    }
+    const token = typeof b.token === 'string' ? b.token.trim() : undefined;
+    if (token && !/^\d{5,}:[A-Za-z0-9_-]{20,}$/.test(token)) {
+      res.status(400).json({ error: 'TELEGRAM_TOKEN_INVALID' });
+      return;
+    }
+    const o = (b.options ?? {}) as Record<string, unknown>;
+    await saveTelegram({
+      token,
+      chatId,
+      enabled: typeof b.enabled === 'boolean' ? b.enabled : undefined,
+      options: {
+        ...(typeof o.briefing === 'boolean' ? { briefing: o.briefing } : {}),
+        ...(typeof o.events === 'boolean' ? { events: o.events } : {}),
+        ...(typeof o.headlines === 'boolean' ? { headlines: o.headlines } : {}),
+      },
+    });
+    res.json(describeTelegram());
+  }));
+  app.delete('/api/news/telegram/token', requireSuperAdmin, route(async (_req, res) => {
+    await clearTelegramToken();
+    res.json(describeTelegram());
+  }));
+  const telegramAction = (action: () => Promise<unknown>) => route(async (_req, res) => {
+    try {
+      await action();
+      res.json({ ok: true, ...describeTelegram() });
+    } catch (err) {
+      res.status(409).json({ error: 'TELEGRAM_FAILED', detail: err instanceof Error ? err.message.slice(0, 300) : undefined });
+    }
+  });
+  app.post('/api/news/telegram/test', requireSuperAdmin, telegramAction(sendTest));
+  app.post('/api/news/telegram/send-briefing', requireSuperAdmin, telegramAction(sendBriefingNow));
+  app.post('/api/news/telegram/send-headlines', requireSuperAdmin, telegramAction(sendHeadlinesNow));
+  /** Chats the bot can see, so the group can be picked without knowing its numeric id. */
+  app.get('/api/news/telegram/chats', requireSuperAdmin, route(async (_req, res) => {
+    try {
+      res.json({ chats: await listChats() });
+    } catch (err) {
+      res.status(409).json({ error: 'TELEGRAM_FAILED', detail: err instanceof Error ? err.message.slice(0, 300) : undefined });
+    }
   }));
 
   // --- long-term AI module (separate from the scalping AI above) ---

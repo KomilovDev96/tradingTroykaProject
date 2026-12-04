@@ -27,6 +27,7 @@ export function Layout() {
     { key: '/settings', label: <Link to="/settings">{t('nav.settings')}</Link> },
     ...(me.data?.role === 'SUPERADMIN' ? [{ key: '/ai', label: <Link to="/ai">{t('nav.ai')}</Link> }] : []),
     ...(me.data?.role === 'SUPERADMIN' ? [{ key: '/ai-long', label: <Link to="/ai-long">{t('nav.aiLong')}</Link> }] : []),
+    ...(me.data?.role === 'SUPERADMIN' ? [{ key: '/news', label: <Link to="/news">{t('nav.news')}</Link> }] : []),
     ...(me.data?.role === 'SUPERADMIN' ? [{ key: '/admin', label: <Link to="/admin">{t('nav.admin')}</Link> }] : []),
   ];
 

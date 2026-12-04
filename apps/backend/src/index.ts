@@ -7,6 +7,7 @@ import { EngineRunner } from './engine/runner';
 import { LongTermRunner } from './engine/longTermRunner';
 import { startCalendar } from './marketdata/calendar';
 import { startNews } from './marketdata/news';
+import { loadTelegram, startTelegramNotifier } from './notify/telegram';
 import { BRIEFING_MAX_AGE_MS, briefingAgeMs, loadBriefing, refreshBriefing, releasedSince } from './ai/briefing';
 import { computeContext, formatContext } from './ai/marketContext';
 import { loadAiConfig } from './ai/aiConfig';
@@ -73,6 +74,8 @@ async function main() {
   startCalendar();
   startNews();
   await loadBriefing();
+  await loadTelegram();
+  startTelegramNotifier();
   await aiRunner.loadFromDb();
   // The long-term module needs H4/daily history; if Deriv is unreachable it starts empty and loads on the first review.
   await aiLongRunner.loadData().catch((err) => console.error('[ai-long] Initial data load failed:', err));
