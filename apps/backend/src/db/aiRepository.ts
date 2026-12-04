@@ -3,7 +3,8 @@ import { prisma } from './prisma';
 export interface AiAnalysisRecord {
   id: string;
   time: number;
-  decision: 'BUY' | 'SELL' | 'SKIP';
+  /** NOTE = a written review (post-mortem), not a trading answer. */
+  decision: 'BUY' | 'SELL' | 'SKIP' | 'NOTE';
   analysis: string;
   entry: number | null;
   stopLoss: number | null;
@@ -23,7 +24,7 @@ function toRecord(row: Awaited<ReturnType<typeof prisma.aiAnalysis.findFirstOrTh
   return {
     id: row.id,
     time: row.createdAt.getTime(),
-    decision: row.decision === 'BUY' || row.decision === 'SELL' ? row.decision : 'SKIP',
+    decision: row.decision === 'BUY' || row.decision === 'SELL' || row.decision === 'NOTE' ? row.decision : 'SKIP',
     analysis: row.analysis,
     entry: num(row.entry),
     stopLoss: num(row.stopLoss),
@@ -127,4 +128,46 @@ export async function readSetting(key: string): Promise<string> {
 
 export async function writeSetting(key: string, value: string): Promise<void> {
   await prisma.appSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
+}
+
+/** The model's own written lessons (post-mortems of closed trades), newest first. */
+export async function listAiLessons(strategy: string, limit: number): Promise<string[]> {
+  const rows = await prisma.aiAnalysis.findMany({ where: { strategy, setup: 'postmortem' }, orderBy: { createdAt: 'desc' }, take: limit, select: { analysis: true } });
+  return rows.map((r) => r.analysis);
+}
+
+export interface SetupStat {
+  setup: string;
+  trades: number;
+  wins: number;
+  /** Average result in points per closed trade. */
+  avgPnl: number;
+}
+
+/** Closed trades grouped by the setup the model named when it opened them (answer.signalId = trade.signalId). */
+export async function aiSetupStats(strategy: string): Promise<SetupStat[]> {
+  const answers = await prisma.aiAnalysis.findMany({
+    where: { strategy, signalId: { not: null }, setup: { not: null } },
+    select: { setup: true, signalId: true },
+  });
+  const setupBySignal = new Map<string, string>();
+  for (const a of answers) if (a.signalId && a.setup && a.setup !== 'postmortem') setupBySignal.set(a.signalId, a.setup);
+  if (setupBySignal.size === 0) return [];
+  const trades = await prisma.trade.findMany({
+    where: { signalId: { in: [...setupBySignal.keys()] }, status: { not: 'OPEN' } },
+    select: { signalId: true, pnlPoints: true },
+    distinct: ['signalId'],
+  });
+  const groups = new Map<string, { trades: number; wins: number; sum: number }>();
+  for (const t of trades) {
+    const setup = setupBySignal.get(t.signalId);
+    if (!setup) continue;
+    const pnl = Number(t.pnlPoints ?? 0);
+    const g = groups.get(setup) ?? { trades: 0, wins: 0, sum: 0 };
+    g.trades += 1;
+    g.wins += pnl > 0 ? 1 : 0;
+    g.sum += pnl;
+    groups.set(setup, g);
+  }
+  return [...groups.entries()].map(([setup, g]) => ({ setup, trades: g.trades, wins: g.wins, avgPnl: g.sum / g.trades })).sort((a, b) => b.trades - a.trades);
 }

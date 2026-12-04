@@ -27,6 +27,7 @@ import {
   markTargetsHit,
   moveStopLoss,
 } from '../db/tradeRepository';
+import { env } from '../env';
 import { fetchCandles } from '../marketdata/derivClient';
 import { formatEvents, newsBlackout } from '../marketdata/calendar';
 import { AI_LONG_STRATEGY } from '../strategies';
@@ -320,7 +321,8 @@ export class AiLongRunner {
     const entry = plan.filledPrice ?? plan.entry;
     if (!signalId) return;
     const sign = plan.direction === 'BUY' ? 1 : -1;
-    const pnl = sign * (price - entry);
+    // Booked P&L is net of the spread; the stop/target tests use the raw price.
+    const pnl = sign * (price - entry) - env.aiSpreadPoints;
 
     if (sign * (price - plan.takeProfit3) >= 0) {
       await closeTradeByTakeProfit(signalId, price, time, pnl);
@@ -385,7 +387,7 @@ export class AiLongRunner {
       const plan = this.plan;
       if (!plan || plan.status !== 'OPEN' || !plan.signalId) return null;
       const entry = plan.filledPrice ?? plan.entry;
-      const pnlPoints = (plan.direction === 'BUY' ? 1 : -1) * (currentPrice - entry);
+      const pnlPoints = (plan.direction === 'BUY' ? 1 : -1) * (currentPrice - entry) - env.aiSpreadPoints;
       if (!(await closeTradeManually(plan.signalId, accountId, currentPrice, currentTime, pnlPoints))) return null;
       if ((await countOpenTradesForSignal(plan.signalId)) === 0) await this.finish('MANUAL', currentPrice, currentTime, pnlPoints, 'Закрыто вручную');
       return { exitPrice: currentPrice, exitTime: currentTime, pnlPoints };
@@ -647,7 +649,7 @@ export class AiLongRunner {
         const plan = this.plan;
         if (!plan || plan.status !== 'OPEN' || !plan.signalId) return;
         const price = this.price?.value ?? live;
-        const pnl = (plan.direction === 'BUY' ? 1 : -1) * (price - (plan.filledPrice ?? plan.entry));
+        const pnl = (plan.direction === 'BUY' ? 1 : -1) * (price - (plan.filledPrice ?? plan.entry)) - env.aiSpreadPoints;
         await closeTradeByAi(plan.signalId, price, Date.now(), pnl);
         await this.finish('AI_EXIT', price, Date.now(), pnl, `ИИ вышел досрочно: ${thesis.slice(0, 200)}`);
       });
@@ -701,7 +703,7 @@ export class AiLongRunner {
     const text = reply.text.trim().slice(0, 1500);
     if (!text) return;
     await updatePlan(plan.id, { postmortem: text });
-    await this.record({ decision: 'SKIP', analysis: text, setup: 'postmortem', confidence: null, entry: null, stopLoss: null, takeProfit: null, rejected: null, signalId: plan.signalId }, reply.usage, null);
+    await this.record({ decision: 'NOTE', analysis: text, setup: 'postmortem', confidence: null, entry: null, stopLoss: null, takeProfit: null, rejected: null, signalId: plan.signalId }, reply.usage, null);
     this.onChange();
   }
 }

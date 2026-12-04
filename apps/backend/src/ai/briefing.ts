@@ -132,7 +132,7 @@ export async function refreshBriefing(snapshot: string, symbol: string, price: n
       symbol,
       model: getAiConfig().model,
       price,
-      decision: 'SKIP',
+      decision: 'NOTE',
       analysis: briefing.summary,
       entry: null,
       stopLoss: null,

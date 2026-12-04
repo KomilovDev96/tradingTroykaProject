@@ -16,7 +16,7 @@ import { translateError, useT } from '../../shared/i18n';
 
 const fmt = (value: number | null | undefined) => (value === null || value === undefined ? '—' : value.toFixed(2));
 const fmtInt = (value: number) => value.toLocaleString('ru-RU');
-const DECISION_COLOR = { BUY: 'success', SELL: 'error', SKIP: 'default' } as const;
+const DECISION_COLOR = { BUY: 'success', SELL: 'error', SKIP: 'default', NOTE: 'blue' } as const;
 
 function Limit({ label, remaining, limit }: { label: string; remaining: number | null; limit: number | null }) {
   if (remaining === null || limit === null || limit === 0) return null;
@@ -36,8 +36,8 @@ function AnalysisBlock({ item }: { item: AiAnalysis }) {
   return (
     <Space orientation="vertical" size={8} style={{ width: '100%' }}>
       <Space wrap>
-        <Tag color={DECISION_COLOR[item.decision]}>{item.decision === 'SKIP' ? t('ai.skip') : item.decision}</Tag>
-        {item.setup && <Tag>{item.setup}</Tag>}
+        <Tag color={DECISION_COLOR[item.decision]}>{item.decision === 'NOTE' ? t('aiLong.postmortemTag') : item.decision === 'SKIP' ? t('ai.skip') : item.decision}</Tag>
+        {item.setup && item.decision !== 'NOTE' && <Tag>{item.setup}</Tag>}
         {item.confidence !== null && item.confidence !== undefined && <Tag>{t('ai.confidence').replace('{n}', String(item.confidence))}</Tag>}
         <Typography.Text type="secondary">{formatTime(item.time, timezone)}</Typography.Text>
         <Typography.Text type="secondary">

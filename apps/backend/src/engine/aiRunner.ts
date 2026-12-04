@@ -3,7 +3,7 @@ import { askClaude, costUsd, modelPrice, type ClaudeUsage, type RateLimitInfo } 
 import { getAiConfig } from '../ai/aiConfig';
 import { atr, ema, round, rsi } from '../ai/indicators';
 import { listActiveSuperAdminIds } from '../db/accountRepository';
-import { aiUsageTotals, listAiAnalyses, readAiEnabled, saveAiAnalysis, writeAiEnabled, type AiAnalysisRecord } from '../db/aiRepository';
+import { AI_SCALP, aiSetupStats, aiUsageTotals, listAiAnalyses, listAiLessons, readAiEnabled, saveAiAnalysis, writeAiEnabled, type AiAnalysisRecord } from '../db/aiRepository';
 import { createTradingSession } from '../db/sessionRepository';
 import {
   buildSignalId,
@@ -36,6 +36,10 @@ const HISTORY_LIMIT = 20;
 /** How much of its own past the model sees in every request. */
 const MEMORY_ANALYSES = 10;
 const MEMORY_TRADES = 8;
+/** The model is asked once per closed M5 candle, or when price touches a key level (with a cooldown per level). */
+const LEVEL_TOUCH_POINTS = 1;
+const LEVEL_COOLDOWN_MS = 15 * 60_000;
+const M5_MS = 5 * 60_000;
 /** Safety guards: no new entries (and no model request) while one of them is active. */
 const MAX_CONSECUTIVE_LOSSES = 3;
 const LOSS_STREAK_PAUSE_MS = 90 * 60_000;
@@ -120,6 +124,11 @@ export class AiRunner {
   private analyzing = false;
   private timer: NodeJS.Timeout | null = null;
   private nextAnalysisAt: number | null = null;
+  /** Open time of the last closed M5 candle we already analysed: a newer one is the trigger for the next request. */
+  private lastAnalyzedCandle = 0;
+  private levelCooldown = new Map<string, number>();
+  /** What the model said about the position that is open now (for its post-mortem). */
+  private openMeta: { setup: string | null; confidence: number | null; analysis: string } | null = null;
   private price: { value: number; time: number } | null = null;
   private position: AiPosition | null = null;
   private openSignalId: string | null = null;
@@ -207,11 +216,12 @@ export class AiRunner {
       enabled: this.enabled,
       analyzing: this.analyzing,
       model: getAiConfig().model,
-      intervalSec: env.aiIntervalSec,
-      nextAnalysisAt: this.nextAnalysisAt,
+      // Effective cadence: one request per closed 5-minute candle (plus occasional level touches).
+      intervalSec: M5_MS / 1000,
+      nextAnalysisAt: this.enabled && !position ? Math.max(this.nextAnalysisAt ?? 0, (Math.floor(Date.now() / M5_MS) + 1) * M5_MS) : this.nextAnalysisAt,
       price,
       position: position && price !== null ? { ...position, pnlPoints: (position.direction === 'BUY' ? 1 : -1) * (price - position.entryPrice) } : null,
-      last: this.history[0] ?? null,
+      last: this.history.find((h) => h.decision !== 'NOTE') ?? null,
       history: this.history,
       lastError: this.lastError,
       guard: this.guard,
@@ -232,15 +242,18 @@ export class AiRunner {
     const signalId = this.openSignalId;
     if (!pos || !signalId) return;
     const sign = pos.direction === 'BUY' ? 1 : -1;
-    const pnl = sign * (price - pos.entryPrice);
+    // Booked P&L is net of the spread; the stop/target tests above use the raw price.
+    const pnl = sign * (price - pos.entryPrice) - env.aiSpreadPoints;
 
     if (sign * (price - pos.takeProfit) >= 0) {
       await closeTradeByTakeProfit(signalId, price, time, pnl);
+      this.afterClose(pos, signalId, price, pnl, 'target');
       this.releasePosition();
       return;
     }
     if (sign * (price - pos.stopLoss) <= 0) {
       await closeTradeByStopLoss(signalId, price, time, pnl);
+      this.afterClose(pos, signalId, price, pnl, pos.stage >= 1 ? 'trailing stop' : 'stop loss');
       this.releasePosition();
       return;
     }
@@ -258,6 +271,38 @@ export class AiRunner {
     }
   }
 
+  /** After a close the model reviews the trade in a few lines; the lesson goes into its memory. Never blocks trading. */
+  private afterClose(pos: AiPosition, signalId: string, exitPrice: number, pnl: number, reason: string) {
+    const meta = this.openMeta;
+    this.openMeta = null;
+    void this.writePostmortem(pos, signalId, exitPrice, pnl, reason, meta).catch((err) => console.error('[ai] Post-mortem failed:', err instanceof Error ? err.message : err));
+  }
+
+  private async writePostmortem(pos: AiPosition, signalId: string, exitPrice: number, pnl: number, reason: string, meta: { setup: string | null; confidence: number | null; analysis: string } | null) {
+    if (!getAiConfig().apiKey) return;
+    const sign = pos.direction === 'BUY' ? 1 : -1;
+    const held = Math.round((Date.now() - pos.openedAt) / 60_000);
+    const summary = [
+      `${pos.direction} entry ${pos.entryPrice.toFixed(2)}, initial stop ${pos.initialStopLoss.toFixed(2)}, target ${pos.takeProfit.toFixed(2)}${meta?.setup ? `, setup ${meta.setup}` : ''}${meta?.confidence ? `, confidence ${meta.confidence}/5` : ''}.`,
+      meta?.analysis ? `Your reasoning at entry: ${meta.analysis}` : '',
+      `Result: exit ${exitPrice.toFixed(2)} (${reason}), ${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} pts net of spread, held ${held} min. The best price in the trade's favour was ${(sign * (pos.bestPrice - pos.entryPrice)).toFixed(1)} pts from entry.`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const reply = await askClaude(
+      'You review a finished scalping trade on gold. In 2-3 sentences in Russian say what worked or did not (entry location, stop placement, timing, ignoring a level or news) and end with one concrete lesson for the next trade. Plain text, no JSON.',
+      summary,
+      400,
+      undefined,
+      90_000,
+    );
+    this.addUsage(reply.usage, reply.rateLimit);
+    const text = reply.text.trim().slice(0, 900);
+    if (!text) return;
+    await this.record({ decision: 'NOTE', analysis: text, setup: 'postmortem', confidence: null, entry: null, stopLoss: null, takeProfit: null, rejected: null, signalId, inputTokens: reply.usage.inputTokens, outputTokens: reply.usage.outputTokens, costUsd: costUsd(reply.usage) });
+    this.onChange();
+  }
+
   private releasePosition() {
     this.position = null;
     this.openSignalId = null;
@@ -271,9 +316,12 @@ export class AiRunner {
       const pos = this.position;
       const signalId = this.openSignalId;
       if (!pos || !signalId) return null;
-      const pnlPoints = (pos.direction === 'BUY' ? 1 : -1) * (currentPrice - pos.entryPrice);
+      const pnlPoints = (pos.direction === 'BUY' ? 1 : -1) * (currentPrice - pos.entryPrice) - env.aiSpreadPoints;
       if (!(await closeTradeManually(signalId, accountId, currentPrice, currentTime, pnlPoints))) return null;
-      if ((await countOpenTradesForSignal(signalId)) === 0) this.releasePosition();
+      if ((await countOpenTradesForSignal(signalId)) === 0) {
+        this.afterClose(pos, signalId, currentPrice, pnlPoints, 'closed manually');
+        this.releasePosition();
+      }
       return { exitPrice: currentPrice, exitTime: currentTime, pnlPoints };
     });
   }
@@ -306,9 +354,31 @@ export class AiRunner {
     return null;
   }
 
+  /** Why to ask the model now: a 5-minute candle just closed, or price is at a key level. Null = nothing new, stay quiet. */
+  private analysisTrigger(now: number): { kind: 'candle' | 'level'; closedCandle: number } | null {
+    const m5 = this.market.m5();
+    if (m5.length < 3) return null;
+    const closedCandle = m5[m5.length - 2].time; // the last candle is still forming
+    if (closedCandle > this.lastAnalyzedCandle) return { kind: 'candle', closedCandle };
+    const price = this.price?.value;
+    if (price === undefined) return null;
+    const context = computeContext({ price, now, m5, h1: this.market.h1(), daily: this.market.daily() });
+    const keyLevels = [...context.levels, ...context.roundLevels.filter((l) => l.name === 'Round $50')];
+    for (const level of keyLevels) {
+      const key = level.price.toFixed(1);
+      if (Math.abs(price - level.price) <= LEVEL_TOUCH_POINTS && now - (this.levelCooldown.get(key) ?? 0) > LEVEL_COOLDOWN_MS) {
+        this.levelCooldown.set(key, now);
+        return { kind: 'level', closedCandle };
+      }
+    }
+    return null;
+  }
+
   private async analyzeIfDue() {
     if (!this.enabled || this.analyzing || this.position) return;
     if (this.nextAnalysisAt !== null && Date.now() < this.nextAnalysisAt) return;
+    const trigger = this.analysisTrigger(Date.now());
+    if (!trigger) return;
     const blocked = await this.checkGuard(Date.now());
     if (blocked) {
       this.guard = blocked;
@@ -317,6 +387,7 @@ export class AiRunner {
       return;
     }
     this.guard = null;
+    this.lastAnalyzedCandle = trigger.closedCandle;
     this.analyzing = true;
     this.onChange();
     try {
@@ -335,11 +406,21 @@ export class AiRunner {
   private async buildMemory(): Promise<string> {
     const sections: string[] = [];
     // Read from Postgres (the source of truth); fall back to what is in memory if the read fails.
-    const answers = await listAiAnalyses(MEMORY_ANALYSES).catch(() => this.history.slice(0, MEMORY_ANALYSES));
+    const answers = (await listAiAnalyses(MEMORY_ANALYSES + 6).catch(() => this.history.slice(0, MEMORY_ANALYSES + 6))).filter((a) => a.decision !== 'NOTE').slice(0, MEMORY_ANALYSES);
     if (answers.length > 0) {
       sections.push(
         `Your previous answers (newest first):\n${answers
           .map((a) => `${new Date(a.time).toISOString().slice(5, 16)} ${a.decision}${a.rejected ? ` (not traded: ${a.rejected})` : ''} — ${a.analysis.replace(/\s+/g, ' ').slice(0, 180)}`)
+          .join('\n')}`,
+      );
+    }
+    const lessons = await listAiLessons(AI_SCALP, 3).catch(() => []);
+    if (lessons.length > 0) sections.push(`Lessons you wrote after your closed trades (newest first):\n${lessons.map((l) => `- ${l.replace(/\s+/g, ' ').slice(0, 260)}`).join('\n')}`);
+    const stats = (await aiSetupStats(AI_SCALP).catch(() => [])).filter((x) => x.trades >= 2);
+    if (stats.length > 0) {
+      sections.push(
+        `Your results by setup (closed trades, net of spread) — lean on what works, avoid what loses:\n${stats
+          .map((x) => `${x.setup}: ${x.trades} trades, ${Math.round((x.wins / x.trades) * 100)}% wins, average ${x.avgPnl >= 0 ? '+' : ''}${x.avgPnl.toFixed(2)} pts`)
           .join('\n')}`,
       );
     }
@@ -446,6 +527,7 @@ export class AiRunner {
     if (reward / risk < MIN_REWARD_RISK) return await reject(`Прибыль/риск ${(reward / risk).toFixed(2)} ниже ${MIN_REWARD_RISK}`);
 
     const opened = await this.enqueue(() => this.openPosition(decision, live, stopLoss, takeProfit));
+    if (opened) this.openMeta = { setup: base.setup, confidence: base.confidence, analysis };
     await this.record({ ...base, signalId: opened, decision, ...fields, rejected: opened ? null : 'Позиция не открыта (нет активных супер-админов)' });
   }
 

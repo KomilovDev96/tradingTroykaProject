@@ -27,4 +27,6 @@ export const env = {
   aiModel: process.env.AI_MODEL?.trim() || 'claude-sonnet-5-5',
   /** Pause between two analyses while no position is open. */
   aiIntervalSec: Math.max(20, Number(process.env.AI_INTERVAL_SEC ?? 60)),
+  /** Gold spread/slippage in points, deducted from every closed AI trade so the virtual P&L is not rosier than a real account. */
+  aiSpreadPoints: Math.max(0, Number(process.env.AI_SPREAD_POINTS ?? 0.3)),
 };

@@ -5,7 +5,8 @@ export interface AiAnalysis {
   id: string;
   signalId: string | null;
   time: number;
-  decision: 'BUY' | 'SELL' | 'SKIP';
+  /** NOTE = a written post-mortem of a closed trade, not a trading answer. */
+  decision: 'BUY' | 'SELL' | 'SKIP' | 'NOTE';
   analysis: string;
   entry: number | null;
   stopLoss: number | null;
