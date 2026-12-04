@@ -2,11 +2,12 @@
 
 _yangi troyka strategiyasi boyicha loyiha_
 
-Real-time market dashboard implementing the **«Тройка»** scalping strategy exactly as specified: a
-rolling 3-hour demand range, price levels derived from it, and a 15-minute continuous-movement
-rule that confirms BUY/SELL signals. The app is analysis-only — **it never places a real order**.
-The user opens/closes their own position; the app just tracks entry, stop loss and P&L for the
-virtual/analytical trade.
+Real-time market dashboard for gold (XAU/USD) with four strategies: the **«Тройка»** 5-minute scalping
+strategy, the **H1 long-term Troika**, and two **AI strategies** (a scalper and a long-term planner) that
+read market levels, the economic calendar and news. The app is analysis-only — **it never places a real
+order**. Positions are virtual: the app tracks entry, stop loss, targets and P&L.
+
+Live at https://brokerkillers.uz.
 
 ## Status
 
@@ -16,7 +17,14 @@ virtual/analytical trade.
   as a `Trade`, Open Trades / Trade History / Daily & Weekly statistics / BUY vs SELL breakdown /
   Stop Loss stats / P&L curve / CSV export / restart-safe open positions. Sections 27–50 of the spec.
 
-Both phases are covered below; [§7](#7-trade-journal--statistics-phase-2) documents Phase 2 specifically.
+- ✅ **Phase 3 — accounts**: sign-up / login, per-account positions, super-admin panel, password reset
+  requests, three languages ([§9](#9-accounts-super-admin-languages)).
+- ✅ **Phase 4 — long-term H1 Troika** ([§10](#10-long-term-h1-troika)).
+- ✅ **Phase 5 — AI strategies, market context, news** ([§11](#11-ai-strategies-market-context-and-news)):
+  AI scalper, AI long-term plans, key levels computed in code, free economic calendar and headlines,
+  an AI «briefing of the day», safety guards, editable AI key / API from the super-admin UI.
+
+Phase 1–2 are covered in §1–§7; the later phases in §9–§11.
 
 ## 1. Market data source — research and decision
 
@@ -97,6 +105,17 @@ packages/
   strategy-engine/  Pure TypeScript, zero dependencies, zero React. `step(state, input)` is a
                      pure function: same inputs always produce the same outputs. This is what
                      sections 15 and 23 of the spec ask for, and it's unit-tested in isolation.
+```
+
+Since Phase 3–5 the backend also contains (all under `apps/backend/src`):
+
+```
+engine/longTermRunner.ts   H1 Troika runner          engine/aiRunner.ts       AI scalper
+engine/aiLongRunner.ts     AI long-term plans         ai/claudeClient.ts       one LLM call (Anthropic or OpenAI-style)
+ai/aiConfig.ts             AI key / URL / model       ai/marketContext.ts      levels, session, ATR (pure)
+ai/briefing.ts             news briefing of the day   ai/indicators.ts         EMA / RSI / ATR
+marketdata/calendar.ts     economic calendar (free)   marketdata/news.ts       RSS headlines (free)
+db/aiRepository.ts, db/aiLongRepository.ts            auth/, admin/            accounts and super-admin API
 ```
 
 Data flow on every tick: Deriv stream → backend normalizes to UTC → `CandleStore` updates the
@@ -185,6 +204,12 @@ that script was a throwaway check, not a committed test suite.
 | `PORT` | Backend HTTP/WS port (default 4000). |
 | `FRONTEND_ORIGIN` | Primary CORS origin for the dashboard (default `http://localhost:5173`); any `http://localhost:<port>` is also accepted, since Vite falls back to a random port when 5173 is taken. |
 | `DATABASE_URL` | Postgres connection string. Default matches `docker-compose.yml` (port 5433, to avoid clashing with any Postgres you already run on 5432). |
+| `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` | Super-admin login (created or promoted on startup; the password is only used when the account is first created). The login does not have to be an email — a plain username such as `admin` works. |
+| `ANTHROPIC_API_KEY` | Optional default AI key. The key, API address, model and request format are normally set in the super-admin UI (AI page, «Настройки ИИ») and stored in Postgres, where they override this value. |
+| `AI_MODEL` | Default model name (`claude-sonnet-5-5`); overridden by the UI setting. |
+| `AI_INTERVAL_SEC` | Minimum pause between two scalper requests (default 60, min 20). Requests are additionally gated by a closed 5M candle or a key-level touch. |
+| `AI_SPREAD_POINTS` | Spread/slippage in points deducted from every closed AI trade (default 0.3). |
+| `AI_PRICE_IN` / `AI_PRICE_OUT` | USD per million tokens, to show the cost for models missing from the built-in price table. |
 
 `apps/frontend/.env` (optional, see `.env.example`): `VITE_BACKEND_HTTP_URL`, `VITE_BACKEND_WS_URL`.
 
@@ -199,9 +224,9 @@ and the Statistics-by-Day table groups by weekday in that same timezone.
 
 ### 7.1 Data model (`apps/backend/prisma/schema.prisma`)
 
-- **`User`** — this app has no login flow (never asked for in the spec); the backend upserts one
-  default row on first boot and every trade belongs to it. Present because §39 lists it as a
-  minimum entity, sized for what's actually needed today.
+- **`User`** — the single system owner: the backend upserts one default row on first boot and every
+  trade belongs to it (§39 minimum entity). People who sign in are separate `Account` rows, see
+  [§9](#9-accounts-super-admin-languages).
 - **`TradingSession`** — the 3H demand range is a continuously-rolling window (recalculated every
   tick, §2/§17), so there's no natural fixed "session boundary" to key off. Instead, the exact
   range/levels in effect are frozen into a new `TradingSession` row **at the moment a signal is
@@ -260,6 +285,10 @@ an entire class of "stats drifted from trades" bugs.
 | `POST /api/close-position` | Manual close (§30) — closes the DB trade too. |
 | `POST /api/analysis/pause` · `POST /api/analysis/resume` | «Остановить / Продолжить анализ»: while paused no new movement is tracked (candles closing meanwhile are never replayed), but an open position's Stop Loss is still monitored. Stored as `User.analysisPaused`, so it survives backend restarts. |
 
+Trade and stats endpoints, `/api/close-position` and `/api/snapshot` take a `strategy` (`TROYKA`,
+`TROYKA_H1`, `AI`, `AI_LONG`); the AI endpoints are in [§11.7](#117-api). Over the WebSocket the
+messages are `snapshot`, `update` (scalping), `update-long-term` and `trades-changed`.
+
 The WebSocket also emits `{ type: 'trades-changed' }` whenever the engine confirms/closes a trade,
 which the frontend uses to invalidate its trade/stat queries — no manual refresh needed (§41).
 
@@ -274,21 +303,32 @@ and the frontend build; if they pass, the source is rsynced to `/opt/troyka` on 
 `docker compose -f docker-compose.prod.yml up -d --build` restarts the stack. Pull requests run the
 checks only.
 
-**One-time server setup** (Docker + rsync installed, ports 80/443 free), then
+**One-time server setup** (Docker, `docker-compose-v2` and rsync installed, a 2 GB swap file on a
+2 GB machine, ports 80/443 free, DNS `@` and `www` pointing at the server), then
 `/opt/troyka/.env` (never committed, never overwritten by deploys):
 ```
 POSTGRES_PASSWORD=<long random string>
 DOMAIN=brokerkillers.uz
+SUPERADMIN_EMAIL=admin            # a plain username is fine
+SUPERADMIN_PASSWORD=<password>    # only read when the account is first created
+ANTHROPIC_API_KEY=                # optional: normally set in the UI instead
 ```
+The backend container runs `prisma migrate deploy` on start, so new migrations apply with every deploy.
+Caddy obtains and renews the Let's Encrypt certificate itself once DNS points at the server.
 
 **GitHub → Settings → Secrets and variables → Actions:** `DEPLOY_HOST` (server IP),
 `DEPLOY_USER` (SSH user), `DEPLOY_SSH_KEY` (private key whose public half is in that user's
-`~/.ssh/authorized_keys` on the server).
+`~/.ssh/authorized_keys` on the server). Create a dedicated key for this
+(`ssh-keygen -t ed25519 -f troyka_deploy`), put the `.pub` on the server and the private key in the secret.
+
+**Moving to a new server:** point DNS at it, prepare it as above, update `DEPLOY_HOST`, and push to `main`
+(or run the workflow manually). The database is not migrated automatically — dump and restore Postgres if
+the old data is needed.
 
 ## 9. Accounts, super admin, languages
 
 - **Sign-up** (`/register`): name in Latin letters, email, phone, password (8+). Login by email +
-  password. Sessions are an httpOnly cookie (30 days) backed by `AuthSession` rows (only a SHA-256
+  password (the login field accepts any text, so the super admin can use a plain username). Sessions are an httpOnly cookie (30 days) backed by `AuthSession` rows (only a SHA-256
   of the token is stored); passwords are scrypt hashes. 10 failed logins / 15 min per IP+email are
   blocked. Everything except `/api/health` and `/api/auth/*` — including the `/ws` socket — needs a
   session.
@@ -306,3 +346,100 @@ DOMAIN=brokerkillers.uz
   reset requests. API under `/api/admin/*`.
 - **Languages**: Русский (default), Ўзбекча (кирилл), Oʻzbekcha (lotin) — `apps/frontend/src/shared/i18n`.
   Every key in `ru.ts` must exist in the Uzbek dictionaries (enforced by the `Dictionary` type).
+
+## 10. Long-term H1 Troika
+
+`packages/strategy-engine/src/longTerm.ts` (tests in `tests/longTerm.test.ts`), run by
+`engine/longTermRunner.ts`; page `/long-term`. From the guide «The Troika Mathematical Price Action Strategy»:
+
+- Three consecutive **closed H1 candles of the same colour** → entry at the **open of the 4th** candle.
+  Stop = the troika's low − 1 point (BUY) / high + 1 point (SELL). «Only the first troika»: further
+  same-colour candles are ignored until a candle of the other colour closes. One active trade at a time.
+- **Speedometer**: ADR of the last 8 completed, midnight-aligned daily candles; Step = ADR / 3;
+  TP1 / TP2 / TP3 = 1 / 2 / 3 × ADR.
+- Reaching Step 1 moves the stop to entry, Step 2 moves it to the Step 1 price, TP3 closes the trade
+  (TP1 and TP2 are only marked, there is no partial close).
+- Positions are opened per account like the scalper ([§9](#9-accounts-super-admin-languages)).
+
+## 11. AI strategies, market context and news
+
+Both AI strategies are **super-admin only** and **off by default**; the on/off switch survives restarts
+(Postgres). They never trade for real: positions are virtual `Trade` rows for the super admins
+(`strategy` = `AI` or `AI_LONG`), so the journal and analytics show them with a strategy filter.
+
+### 11.1 Connection settings
+AI page → «Настройки ИИ»: the key (write-only — the API only returns a mask), plus a test request. The
+address, model and request format are stored in Postgres (`AppSetting`) and override `.env`.
+Two wire formats are supported by `ai/claudeClient.ts`: Anthropic Messages (`POST <base>/v1/messages`) and
+OpenAI-style chat (`POST <base>/chat`, `Authorization: Bearer`, used for the doppitech.uz gateway, model
+`auto`). Both AI strategies share one key. Removing the key switches both strategies off.
+
+### 11.2 Market context (computed in code, interpreted by the model)
+`ai/marketContext.ts` is pure: previous day high / low / close, today's high / low / open, week open /
+high / low, previous week high / low, the Asian range, the three nearest H1 swing highs and lows, round
+numbers ($50 and $10), the trading session (Asia / London / overlap / New York / late low-liquidity, UTC),
+the daily ATR and how much of it today's range has used. Every level is given with its distance from the
+price. The model is told to use these levels and not invent its own.
+
+### 11.3 Economic calendar and news (free, no keys)
+- `marketdata/calendar.ts`: the free ForexFactory-style JSON feed, USD / worldwide events of High and
+  Medium impact, refreshed every 30 minutes. **No new entries from 20 minutes before to 15 minutes after a
+  high-impact USD release.**
+- `marketdata/news.ts`: RSS from FXStreet, Investing (commodities), Google News (gold / Fed / dollar /
+  yields) and CNBC, filtered for gold-relevant headlines, deduplicated, refreshed every 20 minutes.
+- `ai/briefing.ts` — **briefing of the day**: the model reads the headlines, the calendar and a market
+  snapshot and returns the gold bias (bullish / bearish / neutral, −2…+2), an advice
+  (`normal` / `cautious` / `no-trade`), a short summary and the main drivers. It is refreshed every 3 hours
+  and right after a high-impact USD release while an AI strategy is on, and by the «Обновить» button.
+  Both strategies read it; a fresh `no-trade` blocks new scalper entries. If a feed is unreachable the app
+  just runs without it.
+
+### 11.4 AI scalper (`engine/aiRunner.ts`, page `/ai`)
+- Asks the model **once per closed 5-minute candle, or when the price touches a key level** (15-minute
+  cooldown per level), never more often than `AI_INTERVAL_SEC`.
+- The prompt has 5M and H1 candles, indicators (EMA 20/50, RSI, ATR), the market context, the calendar,
+  the briefing, its own last 10 answers, recent closed trades, **lessons** it wrote after earlier trades
+  and its **results by setup** (trades, win rate, average points).
+- The answer is JSON: `decision` (BUY / SELL / SKIP), `setup`, `confidence` 1–5, `analysis`, entry, stop,
+  target. Code validates it: stop 2–15 points, reward/risk ≥ 1, the live price within 2 points of the entry,
+  a price fresher than 60 s. A rejected answer is stored with the reason.
+- Management in code: at +1R the stop goes to breakeven, then trails 1R behind the best price; stop / target
+  exits. After each close the model writes a short **post-mortem** (stored with decision `NOTE`).
+- **Guards** (checked before the request, so a blocked period costs no tokens): news blackout, a fresh
+  `no-trade` briefing, 3 losing trades in a row (90-minute pause), a daily loss of −30 points (pause until
+  the next UTC day).
+- Booked P&L is **net of the spread** (`AI_SPREAD_POINTS`, default 0.3).
+
+### 11.5 AI long-term plans (`engine/aiLongRunner.ts`, page `/ai-long`)
+A separate module (own runner, tables, page and API) for swing trades of hours to days; for now the
+positions go to super admins only (one function, `recipients()`, decides who receives them).
+- It owns H4 and daily history and reviews on **every H4 candle close** (and on «Проверить сейчас»).
+- A **plan** is a pending **limit entry** at a level (valid 4–72 h), a stop behind structure, three targets
+  and an invalidation price. States: `PENDING` → `OPEN` → `CLOSED`, or `CANCELLED` / `EXPIRED`. The entry
+  fills on the live tick; a pending plan is cancelled when the invalidation price is crossed.
+- After TP1 the stop moves to breakeven, after TP2 to TP1, TP3 closes the trade. On each review of an open
+  position the model answers `HOLD`, `TIGHTEN` (only in the trade's favour) or `EXIT`; for a pending plan
+  `KEEP`, `CANCEL` or `REPLACE`.
+- Code validation: stop ≥ 15 points and ≤ max(40, 2.5 × daily ATR), TP1 ≥ 0.8R, TP3 ≥ 2R, targets in the
+  right order, an entry that is a pullback (not worse than the price) and not farther than the daily ATR.
+- Each plan keeps its **thesis** (why gold now), risks, a timeline of events and, after it closes, the
+  model's **post-mortem «plan vs what actually happened»**. Two losing plans in a row pause new plans for
+  12 hours; no new plan is built around high-impact news. A request may take up to 150 s.
+
+### 11.6 Honest limits
+There is **no evidence yet that the AI has an edge**: collect at least ~100 virtual trades per strategy and
+compare with a simple rule before trusting it. P&L is virtual (spread is modelled, real slippage and
+liquidity are not). The briefing quality depends on the model behind the gateway.
+
+### 11.7 API
+All under `/api`, super admin only:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /ai/status`, `POST /ai/enable`, `POST /ai/disable`, `POST /ai/close-position` | AI scalper state and control. |
+| `GET /ai/analyses?page&pageSize&decision`, `GET /ai/stats?from&to` | Stored answers and period statistics. |
+| `GET /ai/config`, `PUT /ai/config`, `DELETE /ai/config/key`, `POST /ai/test` | Key / address / model; test request. |
+| `GET /ai/briefing`, `POST /ai/briefing/refresh` | Briefing of the day. |
+| `GET /ai-long/status`, `POST /ai-long/enable` · `disable` · `analyze-now` · `cancel-plan` | AI long-term control. |
+| `GET /ai-long/plans?page&pageSize`, `GET /ai-long/analyses?page&pageSize` | Plan history (with post-mortems) and answers. |
+
