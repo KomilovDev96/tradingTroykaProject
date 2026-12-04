@@ -67,7 +67,7 @@ You plan trades that last from several hours to several days; an open plan is re
 You get daily, H4 and H1 candles, indicators, key levels computed from real data (previous day/week, Asian range, swings, round numbers), the session, the economic calendar for the next 72 hours and your own previous plans with how they ended.
 Think in this order: (1) higher-timeframe trend and where price sits inside the daily range; (2) key levels and who is trapped; (3) macro and news — gold falls when the US dollar and US real yields rise and rises when they fall, in risk-off phases and on geopolitical stress; scheduled events (CPI, NFP, FOMC, Fed speeches) bring volatility: do not plan an entry just before one unless the plan is built around it, and judge the reaction of price rather than the number; (4) trade only when there is a clear level to enter from, the stop is behind structure and the last target is at least ${MIN_TP3_RR}R away. WAIT is a valid and often correct answer.
 The entry is a LIMIT price at a level (a pullback), normally better than the current price; use the current price only if price is already at the level.
-Reply with ONE JSON object and nothing else.
+Reply with ONE JSON object and nothing else: no text, analysis or markdown before or after it — put all reasoning into the "thesis" field (keep it concise).
 A) No active plan: {"action":"PLAN","decision":"BUY"|"SELL"|"WAIT","bias":"bullish|bearish|neutral","setup":"short name, e.g. pullback | range-edge | breakout-retest | reversal","confidence":1-5,"thesis":"4-6 sentences in Russian: what the market is doing, why gold specifically, which levels and news matter, why this entry, stop and targets","risks":"1-2 sentences in Russian","entry":number,"stopLoss":number,"takeProfit1":number,"takeProfit2":number,"takeProfit3":number,"invalidation":number,"validHours":${MIN_VALID_HOURS}-${MAX_VALID_HOURS},"holding":"expected holding time, e.g. 1-3 days"}. For WAIT give only action, decision, bias and thesis (why not now and what you are waiting for).
 B) Pending plan (entry not filled yet): {"action":"KEEP"|"CANCEL"|"REPLACE","thesis":"why, in Russian"} — REPLACE also carries the full plan fields of A.
 C) Open position: {"action":"HOLD"|"TIGHTEN"|"EXIT","thesis":"why, in Russian","stopLoss":number} — stopLoss only for TIGHTEN. Be patient: do not exit on noise; EXIT only when the reason for the trade is gone (structure broken, the news changed the picture). TIGHTEN only moves the stop in the trade's favour, behind new structure.
@@ -101,15 +101,19 @@ const asNumber = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? 
 const asText = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 const h4Key = (time: number) => Math.floor(time / H4_MS);
 
+/** Finds the JSON object in the reply even if the model wrote prose or a ```json fence around it. */
 function parseReply(text: string): Record<string, unknown> | null {
-  const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
-  if (start < 0 || end <= start) return null;
-  try {
-    return JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
-  } catch {
-    return null;
+  if (end < 0) return null;
+  for (let start = text.indexOf('{'); start >= 0 && start < end; start = text.indexOf('{', start + 1)) {
+    try {
+      const value = JSON.parse(text.slice(start, end + 1)) as unknown;
+      if (value && typeof value === 'object' && ('action' in value || 'decision' in value)) return value as Record<string, unknown>;
+    } catch {
+      // not the object we are looking for: try the next opening brace
+    }
   }
+  return null;
 }
 
 const toCandle = (c: { time: number; open: number; high: number; low: number; close: number; volume: number }): Candle => ({
@@ -454,7 +458,8 @@ export class AiLongRunner {
     this.addUsage(reply.usage);
     const parsed = parseReply(reply.text);
     const base = { reply, snapshotPrice: snapshot.value };
-    await this.apply(mode, parsed, base);
+    if (!parsed) console.error('[ai-long] Unparsable reply:', reply.text.slice(0, 400).replace(/\s+/g, ' '));
+    await this.apply(mode, parsed, { ...base, raw: reply.text });
     return true;
   }
 
@@ -582,7 +587,7 @@ export class AiLongRunner {
     };
   }
 
-  private async apply(mode: Mode, parsed: Record<string, unknown> | null, ctx: { reply: Awaited<ReturnType<typeof askClaude>>; snapshotPrice: number }) {
+  private async apply(mode: Mode, parsed: Record<string, unknown> | null, ctx: { reply: Awaited<ReturnType<typeof askClaude>>; snapshotPrice: number; raw: string }) {
     const { reply, snapshotPrice } = ctx;
     const usage = reply.usage;
     const now = Date.now();
@@ -595,7 +600,7 @@ export class AiLongRunner {
     const skip = (rejected: string | null = null) => this.record({ ...common, decision: 'SKIP', rejected }, usage, live);
     const action = typeof parsed?.action === 'string' ? parsed.action.toUpperCase() : '';
 
-    if (!parsed) return skip('Ответ модели не удалось разобрать');
+    if (!parsed) return skip(`Ответ модели не удалось разобрать: «${ctx.raw.replace(/\s+/g, ' ').slice(0, 200)}${ctx.raw.length > 200 ? '…' : ''}»`);
 
     // New plan (no plan yet, or REPLACE of a pending one).
     if (mode === 'NONE' || (mode === 'PENDING' && action === 'REPLACE')) {
