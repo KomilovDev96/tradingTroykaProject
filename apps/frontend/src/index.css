@@ -1379,6 +1379,10 @@ html, body {
   border: 1px solid var(--border);
   touch-action: pan-y;
 }
+.banner-carousel--skeleton {
+  aspect-ratio: 2 / 1;
+  max-height: 520px;
+}
 .banner-track {
   display: flex;
   transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);

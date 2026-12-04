@@ -32,7 +32,7 @@ function usePrefersReducedMotion(): boolean {
  * A slide with only a picture renders no overlay at all (the text may be part of the picture). With a link the whole
  * slide is clickable; the button is then just a label inside it. `preview` renders everything inert (admin preview).
  */
-export function BannerSlide({ slide, active = true, preview = false }: { slide: SlideData; active?: boolean; preview?: boolean }) {
+export function BannerSlide({ slide, active = true, preview = false, alt }: { slide: SlideData; active?: boolean; preview?: boolean; alt?: string }) {
   const t = useT();
   const link = parseBannerLink(slide.linkUrl);
   const hasText = Boolean(slide.title || slide.text || (slide.buttonLabel && link));
@@ -41,7 +41,7 @@ export function BannerSlide({ slide, active = true, preview = false }: { slide: 
   // The title is already on the slide as a heading; a picture-only slide needs a text alternative instead.
   const content = (
     <>
-      <img className="banner-slide__img" src={slide.image} alt={slide.title ? '' : t('home.bannerAlt')} draggable={false} />
+      <img className="banner-slide__img" src={slide.image} alt={slide.title ? '' : (alt ?? t('home.bannerAlt'))} draggable={false} />
       {hasText && (
         <div className="banner-slide__body">
           {slide.title && <h2 className="banner-slide__title">{slide.title}</h2>}
@@ -63,6 +63,23 @@ export function BannerSlide({ slide, active = true, preview = false }: { slide: 
       {content}
     </a>
   );
+}
+
+/** Built-in slide shown on the home page while the admin has no active banners (picture only, whole slide links to the strategies). */
+export const DEFAULT_BANNER: SlideData = { title: '', text: '', buttonLabel: '', linkUrl: '/strategies', image: '/banners/hero-vantora.webp' };
+
+export function DefaultBanner() {
+  const t = useT();
+  return (
+    <section className="banner-carousel" aria-label={t('home.carouselLabel')}>
+      <BannerSlide slide={DEFAULT_BANNER} alt={t('home.defaultBannerAlt')} />
+    </section>
+  );
+}
+
+/** Same-size placeholder while the banner list loads, so the page does not jump. */
+export function BannerSkeleton() {
+  return <div className="banner-carousel banner-carousel--skeleton" aria-hidden="true" />;
 }
 
 /** Slider with autoplay (paused on hover/focus/touch, off with prefers-reduced-motion), arrows, dots and swipe. */
