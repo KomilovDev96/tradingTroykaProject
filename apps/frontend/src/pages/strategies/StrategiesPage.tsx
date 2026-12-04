@@ -29,7 +29,11 @@ export function StrategiesPage() {
         return (
           <section key={author.id}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 12 }}>
-              <Avatar size={52} src={author.avatar ?? undefined} style={{ background: author.color, fontWeight: 700 }}>
+              <Avatar
+                size={52}
+                src={author.avatar ?? undefined}
+                style={{ background: author.color, fontWeight: 700, flexShrink: 0, minWidth: 52 }}
+              >
                 {author.name.trim().slice(0, 2).toUpperCase()}
               </Avatar>
               <div style={{ minWidth: 0 }}>

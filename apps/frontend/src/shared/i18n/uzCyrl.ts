@@ -155,6 +155,9 @@ export const uzCyrl: Dictionary = {
   'trades.dateFrom': 'Санадан',
   'trades.dateTo': 'Санагача',
   'trades.noData': 'Маълумот йўқ',
+  'trades.noOpenHint': 'Сигнал ишлаганда позициялар шу ерда пайдо бўлади',
+  'trades.noDataHint': 'Ёпилган битимлар тарихда пайдо бўлади',
+  'stats.emptyHint': 'Танланган даврда битимлар бўлмаган',
   'trades.colSymbol': 'Инструмент',
   'trades.colDirection': 'Йўналиш',
   'trades.colEntry': 'Кириш',
@@ -250,6 +253,8 @@ export const uzCyrl: Dictionary = {
   'admin.markResolved': 'Ҳал қилинди',
   'admin.noResets': 'Аризалар йўқ',
   'admin.never': 'ҳеч қачон',
+  'admin.tabOverview': 'Умумий кўриниш',
+  'admin.tabAuthors': 'Муаллифлар',
 
   'nav.scalping': 'Скалпинг',
   'nav.longTerm': 'Узоқ муддатли',

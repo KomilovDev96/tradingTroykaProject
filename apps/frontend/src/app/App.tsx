@@ -34,7 +34,17 @@ export default function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ConfigProvider theme={{ algorithm: theme.darkAlgorithm }} locale={ANTD_LOCALES[language]}>
+      <ConfigProvider theme={{
+          algorithm: theme.darkAlgorithm,
+          // Brighter secondary text: the antd defaults are too dim on the near-black background.
+          token: {
+            colorTextSecondary: 'rgba(255, 255, 255, 0.78)',
+            colorTextDescription: 'rgba(255, 255, 255, 0.66)',
+            colorTextTertiary: 'rgba(255, 255, 255, 0.58)',
+            colorTextPlaceholder: 'rgba(255, 255, 255, 0.45)',
+            colorTextQuaternary: 'rgba(255, 255, 255, 0.4)',
+          },
+        }} locale={ANTD_LOCALES[language]}>
         <AntApp>
         <BrowserRouter>
           <Routes>

@@ -153,6 +153,9 @@ export const ru = {
   'trades.dateFrom': 'Дата с',
   'trades.dateTo': 'Дата по',
   'trades.noData': 'Нет данных',
+  'trades.noOpenHint': 'Позиции появятся здесь, когда сработает сигнал',
+  'trades.noDataHint': 'Закрытые сделки появятся в истории',
+  'stats.emptyHint': 'За выбранный период сделок не было',
   'trades.colSymbol': 'Символ',
   'trades.colDirection': 'Направление',
   'trades.colEntry': 'Вход',
@@ -248,6 +251,8 @@ export const ru = {
   'admin.markResolved': 'Решено',
   'admin.noResets': 'Заявок нет',
   'admin.never': 'никогда',
+  'admin.tabOverview': 'Обзор',
+  'admin.tabAuthors': 'Авторы',
 
   'nav.scalping': 'Скальпинг',
   'nav.longTerm': 'Долгосрочная',

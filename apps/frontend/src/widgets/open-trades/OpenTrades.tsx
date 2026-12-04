@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Card, Table, Tag } from 'antd';
+import { Card, Empty, Table, Tag } from 'antd';
 import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO } from '../../entities/trade/model/types';
 import { AI_LONG, LONG_TERM, strategyNameKey, type StrategyId } from '../../entities/strategy/model/types';
@@ -34,7 +34,7 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
         rowKey="id"
         dataSource={trades}
         pagination={false}
-        locale={{ emptyText: t('trades.noOpen') }}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<><div>{t('trades.noOpen')}</div><div style={{ fontSize: 12 }}>{t('trades.noOpenHint')}</div></>} /> }}
         columns={[
           { title: t('trades.colSymbol'), dataIndex: 'symbol' },
           ...(strategy ? [] : [{ title: t('trades.colStrategy'), dataIndex: 'strategy', render: (s: string) => t(strategyNameKey(s)) }]),

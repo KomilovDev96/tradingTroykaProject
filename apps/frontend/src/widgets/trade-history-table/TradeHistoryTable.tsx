@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, DatePicker, Select, Space, Table } from 'antd';
+import { Button, Card, DatePicker, Empty, Select, Space, Table } from 'antd';
 import { useTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO, TradeFilters } from '../../entities/trade/model/types';
 import { AI, AI_LONG, LONG_TERM, SCALPING } from '../../entities/strategy/model/types';
@@ -88,7 +88,7 @@ export function TradeHistoryTable() {
         loading={isLoading}
         dataSource={trades}
         pagination={{ pageSize: 15 }}
-        locale={{ emptyText: t('trades.noData') }}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<><div>{t('trades.noData')}</div><div style={{ fontSize: 12 }}>{t('trades.noDataHint')}</div></>} /> }}
         columns={columns}
       />
     </Card>

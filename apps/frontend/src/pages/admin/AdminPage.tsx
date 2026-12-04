@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Tabs } from 'antd';
 import { useAdminDashboard, type AdminUser } from '../../entities/admin/api/admin';
 import { AdminOverviewCards } from '../../widgets/admin/AdminOverviewCards';
 import { AuthorsCard } from '../../widgets/authors-admin/AuthorsCard';
@@ -6,9 +7,11 @@ import { ResetRequestsCard } from '../../widgets/admin/ResetRequestsCard';
 import { UserDetailDrawer } from '../../widgets/admin/UserDetailDrawer';
 import { UserFormModal } from '../../widgets/admin/UserFormModal';
 import { UsersTable } from '../../widgets/admin/UsersTable';
+import { useT } from '../../shared/i18n';
 
 /** The super admin's own window: every account's results, user management and password-reset requests. */
 export function AdminPage() {
+  const t = useT();
   const { data, isLoading } = useAdminDashboard();
   const users = data?.users ?? [];
 
@@ -22,18 +25,38 @@ export function AdminPage() {
 
   return (
     <>
-      <div className="page" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          <AdminOverviewCards overview={data?.overview} loading={isLoading} />
-          <UsersTable
-            users={users}
-            loading={isLoading}
-            onView={(u) => setViewing(u.id)}
-            onEdit={(u) => setForm({ open: true, user: u })}
-            onCreate={() => setForm({ open: true, user: null })}
-          />
-          <AuthorsCard />
-          <ResetRequestsCard onSetPassword={openEditById} />
-        </div>
+      <div className="page">
+        <Tabs
+          defaultActiveKey="overview"
+          destroyOnHidden={false}
+          items={[
+            {
+              key: 'overview',
+              label: t('admin.tabOverview'),
+              children: (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+                  <AdminOverviewCards overview={data?.overview} loading={isLoading} />
+                  <ResetRequestsCard onSetPassword={openEditById} />
+                </div>
+              ),
+            },
+            {
+              key: 'users',
+              label: `${t('admin.users')} (${users.length})`,
+              children: (
+                <UsersTable
+                  users={users}
+                  loading={isLoading}
+                  onView={(u) => setViewing(u.id)}
+                  onEdit={(u) => setForm({ open: true, user: u })}
+                  onCreate={() => setForm({ open: true, user: null })}
+                />
+              ),
+            },
+            { key: 'authors', label: t('admin.tabAuthors'), children: <AuthorsCard /> },
+          ]}
+        />
+      </div>
       <UserDetailDrawer userId={viewing} onClose={() => setViewing(null)} />
       <UserFormModal open={form.open} user={form.user} onClose={() => setForm({ open: false, user: null })} />
     </>

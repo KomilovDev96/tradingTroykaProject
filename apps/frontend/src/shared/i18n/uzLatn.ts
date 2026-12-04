@@ -155,6 +155,9 @@ export const uzLatn: Dictionary = {
   'trades.dateFrom': 'Sanadan',
   'trades.dateTo': 'Sanagacha',
   'trades.noData': 'Maʼlumot yoʻq',
+  'trades.noOpenHint': 'Signal ishlaganda pozitsiyalar shu yerda paydo boʻladi',
+  'trades.noDataHint': 'Yopilgan bitimlar tarixda paydo boʻladi',
+  'stats.emptyHint': 'Tanlangan davrda bitimlar boʻlmagan',
   'trades.colSymbol': 'Instrument',
   'trades.colDirection': 'Yoʻnalish',
   'trades.colEntry': 'Kirish',
@@ -250,6 +253,8 @@ export const uzLatn: Dictionary = {
   'admin.markResolved': 'Hal qilindi',
   'admin.noResets': 'Arizalar yoʻq',
   'admin.never': 'hech qachon',
+  'admin.tabOverview': 'Umumiy koʻrinish',
+  'admin.tabAuthors': 'Mualliflar',
 
   'nav.scalping': 'Skalping',
   'nav.longTerm': 'Uzoq muddatli',
