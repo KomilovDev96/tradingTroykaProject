@@ -17,6 +17,8 @@ import {
   type TradeDTO,
 } from '../db/tradeRepository';
 import { env } from '../env';
+import { computeContext, formatContext } from '../ai/marketContext';
+import { formatEvents, newsBlackout } from '../marketdata/calendar';
 import type { EngineRunnerConfig } from './runner';
 
 /** Guard rails around whatever the model answers (gold: 1 point = $1). */
@@ -33,16 +35,22 @@ const HISTORY_LIMIT = 20;
 /** How much of its own past the model sees in every request. */
 const MEMORY_ANALYSES = 10;
 const MEMORY_TRADES = 8;
+/** Safety guards: no new entries (and no model request) while one of them is active. */
+const MAX_CONSECUTIVE_LOSSES = 3;
+const LOSS_STREAK_PAUSE_MS = 90 * 60_000;
+/** Net result of the UTC day (points) at which the AI stops until the next day. */
+const DAILY_LOSS_LIMIT_POINTS = -30;
 
 const SYSTEM_PROMPT = `You are a disciplined intraday scalping analyst for spot gold (XAUUSD). 1 point = $1.
-You get recent 5-minute candles, hourly candles and indicators. First analyse the market (trend, momentum, levels, volatility), then decide.
+You get recent 5-minute candles, hourly candles, indicators, the session, key levels computed from real data (previous day/week, Asian range, swings, round numbers) and the economic calendar. First analyse the market (trend, momentum, levels, volatility, news), then decide.
+Use the given levels for entries and stops; do not invent levels. Be careful in thin liquidity and when the daily range is already spent (above ~100% of the daily ATR) — prefer SKIP or a smaller target then. Gold falls when the dollar and US real yields rise and rises on risk-off/geopolitics: after a news release judge the reaction of price, not the number itself.
 This is scalping: you are expected to look for a trade setup in almost every request. Trade with the trend, or fade the edge of a range at a real level (support/resistance, range high/low, EMA, previous swing) with a tight stop behind it.
 Answer SKIP only when there is genuinely no usable level, the market is dead, or the move has already run away from every level. Do not skip just because the H1 trend and the M5 move disagree, or because the market is ranging: a range gives two clear trades at its edges.
 If you skipped several times in a row with the same reasoning, re-check whether a range-edge or pullback entry now exists before skipping again.
 Reply with ONE JSON object and nothing else:
-{"decision":"BUY"|"SELL"|"SKIP","analysis":"2-4 sentences in Russian","entry":number,"stopLoss":number,"takeProfit":number}
+{"decision":"BUY"|"SELL"|"SKIP","setup":"short setup name, e.g. range-edge | pullback | breakout | reversal | news-reaction","confidence":1-5,"analysis":"2-4 sentences in Russian","entry":number,"stopLoss":number,"takeProfit":number}
 Rules: for BUY stopLoss < entry < takeProfit; for SELL takeProfit < entry < stopLoss. Stop distance ${MIN_STOP_POINTS}-${MAX_STOP_POINTS} points,
-reward/risk at least ${MIN_REWARD_RISK}. Put the stop behind a real level, not an arbitrary number. entry is the current price (or very close). For SKIP omit entry/stopLoss/takeProfit.
+reward/risk at least ${MIN_REWARD_RISK}. Put the stop behind a real level, not an arbitrary number. entry is the current price (or very close). For SKIP omit entry/stopLoss/takeProfit (setup/confidence may be omitted too).
 You also get your own previous answers and the outcomes of your recent trades. Use them: stay consistent unless the market gave a new reason to change your view, and be more selective after a series of stopped-out trades.`;
 
 export type AiAnalysis = AiAnalysisRecord;
@@ -73,6 +81,8 @@ export interface AiStatus {
   last: AiAnalysis | null;
   history: AiAnalysis[];
   lastError: string | null;
+  /** Why new entries are blocked right now (news, loss streak, daily loss), or null. */
+  guard: { reason: string; until: number | null } | null;
   usage: { requests: number; inputTokens: number; outputTokens: number; since: number; costUsd: number; priceKnown: boolean; inputPerMTok: number | null; outputPerMTok: number | null };
   rateLimit: RateLimitInfo | null;
 }
@@ -80,6 +90,7 @@ export interface AiStatus {
 interface MarketSource {
   m5: () => Candle[];
   h1: () => Candle[];
+  daily: () => Candle[];
 }
 
 const fmt = (c: Candle) => `${new Date(c.time).toISOString().slice(5, 16)} O${c.open.toFixed(2)} H${c.high.toFixed(2)} L${c.low.toFixed(2)} C${c.close.toFixed(2)}`;
@@ -114,6 +125,7 @@ export class AiRunner {
   private history: AiAnalysis[] = [];
   private analysisCounter = 0;
   private lastError: string | null = null;
+  private guard: { reason: string; until: number | null } | null = null;
   private usage = { requests: 0, inputTokens: 0, outputTokens: 0, since: Date.now(), costUsd: 0 };
   private rateLimit: RateLimitInfo | null = null;
   private queue: Promise<unknown> = Promise.resolve();
@@ -201,6 +213,7 @@ export class AiRunner {
       last: this.history[0] ?? null,
       history: this.history,
       lastError: this.lastError,
+      guard: this.guard,
       usage: { ...this.usage, priceKnown: modelPrice() !== null, inputPerMTok: modelPrice()?.inputPerMTok ?? null, outputPerMTok: modelPrice()?.outputPerMTok ?? null },
       rateLimit: this.rateLimit,
     };
@@ -264,9 +277,43 @@ export class AiRunner {
     });
   }
 
+  /** Reasons not to trade right now. Checked before asking the model, so a blocked period costs no tokens. */
+  private async checkGuard(now: number): Promise<{ reason: string; until: number | null } | null> {
+    const news = newsBlackout(now);
+    if (news) {
+      const m = news.minutesFromEvent;
+      return { reason: `Новости: ${news.event.title} (${m < 0 ? `через ${-m} мин` : `${m} мин назад`}) — вход запрещён`, until: news.event.time + 15 * 60_000 };
+    }
+    try {
+      const rows = await getAllClosedTrades(this.config.symbol, undefined, this.config.strategy);
+      const seen = new Set<string>();
+      const trades = rows.filter((t) => !seen.has(t.signalId) && seen.add(t.signalId) && t.exitTime !== null).sort((a, b) => (a.exitTime ?? 0) - (b.exitTime ?? 0));
+      const dayStart = Math.floor(now / 86_400_000) * 86_400_000;
+      const dayPnl = trades.filter((t) => (t.exitTime ?? 0) >= dayStart).reduce((sum, t) => sum + (t.pnlPoints ?? 0), 0);
+      if (dayPnl <= DAILY_LOSS_LIMIT_POINTS) return { reason: `Дневной лимит убытка: ${dayPnl.toFixed(1)} п. — пауза до завтра (UTC)`, until: dayStart + 86_400_000 };
+      let streak = 0;
+      for (let i = trades.length - 1; i >= 0 && (trades[i].pnlPoints ?? 0) < 0; i--) streak++;
+      const last = trades[trades.length - 1];
+      if (streak >= MAX_CONSECUTIVE_LOSSES && last && now < (last.exitTime ?? 0) + LOSS_STREAK_PAUSE_MS) {
+        return { reason: `${streak} убытка подряд — пауза после серии`, until: (last.exitTime ?? 0) + LOSS_STREAK_PAUSE_MS };
+      }
+    } catch (err) {
+      console.error('[ai] Guard check failed:', err);
+    }
+    return null;
+  }
+
   private async analyzeIfDue() {
     if (!this.enabled || this.analyzing || this.position) return;
     if (this.nextAnalysisAt !== null && Date.now() < this.nextAnalysisAt) return;
+    const blocked = await this.checkGuard(Date.now());
+    if (blocked) {
+      this.guard = blocked;
+      this.nextAnalysisAt = Date.now() + env.aiIntervalSec * 1000;
+      this.onChange();
+      return;
+    }
+    this.guard = null;
     this.analyzing = true;
     this.onChange();
     try {
@@ -325,9 +372,13 @@ export class AiRunner {
       last24hHigh: day.length ? round(Math.max(...day.map((c) => c.high))) : null,
       last24hLow: day.length ? round(Math.min(...day.map((c) => c.low))) : null,
     };
+    const now = Date.now();
+    const context = computeContext({ price, now, m5, h1, daily: this.market.daily() });
     return [
       ...(memory ? [memory] : []),
-      `Now (UTC): ${new Date().toISOString()}`,
+      `Now (UTC): ${new Date(now).toISOString()}`,
+      formatContext(context),
+      formatEvents(now),
       `Indicators: ${JSON.stringify(indicators)}`,
       `Last 24 hourly candles:\n${h1.slice(-24).map(fmt).join('\n')}`,
       `Last ${recent.length} five-minute candles (the last one is still forming):\n${recent.map(fmt).join('\n')}`,
@@ -364,7 +415,10 @@ export class AiRunner {
     const parsed = parseReply(reply.text);
     const decision = parsed?.decision === 'BUY' || parsed?.decision === 'SELL' ? parsed.decision : 'SKIP';
     const analysis = typeof parsed?.analysis === 'string' ? parsed.analysis.slice(0, 1200) : parsed ? '' : 'Ответ модели не удалось разобрать';
-    const base = { signalId: null as string | null, analysis, inputTokens: reply.usage.inputTokens, outputTokens: reply.usage.outputTokens, costUsd: costUsd(reply.usage) };
+    const setup = typeof parsed?.setup === 'string' && parsed.setup.trim() ? parsed.setup.trim().toLowerCase().slice(0, 40) : null;
+    const rawConfidence = asNumber(parsed?.confidence);
+    const confidence = rawConfidence === null ? null : Math.min(5, Math.max(1, Math.round(rawConfidence)));
+    const base = { signalId: null as string | null, setup, confidence, analysis, inputTokens: reply.usage.inputTokens, outputTokens: reply.usage.outputTokens, costUsd: costUsd(reply.usage) };
     if (!parsed || decision === 'SKIP') {
       await this.record({ ...base, decision: 'SKIP', entry: null, stopLoss: null, takeProfit: null, rejected: parsed ? null : 'Ответ модели не удалось разобрать' });
       return;

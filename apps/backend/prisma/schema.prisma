@@ -193,6 +193,9 @@ model AiAnalysis {
   /// Live price when the answer arrived.
   price        Decimal?
   rejected     String?
+  /// Kind of setup the model named (e.g. range-edge, pullback, breakout) and its 1-5 confidence — for per-setup statistics.
+  setup        String?
+  confidence   Int?
   signalId     String?
   inputTokens  Int
   outputTokens Int

@@ -9,6 +9,8 @@ export interface AiAnalysisRecord {
   stopLoss: number | null;
   takeProfit: number | null;
   rejected: string | null;
+  setup: string | null;
+  confidence: number | null;
   signalId: string | null;
   inputTokens: number;
   outputTokens: number;
@@ -27,6 +29,8 @@ function toRecord(row: Awaited<ReturnType<typeof prisma.aiAnalysis.findFirstOrTh
     stopLoss: num(row.stopLoss),
     takeProfit: num(row.takeProfit),
     rejected: row.rejected,
+    setup: row.setup,
+    confidence: row.confidence,
     signalId: row.signalId,
     inputTokens: row.inputTokens,
     outputTokens: row.outputTokens,
@@ -37,7 +41,7 @@ function toRecord(row: Awaited<ReturnType<typeof prisma.aiAnalysis.findFirstOrTh
 export async function saveAiAnalysis(params: Omit<AiAnalysisRecord, 'id' | 'time'> & { symbol: string; model: string; price: number | null }): Promise<AiAnalysisRecord> {
   const { symbol, model, price, ...rest } = params;
   const row = await prisma.aiAnalysis.create({
-    data: { symbol, model, price, decision: rest.decision, analysis: rest.analysis, entry: rest.entry, stopLoss: rest.stopLoss, takeProfit: rest.takeProfit, rejected: rest.rejected, signalId: rest.signalId, inputTokens: rest.inputTokens, outputTokens: rest.outputTokens, costUsd: rest.costUsd },
+    data: { symbol, model, price, decision: rest.decision, analysis: rest.analysis, entry: rest.entry, stopLoss: rest.stopLoss, takeProfit: rest.takeProfit, rejected: rest.rejected, setup: rest.setup, confidence: rest.confidence, signalId: rest.signalId, inputTokens: rest.inputTokens, outputTokens: rest.outputTokens, costUsd: rest.costUsd },
   });
   return toRecord(row);
 }

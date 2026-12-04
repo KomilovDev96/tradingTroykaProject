@@ -5,6 +5,7 @@ import { hashPassword } from './auth/password';
 import { createTradesForSignal, getOpenTrades, type TradeDTO } from './db/tradeRepository';
 import { EngineRunner } from './engine/runner';
 import { LongTermRunner } from './engine/longTermRunner';
+import { startCalendar } from './marketdata/calendar';
 import { loadAiConfig } from './ai/aiConfig';
 import { AiRunner } from './engine/aiRunner';
 import { AI_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY } from './strategies';
@@ -54,11 +55,12 @@ async function main() {
 
   const aiRunner = new AiRunner(
     { userId, symbol: env.instrument, strategy: AI_STRATEGY, timeframe: '5m' },
-    { m5: () => runner.candleStore.getCandles(), h1: () => longTermRunner.candleStore.getCandles() },
+    { m5: () => runner.candleStore.getCandles(), h1: () => longTermRunner.candleStore.getCandles(), daily: () => longTermRunner.getDailyCandles() },
     () => hub?.broadcast({ type: 'trades-changed' }),
   );
 
   await loadAiConfig();
+  startCalendar();
   await aiRunner.loadFromDb();
 
   // Section 46: restore an open position across backend restarts from Postgres, not memory.

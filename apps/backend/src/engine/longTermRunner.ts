@@ -47,6 +47,10 @@ export class LongTermRunner {
   private pendingCloses: PendingClose[] = [];
   private queue: Promise<unknown> = Promise.resolve();
   private dailyCandles: Candle[] = [];
+
+  getDailyCandles(): Candle[] {
+    return this.dailyCandles;
+  }
   readonly candleStore = new CandleStore(ONE_HOUR_MS);
 
   constructor(

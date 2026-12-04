@@ -36,6 +36,8 @@ function AnalysisBlock({ item }: { item: AiAnalysis }) {
     <Space orientation="vertical" size={8} style={{ width: '100%' }}>
       <Space wrap>
         <Tag color={DECISION_COLOR[item.decision]}>{item.decision === 'SKIP' ? t('ai.skip') : item.decision}</Tag>
+        {item.setup && <Tag>{item.setup}</Tag>}
+        {item.confidence !== null && item.confidence !== undefined && <Tag>{t('ai.confidence').replace('{n}', String(item.confidence))}</Tag>}
         <Typography.Text type="secondary">{formatTime(item.time, timezone)}</Typography.Text>
         <Typography.Text type="secondary">
           {fmtInt(item.inputTokens)} + {fmtInt(item.outputTokens)} {t('ai.tokens')}{item.costUsd !== null ? ` · $${item.costUsd.toFixed(4)}` : ''}
@@ -220,6 +222,7 @@ export function AiPage() {
           <Typography.Text type="secondary">{t('ai.description')}</Typography.Text>
           <Typography.Text strong>{stateText}</Typography.Text>
           {status.lastError && <Alert type="warning" showIcon title={status.lastError} />}
+          {status.enabled && status.guard && <Alert type="info" showIcon title={status.guard.reason} />}
         </Space>
       </Card>
 

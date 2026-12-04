@@ -317,6 +317,7 @@ export const ru = {
   'aiSettings.deleteConfirm': "Удалить ключ? ИИ-стратегия будет выключена.",
   'error.AI_URL_INVALID': "Неверный адрес API (нужен http:// или https://)",
   'error.AI_MODEL_INVALID': "Укажите название модели",
+  'ai.confidence': "Уверенность {n}/5",
   'ai.noKey': "Ключ ANTHROPIC_API_KEY не задан на сервере",
   'ai.stateOff': "Стратегия выключена — запросов к ИИ нет",
   'ai.stateInTrade': "Позиция открыта — следим за стопом, новый анализ после закрытия",

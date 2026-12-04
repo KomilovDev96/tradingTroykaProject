@@ -11,6 +11,8 @@ export interface AiAnalysis {
   stopLoss: number | null;
   takeProfit: number | null;
   rejected: string | null;
+  setup: string | null;
+  confidence: number | null;
   inputTokens: number;
   outputTokens: number;
   costUsd: number | null;
@@ -39,6 +41,8 @@ export interface AiStatus {
   last: AiAnalysis | null;
   history: AiAnalysis[];
   lastError: string | null;
+  /** Why new entries are blocked right now (news, loss streak, daily loss limit). */
+  guard: { reason: string; until: number | null } | null;
   usage: { requests: number; inputTokens: number; outputTokens: number; since: number; costUsd: number; priceKnown: boolean; inputPerMTok: number | null; outputPerMTok: number | null };
   rateLimit: {
     requestsRemaining: number | null;

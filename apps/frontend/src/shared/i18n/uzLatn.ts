@@ -319,6 +319,7 @@ export const uzLatn: Dictionary = {
   'aiSettings.deleteConfirm': "Kalit o‘chirilsinmi? AI-strategiya o‘chiriladi.",
   'error.AI_URL_INVALID': "API manzili noto‘g‘ri (http:// yoki https:// kerak)",
   'error.AI_MODEL_INVALID': "Model nomini kiriting",
+  'ai.confidence': "Ishonch {n}/5",
   'ai.noKey': "Serverda ANTHROPIC_API_KEY berilmagan",
   'ai.stateOff': "Strategiya oʻchirilgan — AIga soʻrovlar yoʻq",
   'ai.stateInTrade': "Pozitsiya ochiq — stopni kuzatamiz, yangi tahlil yopilgach",

@@ -319,6 +319,7 @@ export const uzCyrl: Dictionary = {
   'aiSettings.deleteConfirm': "Калит ўчирилсинми? AI-стратегия ўчирилади.",
   'error.AI_URL_INVALID': "API манзили нотўғри (http:// ёки https:// керак)",
   'error.AI_MODEL_INVALID': "Модель номини киритинг",
+  'ai.confidence': "Ишонч {n}/5",
   'ai.noKey': "Серверда ANTHROPIC_API_KEY берилмаган",
   'ai.stateOff': "Стратегия ўчирилган — AIга сўровлар йўқ",
   'ai.stateInTrade': "Позиция очиқ — стопни кузатамиз, янги таҳлил ёпилгач",
