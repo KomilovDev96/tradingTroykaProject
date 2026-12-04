@@ -18,8 +18,9 @@ export function SettingsPage() {
   const isSuperAdmin = me?.role === 'SUPERADMIN';
 
   return (
-    <Space orientation="vertical" size="large" className="page page--narrow">
+    <Space orientation="vertical" size="large" className="page">
       <PageTitle>{t('nav.settings')}</PageTitle>
+      <div className="settings-grid">
       <Card title={t('settings.title')} extra={<ChangePasswordButton />}>
         <Descriptions column={1} bordered size="small" layout={screens.sm ? 'horizontal' : 'vertical'}>
           <Descriptions.Item label={t('settings.account')}>
@@ -46,6 +47,7 @@ export function SettingsPage() {
           </Descriptions>
         </Card>
       )}
+      </div>
     </Space>
   );
 }

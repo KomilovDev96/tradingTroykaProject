@@ -162,8 +162,28 @@ h1.ant-typography, h2.ant-typography, h3.ant-typography, h4.ant-typography,
 .page.ant-space {
   display: flex;
 }
-.page--narrow {
-  max-width: 960px;
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  align-items: stretch;
+}
+.settings-grid > .ant-card {
+  height: 100%;
+  min-width: 0;
+}
+@media (min-width: 1200px) {
+  .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.settings-grid .ant-descriptions-item-label {
+  width: 240px;
+}
+@media (max-width: 575px) {
+  .settings-grid .ant-descriptions-item-label {
+    width: auto;
+  }
 }
 
 /* Slightly larger text in dense tables and tags. */
