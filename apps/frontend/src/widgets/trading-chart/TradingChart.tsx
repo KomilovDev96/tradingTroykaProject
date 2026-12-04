@@ -12,7 +12,7 @@ import {
 import type { Candle } from '../../entities/strategy/model/types';
 import { useMarketStore } from '../../entities/market/model/store';
 import { formatTime } from '../../shared/lib/time';
-import { CHART_PALETTE, useThemeStore } from '../../shared/theme';
+import { ACTIVE_THEME, CHART_PALETTE } from '../../shared/theme';
 
 export interface ChartLevel {
   price: number | null;
@@ -33,9 +33,7 @@ interface TradingChartProps {
 export function TradingChart(props: TradingChartProps) {
   const screens = Grid.useBreakpoint();
   const timezone = useMarketStore((s) => s.timezone);
-  const themeName = useThemeStore((s) => s.theme);
-  const paletteRef = useRef(CHART_PALETTE[themeName]);
-  paletteRef.current = CHART_PALETTE[themeName];
+  const paletteRef = useRef(CHART_PALETTE[ACTIVE_THEME]);
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
@@ -69,19 +67,6 @@ export function TradingChart(props: TradingChartProps) {
       seriesRef.current = null;
     };
   }, []);
-
-  // Theme switch: recolor the existing chart instead of recreating it.
-  useEffect(() => {
-    const chart = chartRef.current;
-    const series = seriesRef.current;
-    if (!chart || !series) return;
-    const p = CHART_PALETTE[themeName];
-    chart.applyOptions({
-      layout: { background: { type: ColorType.Solid, color: p.bg }, textColor: p.text },
-      grid: { vertLines: { color: p.grid }, horzLines: { color: p.grid } },
-    });
-    series.applyOptions({ upColor: p.up, downColor: p.down, wickUpColor: p.up, wickDownColor: p.down });
-  }, [themeName]);
 
   // The chart's time axis and crosshair follow the app-wide display timezone (it would show UTC otherwise).
   useEffect(() => {

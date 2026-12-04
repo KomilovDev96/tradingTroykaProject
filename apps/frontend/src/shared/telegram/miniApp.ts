@@ -1,5 +1,3 @@
-import { useThemeStore, type ThemeName } from '../theme';
-
 interface Inset {
   top: number;
   bottom: number;
@@ -9,7 +7,6 @@ interface Inset {
 
 interface TelegramWebApp {
   initData: string;
-  colorScheme?: 'light' | 'dark';
   safeAreaInset?: Inset;
   contentSafeAreaInset?: Inset;
   ready(): void;
@@ -51,17 +48,4 @@ export function initTelegramMiniApp() {
   applySafeAreas(app);
   app.onEvent?.('safeAreaChanged', () => applySafeAreas(app));
   app.onEvent?.('contentSafeAreaChanged', () => applySafeAreas(app));
-
-  // Follow Telegram's light/dark only while the user has never picked a theme themselves.
-  let chosen = true;
-  try {
-    chosen = localStorage.getItem('troyka.theme') !== null;
-  } catch {
-    // storage blocked: keep the default
-  }
-  if (!chosen && app.colorScheme) {
-    const name: ThemeName = app.colorScheme === 'light' ? 'ocean' : 'neon';
-    document.documentElement.dataset.theme = name;
-    useThemeStore.setState({ theme: name }); // not persisted: it is not the user's choice
-  }
 }

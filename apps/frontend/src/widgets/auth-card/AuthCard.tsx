@@ -1,7 +1,6 @@
 import { Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { LanguageSelect } from '../../features/switch-language/ui/LanguageSelect';
-import { ThemeSwitch } from '../../features/switch-theme/ui/ThemeSwitch';
 import { useT } from '../../shared/i18n';
 import { AuthArt } from './AuthArt';
 
@@ -14,7 +13,6 @@ export function AuthCard({ title, children }: { title: string; children: ReactNo
       <AuthArt />
       <div className="auth-form-side">
         <div className="auth-corner">
-          <ThemeSwitch />
           <LanguageSelect />
         </div>
         <div className="auth-form">

@@ -3,7 +3,6 @@ import { Layout as AntLayout, Button, Drawer, Grid, Menu, Typography } from 'ant
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLogout, useMeQuery } from '../entities/session/api/session';
 import { useMarketSocket } from '../features/market-data/model/useMarketSocket';
-import { ThemeSwitch } from '../features/switch-theme/ui/ThemeSwitch';
 import { LanguageSelect } from '../features/switch-language/ui/LanguageSelect';
 import { useT } from '../shared/i18n';
 
@@ -62,7 +61,6 @@ export function Layout() {
       <Typography.Text style={{ color: 'var(--sider-text)' }} ellipsis>
         {me.data?.name}
       </Typography.Text>
-      <ThemeSwitch block />
       <LanguageSelect style={{ width: '100%' }} />
       <Button size="small" onClick={handleLogout} loading={logout.isPending}>
         {t('auth.logout')}
