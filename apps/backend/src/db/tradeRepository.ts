@@ -229,8 +229,16 @@ export interface TradeFilters {
   direction?: 'BUY' | 'SELL';
   result?: 'PROFIT' | 'STOP_LOSS' | 'MANUAL_CLOSE';
   status?: 'OPEN' | 'CLOSED' | 'STOP_LOSS';
-  strategy?: string;
+  strategy?: string | string[];
   accountId?: string;
+  /** Closed trades only, and `from`/`to` then mean EXIT time — the same basis as the statistics. */
+  closedOnly?: boolean;
+}
+
+/** One id or a list → the Prisma `strategy` condition. */
+function strategyWhere(strategy?: string | string[]) {
+  if (Array.isArray(strategy)) return strategy.length > 0 ? { strategy: { in: strategy } } : {};
+  return strategy ? { strategy } : {};
 }
 
 export async function listTrades(filters: TradeFilters): Promise<TradeDTO[]> {
@@ -240,11 +248,12 @@ export async function listTrades(filters: TradeFilters): Promise<TradeDTO[]> {
       ...(filters.direction ? { direction: filters.direction } : {}),
       ...(filters.result ? { result: filters.result } : {}),
       ...(filters.status ? { status: filters.status } : {}),
-      ...(filters.strategy ? { strategy: filters.strategy } : {}),
+      ...strategyWhere(filters.strategy),
+      ...(filters.closedOnly ? { status: { not: 'OPEN' as const } } : {}),
       ...(filters.accountId ? { accountId: filters.accountId } : {}),
       ...(filters.from || filters.to
         ? {
-            createdAt: {
+            [filters.closedOnly ? 'exitTime' : 'createdAt']: {
               ...(filters.from ? { gte: new Date(filters.from) } : {}),
               ...(filters.to ? { lte: new Date(filters.to) } : {}),
             },
@@ -257,12 +266,12 @@ export async function listTrades(filters: TradeFilters): Promise<TradeDTO[]> {
 }
 
 /** Trades whose lifecycle (open or closed) touches the given window — used for statistics. */
-export async function getClosedTradesInRange(from: number, to: number, symbol?: string, accountId?: string, strategy?: string): Promise<TradeDTO[]> {
+export async function getClosedTradesInRange(from: number, to: number, symbol?: string, accountId?: string, strategy?: string | string[]): Promise<TradeDTO[]> {
   const trades = await prisma.trade.findMany({
     where: {
       status: { not: 'OPEN' },
       ...(accountId ? { accountId } : {}),
-      ...(strategy ? { strategy } : {}),
+      ...strategyWhere(strategy),
       exitTime: { gte: new Date(from), lte: new Date(to) },
       ...(symbol ? { symbol } : {}),
     },
@@ -271,9 +280,16 @@ export async function getClosedTradesInRange(from: number, to: number, symbol?: 
   return trades.map(toDTO);
 }
 
-export async function getAllClosedTrades(symbol?: string, accountId?: string, strategy?: string): Promise<TradeDTO[]> {
+/** Optional `range` narrows by exit time (used by the analytics curve). */
+export async function getAllClosedTrades(symbol?: string, accountId?: string, strategy?: string | string[], range?: { from: number; to: number }): Promise<TradeDTO[]> {
   const trades = await prisma.trade.findMany({
-    where: { status: { not: 'OPEN' }, ...(symbol ? { symbol } : {}), ...(accountId ? { accountId } : {}), ...(strategy ? { strategy } : {}) },
+    where: {
+      status: { not: 'OPEN' },
+      ...(symbol ? { symbol } : {}),
+      ...(accountId ? { accountId } : {}),
+      ...strategyWhere(strategy),
+      ...(range ? { exitTime: { gte: new Date(range.from), lte: new Date(range.to) } } : {}),
+    },
     orderBy: { exitTime: 'asc' },
   });
   return trades.map(toDTO);

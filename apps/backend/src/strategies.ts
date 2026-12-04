@@ -10,3 +10,19 @@ export const AI_LONG_STRATEGY = 'AI_LONG';
 export function parseStrategy(value: unknown): string | undefined {
   return value === SCALPING_STRATEGY || value === LONG_TERM_STRATEGY || value === AI_STRATEGY || value === AI_LONG_STRATEGY ? value : undefined;
 }
+
+export const ALL_STRATEGIES = [SCALPING_STRATEGY, LONG_TERM_STRATEGY, AI_STRATEGY, AI_LONG_STRATEGY];
+
+/**
+ * `strategies=A,B` (comma list; unknown ids make the whole value invalid → `null`). Without it the
+ * single `strategy` param still works, so existing callers keep their behaviour.
+ */
+export function parseStrategies(multi: unknown, single?: unknown): string[] | undefined | null {
+  if (typeof multi === 'string' && multi.trim() !== '') {
+    const ids = [...new Set(multi.split(',').map((s) => s.trim()).filter(Boolean))];
+    if (ids.length === 0 || ids.length > ALL_STRATEGIES.length || ids.some((id) => parseStrategy(id) === undefined)) return null;
+    return ids;
+  }
+  const one = parseStrategy(single);
+  return one ? [one] : undefined;
+}

@@ -10,7 +10,9 @@ export function exportTradesCsv(filters: TradeFilters) {
     direction: filters.direction,
     result: filters.result,
     status: filters.status,
-    strategy: filters.strategy,
+    strategy: filters.strategies ? undefined : filters.strategy,
+    strategies: filters.strategies?.length ? filters.strategies.join(',') : undefined,
+    closed: filters.closedOnly ? 1 : undefined,
   });
   const link = document.createElement('a');
   link.href = url;

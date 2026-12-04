@@ -48,6 +48,10 @@ export interface TradeFilters {
   result?: TradeResult;
   status?: TradeStatus;
   strategy?: string;
+  /** Several strategies at once (analytics); wins over `strategy`. */
+  strategies?: string[];
+  /** Closed trades only; `from`/`to` then refer to exit time, like the statistics. */
+  closedOnly?: boolean;
 }
 
 export interface SummaryStats {

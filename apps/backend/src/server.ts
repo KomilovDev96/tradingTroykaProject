@@ -16,8 +16,8 @@ import { eventsAround } from './marketdata/calendar';
 import { clearTelegramToken, describeTelegram, listChats, saveTelegram, sendBriefingNow, sendHeadlinesNow, sendTest } from './notify/telegram';
 import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
-import { AI_LONG_STRATEGY, AI_STRATEGY, LONG_TERM_STRATEGY, parseStrategy } from './strategies';
-import { getAllClosedTrades, getClosedTradesInRange, getOpenTrades, listTrades, type TradeFilters } from './db/tradeRepository';
+import { AI_LONG_STRATEGY, AI_STRATEGY, LONG_TERM_STRATEGY, parseStrategies, parseStrategy } from './strategies';
+import { getAllClosedTrades, getClosedTradesInRange, getOpenTrades, listTrades, type TradeDTO, type TradeFilters } from './db/tradeRepository';
 import { computeByDayOfWeek, computeByDirection, computePnlCurve, computeStopLossStats, computeSummary } from './stats/computeStats';
 import { Hub } from './ws/hub';
 import { hashPassword, verifyPassword } from './auth/password';
@@ -53,7 +53,8 @@ function parseTradeFilters(query: Record<string, unknown>): TradeFilters {
     result:
       query.result === 'PROFIT' || query.result === 'STOP_LOSS' || query.result === 'MANUAL_CLOSE' ? query.result : undefined,
     status: query.status === 'OPEN' || query.status === 'CLOSED' || query.status === 'STOP_LOSS' ? query.status : undefined,
-    strategy: parseStrategy(query.strategy),
+    strategy: parseStrategies(query.strategies, query.strategy) ?? undefined,
+    closedOnly: query.closed === '1' ? true : undefined,
   };
 }
 
@@ -611,28 +612,64 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
     res.send(csv);
   }));
 
-  const closedInRange = (req: Request, res: Response) =>
-    getClosedTradesInRange(Number(req.query.from), Number(req.query.to), env.instrument, accountOf(res).id, parseStrategy(req.query.strategy));
+  /** `strategies` (comma list) or legacy `strategy`; an invalid list answers 400. */
+  const strategiesOf = (req: Request, res: Response): { ok: true; value: string[] | undefined } | { ok: false } => {
+    const value = parseStrategies(req.query.strategies, req.query.strategy);
+    if (value === null) {
+      res.status(400).json({ error: 'INVALID_STRATEGIES' });
+      return { ok: false };
+    }
+    return { ok: true, value };
+  };
+
+  /** Finite from <= to, else 400. */
+  const rangeOf = (req: Request, res: Response): { from: number; to: number } | null => {
+    const from = Number(req.query.from);
+    const to = Number(req.query.to);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) {
+      res.status(400).json({ error: 'INVALID_RANGE' });
+      return null;
+    }
+    return { from, to };
+  };
+
+  const closedInRange = async (req: Request, res: Response): Promise<TradeDTO[] | null> => {
+    const strategies = strategiesOf(req, res);
+    if (!strategies.ok) return null;
+    const range = rangeOf(req, res);
+    if (!range) return null;
+    return getClosedTradesInRange(range.from, range.to, env.instrument, accountOf(res).id, strategies.value);
+  };
 
   app.get('/api/stats/summary', route(async (req, res) => {
-    res.json(computeSummary(await closedInRange(req, res)));
+    const trades = await closedInRange(req, res);
+    if (trades) res.json(computeSummary(trades));
   }));
 
   app.get('/api/stats/by-direction', route(async (req, res) => {
-    res.json(computeByDirection(await closedInRange(req, res)));
+    const trades = await closedInRange(req, res);
+    if (trades) res.json(computeByDirection(trades));
   }));
 
   app.get('/api/stats/by-day', route(async (req, res) => {
     const { timezone } = req.query;
-    res.json(computeByDayOfWeek(await closedInRange(req, res), typeof timezone === 'string' ? timezone : 'UTC'));
+    const trades = await closedInRange(req, res);
+    if (trades) res.json(computeByDayOfWeek(trades, typeof timezone === 'string' ? timezone : 'UTC'));
   }));
 
   app.get('/api/stats/stoploss', route(async (req, res) => {
-    res.json(computeStopLossStats(await closedInRange(req, res)));
+    const trades = await closedInRange(req, res);
+    if (trades) res.json(computeStopLossStats(trades));
   }));
 
   app.get('/api/stats/pnl-curve', route(async (req, res) => {
-    res.json(computePnlCurve(await getAllClosedTrades(env.instrument, accountOf(res).id, parseStrategy(req.query.strategy))));
+    const strategies = strategiesOf(req, res);
+    if (!strategies.ok) return;
+    // from/to are optional here: without them the curve covers all time, as before.
+    const hasRange = req.query.from !== undefined || req.query.to !== undefined;
+    const range = hasRange ? rangeOf(req, res) : undefined;
+    if (range === null) return;
+    res.json(computePnlCurve(await getAllClosedTrades(env.instrument, accountOf(res).id, strategies.value, range)));
   }));
 
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {

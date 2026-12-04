@@ -1,67 +1,87 @@
-import { useState } from 'react';
-import { Segmented, Space } from 'antd';
+import { Button, Card, Empty, Space } from 'antd';
 import {
   useByDayStatsQuery,
   useByDirectionStatsQuery,
   usePnlCurveQuery,
+  usePnlCurvesQuery,
   useStopLossStatsQuery,
   useSummaryStatsQuery,
 } from '../../entities/trade/api/queries';
 import { useAiStats } from '../../entities/ai/api/ai';
 import { useMeQuery } from '../../entities/session/api/session';
 import { AiStatsCard } from '../../widgets/ai-stats/AiStatsCard';
-import { useMarketStore } from '../../entities/market/model/store';
-import { AI, AI_LONG, LONG_TERM, SCALPING, type StrategyId } from '../../entities/strategy/model/types';
-import { PeriodSelector } from '../../shared/ui/PeriodSelector';
-import { resolvePeriod, type PeriodKey, type PeriodRange } from '../../shared/lib/period';
+import { AI, strategyHex, strategyNameKey } from '../../entities/strategy/model/types';
 import { KpiRow } from '../../widgets/stats-cards/KpiRow';
 import { SummaryStatCards } from '../../widgets/stats-cards/SummaryStatCards';
 import { ByDirectionStatsCard, DayOfWeekTable, StopLossStatsCard } from '../../widgets/stats-cards/BreakdownStats';
-import { PnlChart } from '../../widgets/pnl-chart/PnlChart';
+import { PnlChart, type PnlSeries } from '../../widgets/pnl-chart/PnlChart';
+import { TradeHistoryTable } from '../../widgets/trade-history-table/TradeHistoryTable';
+import { AnalyticsFilterBar } from '../../widgets/analytics-filters/AnalyticsFilterBar';
+import { useAnalyticsFilters } from '../../features/analytics-filters/model/useAnalyticsFilters';
 import { useT } from '../../shared/i18n';
 import { PageTitle } from '../../shared/ui/PageTitle';
 
 export function AnalyticsPage() {
   const t = useT();
-  const timezone = useMarketStore((s) => s.timezone);
-  const [period, setPeriod] = useState<PeriodKey>('today');
-  const [customRange, setCustomRange] = useState<PeriodRange>();
-  const [strategy, setStrategy] = useState<StrategyId | 'ALL'>('ALL');
+  const filters = useAnalyticsFilters();
+  const { range, apiStrategies, splitStrategies, timezone } = filters;
   const isSuperAdmin = useMeQuery().data?.role === 'SUPERADMIN';
-  const selected = strategy === 'ALL' ? undefined : strategy;
+  const { from, to } = range;
 
-  const { from, to } = resolvePeriod(period, timezone, customRange);
-
-  const summary = useSummaryStatsQuery(from, to, selected);
-  const byDirection = useByDirectionStatsQuery(from, to, selected);
-  const stopLoss = useStopLossStatsQuery(from, to, selected);
-  const byDay = useByDayStatsQuery(from, to, timezone, selected);
-  const pnlCurve = usePnlCurveQuery(selected);
-  const aiSelected = isSuperAdmin && strategy === AI;
+  const summary = useSummaryStatsQuery(from, to, apiStrategies);
+  const byDirection = useByDirectionStatsQuery(from, to, apiStrategies);
+  const stopLoss = useStopLossStatsQuery(from, to, apiStrategies);
+  const byDay = useByDayStatsQuery(from, to, timezone, apiStrategies);
+  const pnlCurve = usePnlCurveQuery(apiStrategies, range);
+  const splitCurves = usePnlCurvesQuery(splitStrategies, range);
+  const aiSelected = isSuperAdmin && apiStrategies?.length === 1 && apiStrategies[0] === AI;
   const aiStats = useAiStats(from, to, aiSelected);
 
-  return (
-    <Space orientation="vertical" size="large" className="page analytics-page">
-      <PageTitle>{t('nav.analytics')}</PageTitle>
-      <Segmented
-        value={strategy}
-        onChange={(v) => setStrategy(v as StrategyId | 'ALL')}
-        options={[
-          { value: 'ALL', label: t('trades.allStrategies') },
-          { value: SCALPING, label: t('strategyName.scalping') },
-          { value: LONG_TERM, label: t('strategyName.longTerm') },
-          ...(isSuperAdmin ? [{ value: AI, label: t('strategyName.ai') }, { value: AI_LONG, label: t('strategyName.aiLong') }] : []),
-        ]}
-      />
-      <PeriodSelector period={period} onPeriodChange={setPeriod} customRange={customRange} onCustomRangeChange={setCustomRange} />
+  const series: PnlSeries[] | undefined = splitStrategies?.map((id, i) => ({
+    key: id,
+    label: t(strategyNameKey(id)),
+    color: strategyHex(id),
+    points: splitCurves[i]?.data ?? [],
+  }));
 
-      {aiSelected && <AiStatsCard stats={aiStats.data} loading={aiStats.isLoading} trades={summary.data?.trades ?? 0} net={summary.data?.net ?? 0} />}
-      <KpiRow stats={summary.data} curve={pnlCurve.data} loading={summary.isLoading} />
-      <PnlChart data={pnlCurve.data} loading={pnlCurve.isLoading} height={300} />
-      <SummaryStatCards title={t('stats.title')} stats={summary.data} loading={summary.isLoading} />
-      <ByDirectionStatsCard stats={byDirection.data} loading={byDirection.isLoading} />
-      <StopLossStatsCard stats={stopLoss.data} loading={stopLoss.isLoading} />
-      <DayOfWeekTable data={byDay.data} loading={byDay.isLoading} />
-    </Space>
+  const loading = summary.isLoading;
+  const busy = summary.isFetching || pnlCurve.isFetching;
+  const empty = !loading && summary.data !== undefined && summary.data.trades === 0;
+
+  return (
+    <div className="page analytics-page af-page">
+      <PageTitle>{t('nav.analytics')}</PageTitle>
+      <AnalyticsFilterBar filters={filters} />
+
+      <div className={`af-content${busy ? ' af-content--busy' : ''}`} aria-busy={busy}>
+        <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+          {aiSelected && <AiStatsCard stats={aiStats.data} loading={aiStats.isLoading} trades={summary.data?.trades ?? 0} net={summary.data?.net ?? 0} />}
+          <KpiRow stats={summary.data} curve={pnlCurve.data} loading={loading} />
+          {empty ? (
+            <Card className="af-empty">
+              <Empty
+                description={
+                  <>
+                    <div className="af-empty__title">{t('af.emptyTitle')}</div>
+                    <div className="af-empty__hint">{t('af.emptyHint')}</div>
+                  </>
+                }
+              >
+                {filters.activeCount > 0 && <Button onClick={filters.reset}>{t('af.reset')}</Button>}
+              </Empty>
+            </Card>
+          ) : (
+            <>
+              <PnlChart data={pnlCurve.data} series={series} loading={loading || pnlCurve.isLoading} height={300} />
+              <SummaryStatCards title={t('stats.title')} stats={summary.data} loading={loading} />
+              <ByDirectionStatsCard stats={byDirection.data} loading={byDirection.isLoading} />
+              <StopLossStatsCard stats={stopLoss.data} loading={stopLoss.isLoading} />
+              <DayOfWeekTable data={byDay.data} loading={byDay.isLoading} />
+              <TradeHistoryTable title={t('af.history')} fixedFilters={{ from, to, strategies: apiStrategies, closedOnly: true }} />
+            </>
+          )}
+        </Space>
+      </div>
+    </div>
   );
 }

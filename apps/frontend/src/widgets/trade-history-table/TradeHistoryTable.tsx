@@ -9,8 +9,15 @@ import { useT } from '../../shared/i18n';
 import { stackColumns } from '../../shared/lib/stackColumns';
 import { useTradeHistoryColumns } from './useTradeHistoryColumns';
 
-export function TradeHistoryTable() {
-  const [filters, setFilters] = useState<TradeFilters>({});
+interface TradeHistoryTableProps {
+  /** Embedded (analytics): filters come from outside, the table's own filter row is hidden. */
+  fixedFilters?: TradeFilters;
+  title?: string;
+}
+
+export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProps = {}) {
+  const [ownFilters, setFilters] = useState<TradeFilters>({});
+  const filters = fixedFilters ?? ownFilters;
   const t = useT();
   const columns = useTradeHistoryColumns();
   const isSuperAdmin = useMeQuery().data?.role === 'SUPERADMIN';
@@ -20,14 +27,14 @@ export function TradeHistoryTable() {
 
   return (
     <Card
-      title={t('trades.history')}
+      title={title ?? t('trades.history')}
       extra={
         <Button size="small" onClick={() => exportTradesCsv(filters)}>
           {t('trades.exportCsv')}
         </Button>
       }
     >
-      <Space wrap style={{ marginBottom: 16 }}>
+      {!fixedFilters && <Space wrap style={{ marginBottom: 16 }}>
         <DatePicker.RangePicker
           placeholder={[t('trades.dateFrom'), t('trades.dateTo')]}
           onChange={(range) =>
@@ -81,7 +88,7 @@ export function TradeHistoryTable() {
           ]}
           onChange={(v) => setFilters((f) => ({ ...f, status: v }))}
         />
-      </Space>
+      </Space>}
 
       <Table<TradeDTO>
         className="table-stack"

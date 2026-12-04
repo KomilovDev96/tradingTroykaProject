@@ -14,3 +14,7 @@ export function strategyNameKey(strategy: string) {
 }
 
 export const strategyColor = (strategy: string) => (strategy === LONG_TERM ? 'purple' : strategy === AI_LONG ? 'cyan' : strategy === AI ? 'gold' : 'blue');
+
+/** Hex versions of `strategyColor`, for SVG lines and swatches where antd's preset names don't apply. */
+const STRATEGY_HEX: Record<string, string> = { blue: '#1677ff', purple: '#9254de', cyan: '#13c2c2', gold: '#d4a017' };
+export const strategyHex = (strategy: string) => STRATEGY_HEX[strategyColor(strategy)];

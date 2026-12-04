@@ -744,8 +744,9 @@ h1.ant-typography, h2.ant-typography, h3.ant-typography, h4.ant-typography,
 }
 
 /* ---------- Phones / small tablets: touch targets and no sideways page scroll ---------- */
+/* `clip`, not `hidden`: hidden turns <body> into a scroll container and breaks every position: sticky bar. */
 html, body {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 @media (max-width: 767px) {
   .ant-btn:not(.ant-btn-sm):not(.ant-btn-link),
@@ -1064,3 +1065,59 @@ html, body {
     animation: none !important;
   }
 }
+
+/* ---------- Analytics: filter bar ---------- */
+.af {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-inline: -8px;
+  padding: 12px 12px 10px;
+  background: color-mix(in srgb, var(--bg) 96%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0 0 16px 16px;
+}
+.af__body { display: flex; flex-direction: column; gap: 12px; }
+.af__label { font-size: 12px; color: var(--label); margin-bottom: 6px; letter-spacing: 0.02em; }
+.af__grid { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+.af__group--strategies { flex: 1 1 240px; }
+.af__group--period { flex: 0 0 auto; max-width: 100%; }
+.af__group--range { flex: 1 1 280px; }
+.af__group { min-width: 0; }
+.af__opt { display: inline-flex; align-items: center; gap: 8px; }
+.af__dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.af__bottom { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.af__summary { display: flex; gap: 6px; align-items: baseline; min-width: 0; font-size: 13px; }
+.af__bottom .af__summary { flex: 1 1 200px; }
+.af__summary-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.af__summary-label { font-size: 12px; color: var(--label); flex-shrink: 0; }
+.af__phone-row { display: flex; gap: 8px; align-items: center; }
+.af__drawer-footer { display: flex; gap: 12px; justify-content: flex-end; }
+.af__seg-custom { display: none; }
+.chip-row--wrap { flex-wrap: wrap; overflow-x: visible; }
+.af-content { transition: opacity 0.2s ease; }
+.af-content--busy { opacity: 0.6; }
+.af-empty { text-align: center; padding-block: 24px; }
+.af-empty__title { font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 700; font-size: 16px; }
+.af-empty__hint { color: var(--label); font-size: 13px; margin-top: 4px; }
+.pnl-legend { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.pnl-legend li { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.pnl-legend i { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+.pnl-legend b.pos { color: var(--pos); }
+.pnl-legend b.neg { color: var(--neg); }
+@media (max-width: 767px) {
+  .af { margin-inline: -4px; padding: 8px 8px 8px; gap: 8px; }
+  .af__grid { flex-direction: column; align-items: stretch; }
+  .af__group--strategies, .af__group--range { flex: none; }
+  .af .ant-select-selector, .af .ant-picker { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-content { transition: none; }
+}
+
+/* A plain flex column (not antd Space): Space wraps each child, which would trap the sticky filter bar. */
+.af-page { display: flex; flex-direction: column; gap: 24px; }
