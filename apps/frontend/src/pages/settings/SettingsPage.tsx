@@ -20,7 +20,7 @@ export function SettingsPage() {
       <Card title={t('settings.title')} extra={<ChangePasswordButton />}>
         <Descriptions column={1} bordered size="small" layout={screens.sm ? 'horizontal' : 'vertical'}>
           <Descriptions.Item label={t('settings.account')}>
-            {me ? `${me.name} · ${me.email}${me.phone ? ` · ${me.phone}` : ''}` : '—'}
+            {me ? `${me.name} · ${me.login}${me.phone ? ` · ${me.phone}` : ''}` : '—'}
           </Descriptions.Item>
           <Descriptions.Item label={t('settings.instrument')}>{instrument ?? '—'}</Descriptions.Item>
           <Descriptions.Item label={t('settings.strategy')}>TROYKA</Descriptions.Item>

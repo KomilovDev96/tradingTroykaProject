@@ -7,6 +7,7 @@ import { AuthCard } from '../../widgets/auth-card/AuthCard';
 
 /** Same rules as the backend (src/auth/validation.ts), checked here first for instant feedback. */
 const LATIN_NAME = /^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/;
+const LOGIN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/;
 const MIN_PASSWORD_LENGTH = 8;
 /** 9–15 digits with optional +, spaces, dashes, brackets (normalized server-side to +digits). */
 const PHONE = /^\+?[\d\s()-]{9,20}$/;
@@ -16,9 +17,9 @@ export function RegisterPage() {
   const register = useRegister();
   const navigate = useNavigate();
 
-  const onFinish = async (values: { name: string; email: string; phone: string; password: string }) => {
+  const onFinish = async (values: { name: string; login: string; email?: string; phone: string; password: string }) => {
     try {
-      await register.mutateAsync({ ...values, name: values.name.trim(), email: values.email.trim(), phone: values.phone.trim() });
+      await register.mutateAsync({ ...values, name: values.name.trim(), login: values.login.trim(), email: values.email?.trim() || undefined, phone: values.phone.trim() });
       navigate('/', { replace: true });
     } catch {
       // shown below via register.error
@@ -48,12 +49,20 @@ export function RegisterPage() {
           <Input autoComplete="name" placeholder={t('auth.namePlaceholder')} />
         </Form.Item>
         <Form.Item
-          name="email"
-          label={t('auth.email')}
+          name="login"
+          label={t('auth.login')}
+          extra={t('auth.loginHint')}
           rules={[
-            { required: true, message: t('auth.emailRequired') },
-            { type: 'email', message: t('error.EMAIL_INVALID') },
+            { required: true, message: t('auth.loginRequired') },
+            { pattern: LOGIN, message: t('error.LOGIN_INVALID') },
           ]}
+        >
+          <Input autoComplete="username" autoCapitalize="none" />
+        </Form.Item>
+        <Form.Item
+          name="email"
+          label={`${t('auth.email')} (${t('auth.optional')})`}
+          rules={[{ type: 'email', message: t('error.EMAIL_INVALID') }]}
         >
           <Input type="email" autoComplete="email" inputMode="email" />
         </Form.Item>

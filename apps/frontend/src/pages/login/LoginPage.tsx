@@ -45,9 +45,9 @@ export function LoginPage() {
   const [showForgot, setShowForgot] = useState(false);
   const from = (location.state as { from?: string } | null)?.from;
 
-  const onFinish = async (values: { email: string; password: string }) => {
+  const onFinish = async (values: { login: string; password: string }) => {
     try {
-      const { account } = await login.mutateAsync({ email: values.email.trim(), password: values.password });
+      const { account } = await login.mutateAsync({ login: values.login.trim(), password: values.password });
       // The super admin always opens its own panel; everyone else returns to where they were going.
       navigate(account.role === 'SUPERADMIN' ? homePathFor(account) : (from ?? '/'), { replace: true });
     } catch {
@@ -60,7 +60,7 @@ export function LoginPage() {
   return (
     <AuthCard title={t('auth.loginTitle')}>
       <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
-        <Form.Item name="email" label={t('auth.email')} rules={[{ required: true, message: t('auth.emailRequired') }]}>
+        <Form.Item name="login" label={t('auth.login')} rules={[{ required: true, message: t('auth.loginRequired') }]}>
           <Input autoComplete="username" autoCapitalize="none" />
         </Form.Item>
         <Form.Item name="password" label={t('auth.password')} rules={[{ required: true, message: t('auth.passwordRequired') }]}>

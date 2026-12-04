@@ -20,7 +20,8 @@ export function UserDetailDrawer({ userId, onClose }: { userId: string | null; o
       {data && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Descriptions column={{ xs: 1, md: 2 }} size="small" bordered>
-            <Descriptions.Item label={t('admin.colEmail')}>{data.account.email}</Descriptions.Item>
+            <Descriptions.Item label={t('auth.login')}>{data.account.login}</Descriptions.Item>
+            <Descriptions.Item label={t('admin.colEmail')}>{data.account.email ?? '—'}</Descriptions.Item>
             <Descriptions.Item label={t('admin.colPhone')}>{data.account.phone ?? '—'}</Descriptions.Item>
             <Descriptions.Item label={t('admin.colStatus')}>
               {data.account.analysisPaused ? <Tag color="warning">{t('admin.statusPaused')}</Tag> : <Tag color="success">{t('admin.statusActive')}</Tag>}

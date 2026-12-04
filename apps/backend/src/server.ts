@@ -23,14 +23,14 @@ import { Hub } from './ws/hub';
 import { hashPassword, verifyPassword } from './auth/password';
 import { AttemptLimiter } from './auth/rateLimit';
 import { authenticate, clearSessionCookie, readCookie, requireAuth, SESSION_COOKIE, setSessionCookie } from './auth/session';
-import { checkPassword, normalizeEmail, normalizePhone, validateRegistration } from './auth/validation';
+import { checkPassword, normalizeLogin, normalizePhone, validateRegistration } from './auth/validation';
 import {
   createAccount,
   createResetRequest,
   changeOwnPassword,
   createSession,
   deleteSession,
-  findAccountByEmail,
+  findAccountByLogin,
   findAccountWithPasswordById,
   setAccountPaused,
   touchLastLogin,
@@ -119,14 +119,14 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
   }));
 
   app.post('/api/auth/login', route(async (req, res) => {
-    const email = normalizeEmail(req.body?.email);
+    const login = normalizeLogin(req.body?.login ?? req.body?.email);
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    const key = `${req.ip}|${email}`;
+    const key = `${req.ip}|${login}`;
     if (loginLimiter.isBlocked(key)) {
       res.status(429).json({ error: 'TOO_MANY_ATTEMPTS' });
       return;
     }
-    const account = email ? await findAccountByEmail(email) : null;
+    const account = login ? await findAccountByLogin(login) : null;
     if (!account || !(await verifyPassword(password, account.passwordHash))) {
       loginLimiter.recordFailure(key);
       res.status(401).json({ error: 'INVALID_CREDENTIALS' });

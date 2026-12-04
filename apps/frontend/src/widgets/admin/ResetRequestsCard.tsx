@@ -26,7 +26,7 @@ export function ResetRequestsCard({ onSetPassword }: { onSetPassword: (accountId
           { title: t('admin.colPhone'), dataIndex: 'phone' },
           {
             title: t('admin.resetUser'),
-            render: (_, r) => (r.account ? `${r.account.name} · ${r.account.email}` : <Tag>{t('admin.resetUnknown')}</Tag>),
+            render: (_, r) => (r.account ? `${r.account.name} · ${r.account.login}` : <Tag>{t('admin.resetUnknown')}</Tag>),
           },
           {
             title: t('admin.colStatus'),

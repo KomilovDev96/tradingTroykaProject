@@ -45,7 +45,7 @@ export function UsersTable({
     const digits = q.replace(/\D/g, '');
     return users.filter(
       (u) =>
-        (!q || u.name.toLowerCase().includes(q) || u.email.includes(q) || (digits.length > 0 && (u.phone ?? '').includes(digits))) &&
+        (!q || u.name.toLowerCase().includes(q) || u.login.includes(q) || (u.email ?? '').includes(q) || (digits.length > 0 && (u.phone ?? '').includes(digits))) &&
         matchesResult(u, result) &&
         (status === 'all' || (status === 'paused') === u.analysisPaused),
     );
@@ -105,7 +105,8 @@ export function UsersTable({
         onRow={(user) => ({ onDoubleClick: () => onView(user) })}
         columns={[
           { title: t('admin.colName'), dataIndex: 'name', sorter: (a, b) => a.name.localeCompare(b.name) },
-          { title: t('admin.colEmail'), dataIndex: 'email' },
+          { title: t('auth.login'), dataIndex: 'login' },
+          { title: t('admin.colEmail'), dataIndex: 'email', render: (e: string | null) => e ?? '—' },
           { title: t('admin.colPhone'), dataIndex: 'phone', render: (p: string | null) => p ?? '—' },
           { title: t('admin.colTrades'), render: (_, u) => u.stats.trades, sorter: (a, b) => a.stats.trades - b.stats.trades },
           {

@@ -4,7 +4,8 @@ import { ApiError, getJson, postJson } from '../../../shared/api/httpClient';
 export interface Account {
   id: string;
   name: string;
-  email: string;
+  login: string;
+  email: string | null;
   phone: string | null;
   role: 'USER' | 'SUPERADMIN';
   /** «Остановить анализ» is per account: while paused it gets no new positions. */
@@ -38,7 +39,7 @@ export function useMeQuery() {
 export function useLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { email: string; password: string }) => postJson<{ account: Account }>('/api/auth/login', input),
+    mutationFn: (input: { login: string; password: string }) => postJson<{ account: Account }>('/api/auth/login', input),
     onSuccess: ({ account }) => queryClient.setQueryData(ME_QUERY_KEY, account),
   });
 }
@@ -46,7 +47,7 @@ export function useLogin() {
 export function useRegister() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { name: string; email: string; phone: string; password: string }) =>
+    mutationFn: (input: { name: string; login: string; email?: string; phone: string; password: string }) =>
       postJson<{ account: Account }>('/api/auth/register', input),
     onSuccess: ({ account }) => queryClient.setQueryData(ME_QUERY_KEY, account),
   });

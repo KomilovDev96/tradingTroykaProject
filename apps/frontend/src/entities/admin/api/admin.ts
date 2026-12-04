@@ -5,7 +5,8 @@ import type { ByDirectionStats, SummaryStats, TradeDTO } from '../../trade/model
 export interface AdminUser {
   id: string;
   name: string;
-  email: string;
+  login: string;
+  email: string | null;
   phone: string | null;
   role: 'USER' | 'SUPERADMIN';
   analysisPaused: boolean;
@@ -40,12 +41,13 @@ export interface ResetRequest {
   status: 'OPEN' | 'RESOLVED';
   createdAt: number;
   resolvedAt: number | null;
-  account: { id: string; name: string; email: string } | null;
+  account: { id: string; name: string; login: string; email: string | null } | null;
 }
 
 export interface UserInput {
   name: string;
-  email: string;
+  login: string;
+  email?: string;
   phone: string;
   password?: string;
   analysisPaused?: boolean;

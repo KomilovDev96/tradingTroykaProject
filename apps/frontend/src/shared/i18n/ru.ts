@@ -34,7 +34,7 @@ export const ru = {
   'error.EMAIL_INVALID': 'Неверный формат email',
   'error.PASSWORD_TOO_SHORT': 'Пароль должен быть не короче 8 символов',
   'error.EMAIL_TAKEN': 'Этот email уже зарегистрирован',
-  'error.INVALID_CREDENTIALS': 'Неверный email или пароль',
+  'error.INVALID_CREDENTIALS': 'Неверный логин или пароль',
   'error.TOO_MANY_ATTEMPTS': 'Слишком много попыток. Попробуйте позже',
   'error.UNAUTHORIZED': 'Сессия истекла, войдите снова',
   'error.NO_DATA': 'Движок ещё не получил данные',
@@ -581,6 +581,12 @@ export const ru = {
   'nav.groupMain': "Основное",
   'nav.groupAi': "ИИ и новости",
   'nav.groupManage': "Управление",
+  'auth.login': "Логин",
+  'auth.loginRequired': "Введите логин",
+  'auth.loginHint': "Латинские буквы, цифры, точка, дефис, подчёркивание. От 3 символов.",
+  'auth.optional': "необязательно",
+  'error.LOGIN_INVALID': "Логин: 3–32 символа, латинские буквы, цифры, . _ -",
+  'error.LOGIN_TAKEN': "Этот логин уже занят",
 } as const;
 
 export type TranslationKey = keyof typeof ru;

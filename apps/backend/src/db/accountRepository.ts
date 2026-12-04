@@ -7,7 +7,8 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export interface AccountDTO {
   id: string;
   name: string;
-  email: string;
+  login: string;
+  email: string | null;
   phone: string | null;
   role: Role;
   analysisPaused: boolean;
@@ -18,7 +19,7 @@ export interface AdminAccountDTO extends AccountDTO {
   lastLoginAt: number | null;
 }
 
-const ACCOUNT_SELECT = { id: true, name: true, email: true, phone: true, role: true, analysisPaused: true } as const;
+const ACCOUNT_SELECT = { id: true, name: true, login: true, email: true, phone: true, role: true, analysisPaused: true } as const;
 const ADMIN_ACCOUNT_SELECT = { ...ACCOUNT_SELECT, createdAt: true, lastLoginAt: true } as const;
 
 function hashToken(token: string): string {
@@ -30,19 +31,20 @@ function toAdminDTO(a: Prisma.AccountGetPayload<{ select: typeof ADMIN_ACCOUNT_S
 }
 
 /** Maps a unique-constraint violation to the field that clashed. */
-function uniqueViolation(err: unknown): 'EMAIL_TAKEN' | 'PHONE_TAKEN' | null {
+function uniqueViolation(err: unknown): 'LOGIN_TAKEN' | 'EMAIL_TAKEN' | 'PHONE_TAKEN' | null {
   if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== 'P2002') return null;
   const target = String((err.meta as { target?: unknown } | undefined)?.target ?? '');
-  return target.includes('phone') ? 'PHONE_TAKEN' : 'EMAIL_TAKEN';
+  return target.includes('phone') ? 'PHONE_TAKEN' : target.includes('login') ? 'LOGIN_TAKEN' : 'EMAIL_TAKEN';
 }
 
 export async function createAccount(input: {
   name: string;
-  email: string;
+  login: string;
+  email: string | null;
   phone: string | null;
   passwordHash: string;
   role?: Role;
-}): Promise<{ ok: true; account: AccountDTO } | { ok: false; error: 'EMAIL_TAKEN' | 'PHONE_TAKEN' }> {
+}): Promise<{ ok: true; account: AccountDTO } | { ok: false; error: 'LOGIN_TAKEN' | 'EMAIL_TAKEN' | 'PHONE_TAKEN' }> {
   try {
     return { ok: true, account: await prisma.account.create({ data: input, select: ACCOUNT_SELECT }) };
   } catch (err) {
@@ -52,8 +54,9 @@ export async function createAccount(input: {
   }
 }
 
-export function findAccountByEmail(email: string) {
-  return prisma.account.findUnique({ where: { email } });
+/** The login; accounts created with an email keep signing in with it as well. */
+export function findAccountByLogin(login: string) {
+  return prisma.account.findFirst({ where: { OR: [{ login }, { email: login }] } });
 }
 
 export function findAccountWithPasswordById(id: string) {
@@ -98,15 +101,15 @@ export async function listActiveSuperAdminIds(): Promise<string[]> {
  * Boot-time: make sure the configured super admin exists and has the role. An existing account
  * keeps its password (it may have been changed since); a new one gets `initialPassword`.
  */
-export async function ensureSuperAdmin(email: string, initialPasswordHash: () => Promise<string>): Promise<'created' | 'promoted' | 'ok'> {
-  const existing = await prisma.account.findUnique({ where: { email }, select: { id: true, role: true } });
+export async function ensureSuperAdmin(login: string, initialPasswordHash: () => Promise<string>): Promise<'created' | 'promoted' | 'ok'> {
+  const existing = await prisma.account.findUnique({ where: { login }, select: { id: true, role: true } });
   if (existing) {
     if (existing.role === 'SUPERADMIN') return 'ok';
     await prisma.account.update({ where: { id: existing.id }, data: { role: 'SUPERADMIN' } });
     return 'promoted';
   }
   await prisma.account.create({
-    data: { name: 'Super Admin', email, phone: null, passwordHash: await initialPasswordHash(), role: 'SUPERADMIN' },
+    data: { name: 'Super Admin', login, email: null, phone: null, passwordHash: await initialPasswordHash(), role: 'SUPERADMIN' },
   });
   return 'created';
 }
@@ -153,8 +156,8 @@ export async function getAccount(id: string): Promise<AdminAccountDTO | null> {
 /** A password change also signs that account out everywhere. */
 export async function updateAccount(
   id: string,
-  data: { name?: string; email?: string; phone?: string; passwordHash?: string; analysisPaused?: boolean },
-): Promise<{ ok: true; account: AdminAccountDTO } | { ok: false; error: 'EMAIL_TAKEN' | 'PHONE_TAKEN' | 'NOT_FOUND' }> {
+  data: { name?: string; login?: string; email?: string | null; phone?: string; passwordHash?: string; analysisPaused?: boolean },
+): Promise<{ ok: true; account: AdminAccountDTO } | { ok: false; error: 'LOGIN_TAKEN' | 'EMAIL_TAKEN' | 'PHONE_TAKEN' | 'NOT_FOUND' }> {
   try {
     const row = await prisma.$transaction(async (tx) => {
       const updated = await tx.account.update({ where: { id }, data, select: ADMIN_ACCOUNT_SELECT });
@@ -187,7 +190,7 @@ export async function listResetRequests() {
   const rows = await prisma.passwordResetRequest.findMany({
     orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
     take: 200,
-    include: { account: { select: { id: true, name: true, email: true } } },
+    include: { account: { select: { id: true, name: true, login: true, email: true } } },
   });
   return rows.map((r) => ({
     id: r.id,

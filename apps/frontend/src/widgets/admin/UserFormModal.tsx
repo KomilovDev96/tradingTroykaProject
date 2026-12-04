@@ -19,7 +19,7 @@ export function UserFormModal({ open, user, onClose }: { open: boolean; user: Ad
   useEffect(() => {
     if (!open) return;
     form.resetFields();
-    if (user) form.setFieldsValue({ name: user.name, email: user.email, phone: user.phone ?? '', analysisPaused: user.analysisPaused });
+    if (user) form.setFieldsValue({ name: user.name, login: user.login, email: user.email ?? '', phone: user.phone ?? '', analysisPaused: user.analysisPaused });
   }, [open, user, form]);
 
   const submit = async () => {
@@ -64,12 +64,19 @@ export function UserFormModal({ open, user, onClose }: { open: boolean; user: Ad
           <Input placeholder={t('auth.namePlaceholder')} />
         </Form.Item>
         <Form.Item
-          name="email"
-          label={t('auth.email')}
+          name="login"
+          label={t('auth.login')}
           rules={[
-            { required: true, message: t('auth.emailRequired') },
-            { type: 'email', message: t('error.EMAIL_INVALID') },
+            { required: true, message: t('auth.loginRequired') },
+            { pattern: /^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/, message: t('error.LOGIN_INVALID') },
           ]}
+        >
+          <Input autoCapitalize="none" />
+        </Form.Item>
+        <Form.Item
+          name="email"
+          label={`${t('auth.email')} (${t('auth.optional')})`}
+          rules={[{ type: 'email', message: t('error.EMAIL_INVALID') }]}
         >
           <Input type="email" />
         </Form.Item>

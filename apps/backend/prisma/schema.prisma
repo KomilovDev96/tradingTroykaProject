@@ -135,8 +135,10 @@ model Account {
   id             String                 @id @default(cuid())
   /// Latin letters only (validated in src/auth/validation.ts).
   name           String
-  /// Stored lower-cased.
-  email          String                 @unique
+  /// What the user signs in with: lower-cased latin letters, digits, . _ -
+  login          String                 @unique
+  /// Optional contact email, lower-cased.
+  email          String?                @unique
   /// "+" and digits only. Required at sign-up; null only for the bootstrapped super admin.
   phone          String?                @unique
   /// scrypt$<salt>$<key> — see src/auth/password.ts.
