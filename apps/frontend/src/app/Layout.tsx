@@ -6,6 +6,8 @@ import { useMarketSocket } from '../features/market-data/model/useMarketSocket';
 import { LanguageSelect } from '../features/switch-language/ui/LanguageSelect';
 import { useT } from '../shared/i18n';
 
+const SIDEBAR_WIDTH = 230;
+
 export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -18,8 +20,14 @@ export function Layout() {
 
   const isSuper = me.data?.role === 'SUPERADMIN';
   const item = (path: string, label: string) => ({ key: path, label: <Link to={path}>{label}</Link> });
-  const mainItems = [item('/strategies', t('nav.strategies')), item('/', t('nav.scalping')), item('/long-term', t('nav.longTerm')), item('/trades', t('nav.trades')), item('/analytics', t('nav.analytics')), item('/settings', t('nav.settings'))];
-  // The super admin has too many sections for one row: they live in a side panel on the right, grouped.
+  const mainItems = [
+    item('/strategies', t('nav.strategies')),
+    item('/', t('nav.scalping')),
+    item('/long-term', t('nav.longTerm')),
+    item('/trades', t('nav.trades')),
+    item('/analytics', t('nav.analytics')),
+    item('/settings', t('nav.settings')),
+  ];
   const navItems = isSuper
     ? [
         { type: 'group' as const, label: t('nav.groupMain'), children: mainItems },
@@ -27,83 +35,72 @@ export function Layout() {
         { type: 'group' as const, label: t('nav.groupManage'), children: [item('/admin', t('nav.admin'))] },
       ]
     : mainItems;
-  const currentLabel = [...mainItems, item('/ai', t('nav.ai')), item('/ai-long', t('nav.aiLong')), item('/news', t('nav.news'))].find((i) =>
-    i.key === '/' ? location.pathname === '/' : location.pathname.startsWith(i.key),
-  )?.label;
+  const selected = location.pathname.startsWith('/strategies') ? '/strategies' : location.pathname;
 
   const handleLogout = () => {
     setMenuOpen(false);
     logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) });
   };
 
+  // The sidebar is permanent on wide screens; the burger exists only on small ones.
+  const wide = Boolean(screens.lg);
   const isPhone = !screens.sm;
-  const accountInline = Boolean(screens.lg) && !isSuper;
 
-  const accountControls = (
-    <>
+  const logo = (
+    <Link to="/" aria-label={t('app.name')} style={{ display: 'flex', alignItems: 'center', flexShrink: 0, height: 42, maxWidth: isPhone ? 150 : 190 }}>
+      <img
+        src="/brand/bkx-signals-logo.png"
+        alt={t('app.name')}
+        style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'left center' }}
+      />
+    </Link>
+  );
+
+  const account = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 16, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
+      <Typography.Text style={{ color: '#c9d1d9' }} ellipsis>
+        {me.data?.name}
+      </Typography.Text>
       <LanguageSelect />
       <Button size="small" onClick={handleLogout} loading={logout.isPending}>
         {t('auth.logout')}
       </Button>
-    </>
+    </div>
   );
+
+  const menu = <Menu theme="dark" mode="inline" selectedKeys={[selected]} items={navItems} onClick={() => setMenuOpen(false)} style={{ borderInlineEnd: 'none', flex: 1, overflowY: 'auto' }} />;
+
+  if (wide) {
+    return (
+      <AntLayout style={{ minHeight: '100vh' }}>
+        <AntLayout.Sider width={SIDEBAR_WIDTH} theme="dark" style={{ position: 'fixed', insetBlock: 0, insetInlineStart: 0, height: '100vh', zIndex: 10 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+            <div style={{ padding: '16px 16px 8px' }}>{logo}</div>
+            {menu}
+            {account}
+          </div>
+        </AntLayout.Sider>
+        <AntLayout style={{ marginInlineStart: SIDEBAR_WIDTH }}>
+          <AntLayout.Content>
+            <Outlet />
+          </AntLayout.Content>
+        </AntLayout>
+      </AntLayout>
+    );
+  }
 
   return (
     <AntLayout style={{ minHeight: '100vh' }}>
-      <AntLayout.Header
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: isPhone ? 12 : 24,
-          paddingInline: isPhone ? 16 : 24,
-        }}
-      >
-        {!accountInline && (
-          <Button type="text" aria-label={t('nav.menu')} onClick={() => setMenuOpen(true)} style={{ color: '#fff', fontSize: 22, flexShrink: 0, paddingInline: 8 }}>
-            ☰
-          </Button>
-        )}
-        <Link
-          to="/"
-          aria-label={t('app.name')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            flexShrink: 0,
-            maxWidth: isPhone ? 150 : 205,
-            height: 42,
-          }}
-        >
-          <img
-            src="/brand/bkx-signals-logo.png"
-            alt={t('app.name')}
-            style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'left center' }}
-          />
-        </Link>
-        {!isPhone && !isSuper && (
-          <Menu theme="dark" mode="horizontal" selectedKeys={[location.pathname.startsWith('/strategies') ? '/strategies' : location.pathname]} items={navItems} style={{ flex: 1, minWidth: 0 }} />
-        )}
-        {isSuper && !isPhone && <div style={{ flex: 1, color: '#fff', fontWeight: 600, fontSize: 16 }}>{currentLabel}</div>}
-        {isPhone && <div style={{ flex: 1 }} />}
-        {accountInline ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Typography.Text style={{ color: '#c9d1d9', whiteSpace: 'nowrap' }}>{me.data?.name}</Typography.Text>
-            {accountControls}
-          </div>
-        ) : null}
+      <AntLayout.Header style={{ display: 'flex', alignItems: 'center', gap: 12, paddingInline: isPhone ? 12 : 24 }}>
+        <Button type="text" aria-label={t('nav.menu')} onClick={() => setMenuOpen(true)} style={{ color: '#fff', fontSize: 22, flexShrink: 0, paddingInline: 8 }}>
+          ☰
+        </Button>
+        {logo}
       </AntLayout.Header>
-      <Drawer
-        title={me.data?.name ?? t('app.name')}
-        placement="left"
-        size={260}
-        open={!accountInline && menuOpen}
-        onClose={() => setMenuOpen(false)}
-        styles={{ body: { padding: 0 } }}
-      >
-        {(isPhone || isSuper) && (
-          <Menu mode="vertical" selectedKeys={[location.pathname.startsWith('/strategies') ? '/strategies' : location.pathname]} items={navItems} onClick={() => setMenuOpen(false)} style={{ borderInlineEnd: 'none' }} />
-        )}
-        <div style={{ display: 'flex', gap: 12, padding: 16, alignItems: 'center', flexWrap: 'wrap' }}>{accountControls}</div>
+      <Drawer placement="left" size={260} open={menuOpen} onClose={() => setMenuOpen(false)} styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column', background: '#001529' } }} title={null} closable={false}>
+        <div style={{ padding: '16px 16px 8px' }}>{logo}</div>
+        {menu}
+        {account}
       </Drawer>
       <AntLayout.Content>
         <Outlet />

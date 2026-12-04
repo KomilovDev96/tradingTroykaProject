@@ -40,7 +40,6 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<RequireAuth guestOnly><LoginPage /></RequireAuth>} />
             <Route path="/register" element={<RequireAuth guestOnly><RegisterPage /></RequireAuth>} />
-            <Route path="/admin" element={<RequireAuth superAdmin><AdminPage /></RequireAuth>} />
             <Route element={<RequireAuth><Layout /></RequireAuth>}>
               <Route index element={<DashboardPage />} />
               <Route path="/strategies" element={<StrategiesPage />} />
@@ -51,6 +50,7 @@ export default function App() {
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/ai" element={<RequireAuth superAdmin><AiPage /></RequireAuth>} />
               <Route path="/ai-long" element={<RequireAuth superAdmin><AiLongPage /></RequireAuth>} />
+              <Route path="/admin" element={<RequireAuth superAdmin><AdminPage /></RequireAuth>} />
               <Route path="/news" element={<RequireAuth superAdmin><NewsPage /></RequireAuth>} />
             </Route>
           </Routes>
