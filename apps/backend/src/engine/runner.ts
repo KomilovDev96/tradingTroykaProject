@@ -6,7 +6,7 @@ import {
   type EngineOutput,
   type StrategyEngineState,
 } from '@troyka/strategy-engine';
-import { listAccountIdsForNewPositions } from '../db/accountRepository';
+import { listRecipientIds } from '../db/strategyActivationRepository';
 import { createTradingSession } from '../db/sessionRepository';
 import {
   buildSignalId,
@@ -155,7 +155,7 @@ export class EngineRunner {
     };
 
     const session = await createTradingSession(this.config.symbol, this.config.strategy, range);
-    const accountIds = await listAccountIdsForNewPositions();
+    const accountIds = await listRecipientIds(this.config.strategy);
     await createTradesForSignal(
       {
         userId: this.config.userId,

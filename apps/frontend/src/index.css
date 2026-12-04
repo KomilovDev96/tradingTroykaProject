@@ -799,3 +799,78 @@ html, body {
   .ant-pagination .ant-pagination-item-link { height: 44px; min-width: 44px; }
   .page > a, .page > .ant-space-item > a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* ---- Per-user strategy activation (switch, status, banner) ---- */
+.act-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.act-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--label);
+}
+.act-status--on { color: var(--pos); }
+.act-status--on .act-dot {
+  background: var(--pos);
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.7);
+  animation: act-pulse 1.8s ease-out infinite;
+}
+.act-status--off { color: var(--label); }
+@keyframes act-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.65); }
+  70% { box-shadow: 0 0 0 9px rgba(var(--accent-rgb), 0); }
+  100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0); }
+}
+.act-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.act-switch__hit {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  min-width: 44px;
+  cursor: pointer;
+}
+.act-switch__label { font-size: 13px; color: var(--label); }
+.act-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--pill-border);
+  background: var(--pill-bg);
+}
+.act-banner--off {
+  border-color: rgba(250, 173, 20, 0.5);
+  background: rgba(250, 173, 20, 0.1);
+}
+.act-banner__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 240px;
+  font-size: 13px;
+}
+.act-banner__title { font-size: 16px; }
+.act-banner__btn { min-height: 44px; }
+@media (max-width: 575px) {
+  .act-banner__btn { width: 100%; }
+  .act-banner--on .act-switch__hit { width: 100%; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .act-status--on .act-dot { animation: none; }
+}

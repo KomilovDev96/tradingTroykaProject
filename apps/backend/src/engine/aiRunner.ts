@@ -2,7 +2,7 @@ import type { Candle } from '@troyka/strategy-engine';
 import { askClaude, costUsd, modelPrice, type ClaudeUsage, type RateLimitInfo } from '../ai/claudeClient';
 import { getAiConfig } from '../ai/aiConfig';
 import { atr, ema, round, rsi } from '../ai/indicators';
-import { listActiveSuperAdminIds } from '../db/accountRepository';
+import { listRecipientIds } from '../db/strategyActivationRepository';
 import { AI_SCALP, aiSetupStats, aiUsageTotals, listAiAnalyses, listAiLessons, readAiEnabled, saveAiAnalysis, writeAiEnabled, type AiAnalysisRecord } from '../db/aiRepository';
 import { createTradingSession } from '../db/sessionRepository';
 import {
@@ -528,7 +528,7 @@ export class AiRunner {
 
     const opened = await this.enqueue(() => this.openPosition(decision, live, stopLoss, takeProfit));
     if (opened) this.openMeta = { setup: base.setup, confidence: base.confidence, analysis };
-    await this.record({ ...base, signalId: opened, decision, ...fields, rejected: opened ? null : 'Позиция не открыта (нет активных супер-админов)' });
+    await this.record({ ...base, signalId: opened, decision, ...fields, rejected: opened ? null : 'Позиция не открыта (нет супер-админов с включённой стратегией)' });
   }
 
   private addUsage(usage: ClaudeUsage, rateLimit: RateLimitInfo) {
@@ -541,7 +541,7 @@ export class AiRunner {
 
   private async openPosition(direction: 'BUY' | 'SELL', entry: number, stopLoss: number, takeProfit: number): Promise<string | null> {
     if (this.position) return null;
-    const accountIds = await listActiveSuperAdminIds();
+    const accountIds = await listRecipientIds(this.config.strategy);
     if (accountIds.length === 0) return null;
 
     const now = Date.now();

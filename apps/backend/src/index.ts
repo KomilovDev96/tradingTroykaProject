@@ -1,6 +1,7 @@
 import { env } from './env';
 import { getOrCreateDefaultUser } from './db/userRepository';
-import { ensureSuperAdmin, listActiveSuperAdminIds } from './db/accountRepository';
+import { ensureSuperAdmin } from './db/accountRepository';
+import { listRecipientIds } from './db/strategyActivationRepository';
 import { hashPassword } from './auth/password';
 import { createTradesForSignal, getOpenTrades, type TradeDTO } from './db/tradeRepository';
 import { EngineRunner } from './engine/runner';
@@ -113,7 +114,7 @@ async function main() {
   // give it one for the restored position (idempotent per signal and account, a closed one is never reopened).
   const joinSuperAdmins = async (trade: TradeDTO | undefined) => {
     if (!trade) return;
-    const accountIds = await listActiveSuperAdminIds();
+    const accountIds = await listRecipientIds(trade.strategy); // only accounts that switched this strategy ON
     if (accountIds.length === 0) return;
     await createTradesForSignal(
       {

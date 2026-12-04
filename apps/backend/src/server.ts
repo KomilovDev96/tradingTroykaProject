@@ -42,6 +42,7 @@ import {
   type AccountDTO,
 } from './db/accountRepository';
 import { createAdminRouter } from './admin/routes';
+import { getActivationMap, setActivation } from './db/strategyActivationRepository';
 
 function parseTradeFilters(query: Record<string, unknown>): TradeFilters {
   return {
@@ -556,6 +557,27 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
     loginLimiter.reset(key);
     await changeOwnPassword(account.id, await hashPassword(next.value), readCookie(req, SESSION_COOKIE));
     res.json({ ok: true });
+  }));
+
+  /** Per-account strategy switches. No row = OFF, so everyone starts with everything off. Turning one off stops NEW positions only. */
+  app.get('/api/strategies/activation', route(async (_req, res) => {
+    res.json({ activation: await getActivationMap(accountOf(res).id) });
+  }));
+
+  app.put('/api/strategies/:id/activation', route(async (req, res) => {
+    const id = parseStrategy(req.params.id);
+    const enabled = req.body?.enabled;
+    if (!id || typeof enabled !== 'boolean') {
+      res.status(400).json({ error: 'INVALID_REQUEST' });
+      return;
+    }
+    // AI modules belong to the super admin only: checked here, not just hidden in the UI.
+    if ((id === AI_STRATEGY || id === AI_LONG_STRATEGY) && accountOf(res).role !== 'SUPERADMIN') {
+      res.status(403).json({ error: 'FORBIDDEN' });
+      return;
+    }
+    await setActivation(accountOf(res).id, id, enabled);
+    res.json({ activation: await getActivationMap(accountOf(res).id) });
   }));
 
   app.get('/api/trades/open', route(async (req, res) => {

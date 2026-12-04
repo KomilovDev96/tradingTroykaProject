@@ -13,6 +13,8 @@ import { OpenTrades } from '../../widgets/open-trades/OpenTrades';
 import { PerformanceCard } from '../../widgets/stats-cards/PerformanceCard';
 import { PnlChart } from '../../widgets/pnl-chart/PnlChart';
 import { Link } from 'react-router-dom';
+import { StrategyActivationBanner } from '../../widgets/strategy-activation/StrategyActivation';
+
 
 /** «Долгосрочная»: the H1 Troika with the market speedometer (PDF guide). */
 export function LongTermPage() {
@@ -50,6 +52,7 @@ export function LongTermPage() {
   return (
     <Space orientation="vertical" size="large" className="page">
       <Link to="/strategies/TROYKA_H1">{t('strat.backToStrategy')}</Link>
+      <StrategyActivationBanner strategy={LONG_TERM} />
       <MarketHeader strategy={LONG_TERM} />
 
       <Row gutter={[16, 16]}>

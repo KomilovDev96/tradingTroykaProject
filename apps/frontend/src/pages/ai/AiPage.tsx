@@ -13,6 +13,7 @@ import { useAiAnalyses, useAiClosePosition, useAiToggle, useAiStatus, type AiAna
 import { formatTime } from '../../shared/lib/time';
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT } from '../../shared/i18n';
+import { StrategyActivationBanner } from '../../widgets/strategy-activation/StrategyActivation';
 import { ItemList } from '../../shared/ui/ItemList';
 
 const fmt = (value: number | null | undefined) => (value === null || value === undefined ? '—' : value.toFixed(2));
@@ -201,6 +202,7 @@ export function AiPage() {
 
   return (
     <Space orientation="vertical" size="large" className="page">
+      <StrategyActivationBanner strategy="AI" />
       <Card
         title={
           <Space wrap>

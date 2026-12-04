@@ -21,6 +21,7 @@ import { TradingChart, type ChartLevel } from '../../widgets/trading-chart/Tradi
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT, type TranslationKey } from '../../shared/i18n';
 import { formatTime } from '../../shared/lib/time';
+import { StrategyActivationBanner } from '../../widgets/strategy-activation/StrategyActivation';
 import { ItemList } from '../../shared/ui/ItemList';
 
 const fmt = (value: number | null | undefined) => (value === null || value === undefined ? '—' : value.toFixed(2));
@@ -243,6 +244,7 @@ export function AiLongPage() {
 
   return (
     <Space orientation="vertical" size="large" className="page">
+      <StrategyActivationBanner strategy="AI_LONG" />
       <Card
         title={
           <Space wrap>

@@ -4,7 +4,7 @@ import { askClaude, costUsd, modelPrice, type ClaudeUsage } from '../ai/claudeCl
 import { atr, ema, round, rsi } from '../ai/indicators';
 import { computeContext, formatContext } from '../ai/marketContext';
 import { formatBriefing } from '../ai/briefing';
-import { listActiveSuperAdminIds } from '../db/accountRepository';
+import { listRecipientIds } from '../db/strategyActivationRepository';
 import { aiUsageTotals, listAiAnalyses, readSetting, saveAiAnalysis, writeSetting, type AiAnalysisRecord } from '../db/aiRepository';
 import {
   createPlan,
@@ -176,7 +176,7 @@ export class AiLongRunner {
 
   /** Who gets the position. Super admins only for now; opening the module to users later means changing just this. */
   private recipients(): Promise<string[]> {
-    return listActiveSuperAdminIds();
+    return listRecipientIds(this.config.strategy);
   }
 
   // --- startup ---------------------------------------------------------------------------------
@@ -277,7 +277,7 @@ export class AiLongRunner {
 
   private async fill(plan: AiLongPlanDTO, time: number) {
     const accountIds = await this.recipients();
-    if (accountIds.length === 0) return this.cancel(plan, 'CANCELLED', 'CANCELLED', 'Нет активных супер-админов для открытия позиции');
+    if (accountIds.length === 0) return this.cancel(plan, 'CANCELLED', 'CANCELLED', 'Нет супер-админов с включённой стратегией');
     const risk = Math.abs(plan.entry - plan.stopLoss);
     const m5 = this.market.m5().slice(-36);
     const high = m5.length ? Math.max(...m5.map((c) => c.high)) : plan.entry;

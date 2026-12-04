@@ -154,6 +154,7 @@ model Account {
   sessions       AuthSession[]
   trades         Trade[]
   resetRequests  PasswordResetRequest[]
+  strategyActivations StrategyActivation[]
 }
 
 /// «Забыли пароль»: the user leaves their phone number; the super admin sets a new password
@@ -274,4 +275,17 @@ model Author {
   color     String   @default("#1677ff")
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
+}
+
+/// Per-account on/off switch for a strategy. No row means OFF (the default for everyone). Off = no NEW positions
+/// for that account; positions already open keep being managed until they close.
+model StrategyActivation {
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  strategy  String
+  enabled   Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  @@id([accountId, strategy])
+  @@index([strategy, enabled])
 }

@@ -627,4 +627,11 @@ export const uzLatn: Dictionary = {
   'tgapp.step3': "Bot tokenini backend .env fayliga qo‘shing: TELEGRAM_BOT_TOKEN=... (xohlasangiz TELEGRAM_BOT_USERNAME=bot_nomi, @ siz), serverni qayta ishga tushiring.",
   'tgapp.step4': "Telegram’da botni oching va menyu tugmasini bosing — kirish avtomatik bajariladi.",
   'tgapp.note': "Yangi Telegram foydalanuvchisi oddiy akkaunt oladi (admin emas). Mavjud akkauntni ulash uchun foydalanuvchi unga kirib, Telegram’ni bog‘laydi.",
+  'act.on': "Ishlayapti",
+  'act.offShort': "O'chirilgan",
+  'act.switchLabel': "Strategiya yoqilgan",
+  'act.off.title': "Strategiya o'chirilgan",
+  'act.off.text': "Siz uchun yangi kirish pozitsiyalari ochilmaydi va signallar kelmaydi. Allaqachon ochilgan pozitsiyalar yopilguncha kuzatiladi, tarix va statistika ochiq qoladi.",
+  'act.on.text': "Strategiya siz uchun yoqilgan: yangi kirish pozitsiyalari avtomatik ochiladi. O'chirsangiz, ochiq pozitsiyalar yopilguncha kuzatiladi.",
+  'act.enable': "Yoqish",
 };

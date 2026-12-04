@@ -6,6 +6,7 @@ import { findStrategy } from '../../entities/strategy/model/catalog';
 import { strategyColor } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { TABS } from './registry';
+import { StrategySwitch } from '../../widgets/strategy-activation/StrategyActivation';
 
 /** One strategy: who wrote it, what it is, then two tabs — Analysis (what the market shows) and Entries (when to enter, stop, take). */
 export function StrategyDetailPage() {
@@ -60,6 +61,8 @@ export function StrategyDetailPage() {
           )}
         </Space>
       </div>
+
+      {!locked && <StrategySwitch strategy={strategy.id} />}
 
       {locked ? (
         <Alert type="info" showIcon title={t('strat.locked.title')} description={t('strat.locked.text')} />
