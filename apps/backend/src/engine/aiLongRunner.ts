@@ -43,6 +43,8 @@ const CHECK_INTERVAL_MS = 15_000;
 const RETRY_AFTER_ERROR_MS = 10 * 60_000;
 const MAX_PRICE_AGE_MS = 60_000;
 const HISTORY_LIMIT = 20;
+/** A plan is a long answer; the gateway can need a couple of minutes for it. */
+const LONG_REQUEST_TIMEOUT_MS = 150_000;
 
 /** Guard rails around whatever the model answers (gold: 1 point = $1). */
 const MIN_STOP_POINTS = 15;
@@ -446,7 +448,7 @@ export class AiLongRunner {
       }
     }
 
-    const reply = await askClaude(SYSTEM_PROMPT, await this.buildPrompt(snapshot.value, now), 1800);
+    const reply = await askClaude(SYSTEM_PROMPT, await this.buildPrompt(snapshot.value, now), 1500, undefined, LONG_REQUEST_TIMEOUT_MS);
     this.lastError = null;
     this.retryAt = 0;
     this.addUsage(reply.usage);
@@ -685,6 +687,8 @@ export class AiLongRunner {
       'You review a finished gold trade plan. In 3-5 sentences in Russian explain what was planned, what actually happened, what in the analysis was right or wrong, and end with one concrete lesson for the next plan. Plain text, no JSON.',
       summary,
       700,
+      undefined,
+      LONG_REQUEST_TIMEOUT_MS,
     );
     this.addUsage(reply.usage);
     const text = reply.text.trim().slice(0, 1500);

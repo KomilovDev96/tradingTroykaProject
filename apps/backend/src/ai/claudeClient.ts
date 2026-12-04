@@ -24,16 +24,17 @@ export interface ClaudeReply {
 const num = (value: string | null) => (value === null || value === '' || Number.isNaN(Number(value)) ? null : Number(value));
 
 /** One Messages API call over plain fetch (no SDK dependency). Throws a short, key-free message on failure. */
-export async function askClaude(system: string, user: string, maxTokens = 700, override?: AiConfig): Promise<ClaudeReply> {
+/** `timeoutMs`: long answers (the long-term plans) need more than the 45 s the short scalping replies get. */
+export async function askClaude(system: string, user: string, maxTokens = 700, override?: AiConfig, timeoutMs = 45_000): Promise<ClaudeReply> {
   const cfg = override ?? getAiConfig();
   if (!cfg.apiKey) throw new Error('AI API key is not set');
-  if (cfg.protocol === 'openai') return askOpenAiChat(cfg, system, user, maxTokens);
+  if (cfg.protocol === 'openai') return askOpenAiChat(cfg, system, user, maxTokens, timeoutMs);
   const auth: Record<string, string> = cfg.authStyle === 'bearer' ? { authorization: `Bearer ${cfg.apiKey}` } : { 'x-api-key': cfg.apiKey };
   const res = await fetch(`${cfg.baseUrl}/v1/messages`, {
     method: 'POST',
     headers: { ...auth, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({ model: cfg.model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] }),
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
@@ -56,14 +57,14 @@ export async function askClaude(system: string, user: string, maxTokens = 700, o
 }
 
 /** OpenAI-style chat: POST `<base>/chat` (what doppitech.uz documents; an OpenAI library with the same base also works). */
-async function askOpenAiChat(cfg: AiConfig, system: string, user: string, maxTokens: number): Promise<ClaudeReply> {
+async function askOpenAiChat(cfg: AiConfig, system: string, user: string, maxTokens: number, timeoutMs: number): Promise<ClaudeReply> {
   const base = cfg.baseUrl.replace(/\/+$/, '');
   const url = /\/chat(\/completions)?$/.test(base) ? base : `${base}/chat`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { authorization: `Bearer ${cfg.apiKey}`, 'content-type': 'application/json' },
     body: JSON.stringify({ model: cfg.model, max_tokens: maxTokens, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } | string; message?: string };
