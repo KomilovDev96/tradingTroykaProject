@@ -41,12 +41,12 @@ export function DashboardPage() {
           <TradingChart
             candles={candles}
             levels={[
-              { price: output?.highDemand ?? null, color: '#e0a800', title: t('chart.highDemand') },
-              { price: output?.lowDemand ?? null, color: '#e0a800', title: t('chart.lowDemand') },
-              { price: output?.upperLevel ?? null, color: '#58a6ff', title: t('chart.upperLevel') },
-              { price: output?.lowerLevel ?? null, color: '#58a6ff', title: t('chart.lowerLevel') },
-              { price: myPosition?.entryPrice ?? null, color: '#3fb950', title: t('chart.entry') },
-              { price: myPosition?.stopLoss ?? null, color: '#f85149', title: 'STOP LOSS' },
+              { price: output?.highDemand ?? null, color: '#f5b83d', title: t('chart.highDemand') },
+              { price: output?.lowDemand ?? null, color: '#f5b83d', title: t('chart.lowDemand') },
+              { price: output?.upperLevel ?? null, color: '#5b9bff', title: t('chart.upperLevel') },
+              { price: output?.lowerLevel ?? null, color: '#5b9bff', title: t('chart.lowerLevel') },
+              { price: myPosition?.entryPrice ?? null, color: '#5b9bff', title: t('chart.entry') },
+              { price: myPosition?.stopLoss ?? null, color: '#ff5d6c', title: 'STOP LOSS' },
             ]}
             overlay={<ChartPositionOverlay strategy={SCALPING} />}
           />

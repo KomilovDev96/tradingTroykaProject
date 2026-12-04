@@ -233,12 +233,12 @@ export function AiLongPage() {
 
   const levels: ChartLevel[] = plan && (plan.status === 'PENDING' || plan.status === 'OPEN')
     ? [
-        { price: plan.filledPrice ?? plan.entry, color: '#3fb950', title: plan.status === 'PENDING' ? t('aiLong.limitEntry') : t('chart.entry'), lineStyle: 0 },
-        { price: plan.currentStop, color: '#f85149', title: 'STOP LOSS', lineStyle: 0 },
+        { price: plan.filledPrice ?? plan.entry, color: '#5b9bff', title: plan.status === 'PENDING' ? t('aiLong.limitEntry') : t('chart.entry'), lineStyle: 0 },
+        { price: plan.currentStop, color: '#ff5d6c', title: 'STOP LOSS', lineStyle: 0 },
         { price: plan.takeProfit1, color: '#00e676', title: 'TP1' },
         { price: plan.takeProfit2, color: '#00e676', title: 'TP2' },
         { price: plan.takeProfit3, color: '#00e676', title: 'TP3', lineStyle: 0 },
-        { price: plan.invalidation, color: '#e0a800', title: t('aiLong.invalidation') },
+        { price: plan.invalidation, color: '#f5b83d', title: t('aiLong.invalidation') },
       ]
     : [];
 

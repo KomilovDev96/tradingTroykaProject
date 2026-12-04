@@ -38,8 +38,8 @@ export function LongTermPage() {
   const levels: ChartLevel[] =
     entry !== null
       ? [
-          { price: entry, color: '#3fb950', title: t('chart.entry'), lineStyle: 0 },
-          { price: mine?.stopLoss ?? null, color: '#f85149', title: 'STOP LOSS', lineStyle: 0 },
+          { price: entry, color: '#5b9bff', title: t('chart.entry'), lineStyle: 0 },
+          { price: mine?.stopLoss ?? null, color: '#ff5d6c', title: 'STOP LOSS', lineStyle: 0 },
           // Steps already passed are where the stop now sits: no separate line.
           { price: step !== null && stage < 1 ? entry + sign * step : null, color: '#39c5cf', title: t('chart.step1') },
           { price: step !== null && stage < 2 ? entry + sign * 2 * step : null, color: '#39c5cf', title: t('chart.step2') },
@@ -47,7 +47,7 @@ export function LongTermPage() {
           { price: mine?.takeProfit2 ?? null, color: '#2ea043', title: 'TP2' },
           { price: mine?.takeProfit3 ?? null, color: '#00e676', title: 'TP3', lineStyle: 0 },
         ]
-      : [{ price: output?.potentialStopLoss ?? null, color: '#f85149', title: t('chart.potentialStopLoss') }];
+      : [{ price: output?.potentialStopLoss ?? null, color: '#ff5d6c', title: t('chart.potentialStopLoss') }];
 
   return (
     <Space orientation="vertical" size="large" className="page">

@@ -17,9 +17,9 @@ export function AuthCard({ title, children }: { title: string; children: ReactNo
         </div>
         <div className="auth-form">
           <img
-            src="/brand/bkx-signals-logo.png"
+            src="/brand/vantora-logo.png"
             alt={t('app.name')}
-            style={{ display: 'block', width: 190, maxWidth: '70%', height: 48, objectFit: 'contain', objectPosition: 'left center', marginBottom: 20 }}
+            style={{ display: 'block', width: 200, maxWidth: '70%', height: 'auto', marginBottom: 18 }}
           />
           <span className="kicker">
             <span className="pulse-dot" />

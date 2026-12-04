@@ -1,28 +1,33 @@
 /* Theme variables. [data-theme] is set on <html> by shared/theme. */
 :root,
 :root[data-theme='neon'] {
-  --bg: #07090d;
-  --card: #0e1319;
-  --border: #1c242e;
-  --border-strong: #222d39;
-  --accent: #2ef2a8;
-  --accent-rgb: 46, 242, 168;
-  --accent-ink: #04120c;
-  --glow-a: rgba(46, 242, 168, 0.1);
-  --glow-b: rgba(91, 168, 255, 0.06);
-  --grid-line: rgba(255, 255, 255, 0.025);
-  --overlay-bg: rgba(10, 14, 19, 0.88);
-  --overlay-text: #c3cfdb;
-  --subtle-border: rgba(255, 255, 255, 0.12);
-  --subtle-border-2: rgba(255, 255, 255, 0.06);
-  --label: rgba(255, 255, 255, 0.6);
-  --pill-bg: rgba(46, 242, 168, 0.1);
-  --pill-border: rgba(46, 242, 168, 0.35);
-  --pill-text: #2ef2a8;
-  --shadow-hover: 0 10px 30px rgba(0, 0, 0, 0.45);
-  --pos: #2ef2a8;
-  --neg: #ff5c6c;
-  --sider-text: #c3cfdb;
+  /* VantoraFX brand: Deep Navy / Electric Blue / Silver / Premium Gold */
+  --bg: #050b1a;
+  --card: #0b1426;
+  --border: #1b2840;
+  --border-strong: #26344a;
+  --accent: #f5b83d;
+  --accent-hover: #ffd66b;
+  --accent-rgb: 245, 184, 61;
+  --accent-ink: #050b1a;
+  --blue: #2f7bff;
+  --blue-rgb: 47, 123, 255;
+  --silver: #d9dee6;
+  --glow-a: rgba(245, 184, 61, 0.09);
+  --glow-b: rgba(47, 123, 255, 0.1);
+  --grid-line: rgba(217, 222, 230, 0.025);
+  --overlay-bg: rgba(8, 15, 30, 0.9);
+  --overlay-text: #d9dee6;
+  --subtle-border: rgba(217, 222, 230, 0.12);
+  --subtle-border-2: rgba(217, 222, 230, 0.06);
+  --label: rgba(255, 255, 255, 0.64);
+  --pill-bg: rgba(245, 184, 61, 0.1);
+  --pill-border: rgba(245, 184, 61, 0.38);
+  --pill-text: #f5b83d;
+  --shadow-hover: 0 10px 30px rgba(0, 0, 0, 0.5);
+  --pos: #3ddc97;
+  --neg: #ff5d6c;
+  --sider-text: #d9dee6;
   color-scheme: dark;
 }
 
@@ -94,7 +99,7 @@ h1.ant-typography, h2.ant-typography, h3.ant-typography, h4.ant-typography,
   transition: box-shadow 0.25s ease, transform 0.15s ease, background-color 0.2s ease;
 }
 .ant-btn-primary:not(:disabled):hover {
-  box-shadow: 0 0 22px rgba(var(--accent-rgb), 0.45);
+  box-shadow: 0 0 22px rgba(var(--accent-rgb), 0.5);
 }
 .ant-btn-primary:not(:disabled):active {
   transform: translateY(1px);
@@ -264,7 +269,7 @@ h1.ant-typography, h2.ant-typography, h3.ant-typography, h4.ant-typography,
 }
 
 /* Sidebar / header / drawer colors follow the theme. */
-:root, :root[data-theme='neon'] { --sider-bg: #0a0e13; }
+:root, :root[data-theme='neon'] { --sider-bg: #070f20; }
 .ant-layout-sider, .ant-layout-header {
   background: var(--sider-bg) !important;
 }
@@ -549,16 +554,16 @@ h1.ant-typography, h2.ant-typography, h3.ant-typography, h4.ant-typography,
 
 /* ---------- Auth: split screen ---------- */
 :root, :root[data-theme='neon'] {
-  --art-bg: radial-gradient(70% 60% at 30% 40%, rgba(46, 242, 168, 0.16), transparent 70%), #07090d;
-  --art-up: #2ef2a8;
-  --art-down: #ff5c6c;
-  --art-line: #2ef2a8;
+  --art-bg: radial-gradient(70% 60% at 30% 40%, rgba(47, 123, 255, 0.2), transparent 70%), radial-gradient(50% 45% at 85% 90%, rgba(245, 184, 61, 0.1), transparent 70%), #050b1a;
+  --art-up: #f5b83d;
+  --art-down: #ff5d6c;
+  --art-line: #2f7bff;
   --art-grid: rgba(255, 255, 255, 0.05);
   --art-text: #ffffff;
   --art-muted: rgba(255, 255, 255, 0.7);
-  --art-chip-bg: rgba(14, 19, 25, 0.85);
-  --art-chip-border: rgba(46, 242, 168, 0.5);
-  --art-chip-text: #2ef2a8;
+  --art-chip-bg: rgba(11, 20, 38, 0.88);
+  --art-chip-border: rgba(245, 184, 61, 0.5);
+  --art-chip-text: #f5b83d;
 }
 .auth-split {
   min-height: 100vh;
@@ -1087,3 +1092,32 @@ html, body {
 
 /* A plain flex column (not antd Space): Space wraps each child, which would trap the sticky filter bar. */
 .af-page { display: flex; flex-direction: column; gap: 24px; }
+
+/* ---------- Brand lockup (sidebar / drawer): icon + live wordmark ---------- */
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+.brand-lockup__icon {
+  display: block;
+  height: 36px;
+  width: auto;
+}
+.brand-lockup__text {
+  font-family: 'Space Grotesk', Inter, sans-serif;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+  color: var(--silver);
+  white-space: nowrap;
+}
+.brand-lockup__fx {
+  color: var(--accent);
+}
+.brand-lockup:hover .brand-lockup__fx {
+  color: var(--accent-hover);
+}

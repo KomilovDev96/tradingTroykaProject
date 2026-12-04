@@ -29,8 +29,8 @@ export interface CatalogStrategy {
 }
 
 export const AUTHORS: Author[] = [
-  { id: 'team', nameKey: 'strat.author.team', bioKey: 'strat.author.team.bio', initials: 'Т', color: '#1677ff' },
-  { id: 'ai', nameKey: 'strat.author.ai', bioKey: 'strat.author.ai.bio', initials: 'AI', color: '#d4a017' },
+  { id: 'team', nameKey: 'strat.author.team', bioKey: 'strat.author.team.bio', initials: 'Т', color: '#2f7bff' },
+  { id: 'ai', nameKey: 'strat.author.ai', bioKey: 'strat.author.ai.bio', initials: 'AI', color: '#f5b83d' },
 ];
 
 export const CATALOG: CatalogStrategy[] = [

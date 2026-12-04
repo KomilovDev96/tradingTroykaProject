@@ -82,7 +82,7 @@ function TradeProgress({ pos, price }: { pos: NonNullable<AiStatus['position']>;
         <Typography.Text type="secondary">
           {stopLocked ? t('ai.progressLocked') : t('ai.progressSl')}: {stopLocked ? `+${sign * (pos.stopLoss - pos.entryPrice) >= 0 ? (sign * (pos.stopLoss - pos.entryPrice)).toFixed(2) : '0.00'} ${t('ai.points')}` : `${lossPercent.toFixed(0)}%`} · {t('ai.toStop')} {Math.max(0, toSl).toFixed(2)} {t('ai.points')}
         </Typography.Text>
-        <Progress percent={stopLocked ? 100 : Math.round(lossPercent)} size="small" strokeColor={stopLocked ? '#3fb950' : '#f85149'} showInfo={false} />
+        <Progress percent={stopLocked ? 100 : Math.round(lossPercent)} size="small" strokeColor={stopLocked ? '#3ddc97' : '#ff5d6c'} showInfo={false} />
       </div>
     </Space>
   );
@@ -193,9 +193,9 @@ export function AiPage() {
   // Levels exist only while a position is open: the last analysis stays the same after it closes, so it must not be redrawn.
   const levels: ChartLevel[] = pos
     ? [
-        { price: pos.entryPrice, color: '#3fb950', title: t('chart.entry'), lineStyle: 0 },
-        { price: pos.stopLoss, color: '#f85149', title: 'STOP LOSS', lineStyle: 0 },
-        { price: pos.stage >= 1 ? null : pos.initialStopLoss === pos.stopLoss ? null : pos.initialStopLoss, color: '#e0a800', title: t('ai.initialStop') },
+        { price: pos.entryPrice, color: '#5b9bff', title: t('chart.entry'), lineStyle: 0 },
+        { price: pos.stopLoss, color: '#ff5d6c', title: 'STOP LOSS', lineStyle: 0 },
+        { price: pos.stage >= 1 ? null : pos.initialStopLoss === pos.stopLoss ? null : pos.initialStopLoss, color: '#f5b83d', title: t('ai.initialStop') },
         { price: pos.takeProfit, color: '#00e676', title: 'TP', lineStyle: 0 },
       ]
     : [];

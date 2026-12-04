@@ -2,7 +2,7 @@ import type { Dictionary } from './ru';
 
 /** Ўзбекча (кирилл). */
 export const uzCyrl: Dictionary = {
-  'app.name': 'BKX Signals',
+  'app.name': 'VantoraFX',
   'theme.light': 'Ёруғ мавзу',
   'theme.dark': 'Қоронғи мавзу',
   'app.language': 'Тил',

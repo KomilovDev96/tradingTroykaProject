@@ -11,10 +11,10 @@ import { TradingChart, type ChartLevel } from '../../widgets/trading-chart/Tradi
 import { fmt } from './format';
 import { PlanLadder, RecentTrades, StatRow, WhenCard } from './parts';
 
-const GREEN = '#3fb950';
-const RED = '#f85149';
-const BLUE = '#58a6ff';
-const GOLD = '#d4a017';
+const GREEN = '#3ddc97';
+const RED = '#ff5d6c';
+const BLUE = '#5b9bff';
+const GOLD = '#f5b83d';
 
 export function Chart({ candles, levels, title }: { candles: ReturnType<typeof useMarketStore.getState>['candles']; levels: ChartLevel[]; title: string }) {
   return (
@@ -44,7 +44,7 @@ export function TroykaAnalysis() {
   const dir = o.movementDirection === 'UP' ? t('strat.a.up') : o.movementDirection === 'DOWN' ? t('strat.a.down') : t('strat.a.none');
   const levels: ChartLevel[] = [
     { price: o.highDemand, color: RED, title: t('strat.a.max') },
-    { price: o.lowDemand, color: GREEN, title: t('strat.a.min') },
+    { price: o.lowDemand, color: GOLD, title: t('strat.a.min') },
     { price: o.upperLevel, color: BLUE, title: t('strat.a.upper'), lineStyle: 1 },
     { price: o.lowerLevel, color: BLUE, title: t('strat.a.lower'), lineStyle: 1 },
   ];
@@ -54,7 +54,7 @@ export function TroykaAnalysis() {
         stats={[
           { label: t('strat.a.price'), value: fmt(o.currentPrice) },
           { label: t('strat.a.max'), value: fmt(o.highDemand), color: RED },
-          { label: t('strat.a.min'), value: fmt(o.lowDemand), color: GREEN },
+          { label: t('strat.a.min'), value: fmt(o.lowDemand), color: GOLD },
           { label: t('strat.a.range'), value: o.rangePoints === null ? '—' : t('strat.a.points', { n: o.rangePoints.toFixed(1) }) },
           { label: t('strat.a.trend'), value: dir, hint: t('strat.a.candles', { n: Math.min(3, Math.floor(o.movementDuration / 5)) }) },
         ]}
@@ -72,11 +72,11 @@ export function TroykaEntries() {
   const candles = useMarketStore((s) => s.candles);
   const levels: ChartLevel[] = mine
     ? [
-        { price: mine.entryPrice, color: GREEN, title: t('strat.e.entry'), lineStyle: 0 },
+        { price: mine.entryPrice, color: BLUE, title: t('strat.e.entry'), lineStyle: 0 },
         { price: mine.stopLoss, color: RED, title: t('strat.e.stop'), lineStyle: 0 },
       ]
     : [
-        { price: o?.potentialEntryPrice ?? null, color: GREEN, title: t('strat.e.entry') },
+        { price: o?.potentialEntryPrice ?? null, color: BLUE, title: t('strat.e.entry') },
         { price: o?.potentialStopLoss ?? null, color: RED, title: t('strat.e.potentialStop') },
       ];
   const entry = mine?.entryPrice ?? o?.potentialEntryPrice ?? null;
@@ -97,7 +97,7 @@ export function TroykaEntries() {
                 <PlanLadder
                   entry={entry}
                   rows={[
-                    { label: t('strat.e.entry'), price: entry, color: GREEN },
+                    { label: t('strat.e.entry'), price: entry, color: BLUE },
                     { label: mine ? t('strat.e.stop') : t('strat.e.potentialStop'), price: stop, color: RED },
                   ]}
                 />
@@ -134,7 +134,7 @@ export function H1Analysis() {
   const dir = o.movementDirection === 'UP' ? t('strat.a.up') : o.movementDirection === 'DOWN' ? t('strat.a.down') : t('strat.a.none');
   const levels: ChartLevel[] = [
     { price: has ? hi : null, color: RED, title: t('strat.a.max') },
-    { price: has ? lo : null, color: GREEN, title: t('strat.a.min') },
+    { price: has ? lo : null, color: GOLD, title: t('strat.a.min') },
   ];
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -142,7 +142,7 @@ export function H1Analysis() {
         stats={[
           { label: t('strat.a.price'), value: fmt(o.currentPrice) },
           { label: t('strat.a.max'), value: has ? fmt(hi) : '—', color: RED, hint: '24 h' },
-          { label: t('strat.a.min'), value: has ? fmt(lo) : '—', color: GREEN, hint: '24 h' },
+          { label: t('strat.a.min'), value: has ? fmt(lo) : '—', color: GOLD, hint: '24 h' },
           { label: t('strat.a.adr'), value: sp ? t('strat.a.points', { n: sp.dailySpeed.toFixed(1) }) : '—' },
           { label: t('strat.a.step'), value: sp ? t('strat.a.points', { n: sp.step.toFixed(1) }) : '—' },
           { label: t('strat.a.trend'), value: dir, hint: t('strat.a.candles', { n: o.movementCandles }) },
@@ -161,7 +161,7 @@ export function H1Entries() {
   const mine = useOpenTradesQuery(LONG_TERM).data?.[0] ?? null;
   const rows = mine
     ? [
-        { label: t('strat.e.entry'), price: mine.entryPrice, color: GREEN },
+        { label: t('strat.e.entry'), price: mine.entryPrice, color: BLUE },
         { label: t('strat.e.stop'), price: mine.stopLoss, color: RED },
         { label: 'TP1', price: mine.takeProfit1, color: '#2ea043', done: mine.targetsHit >= 1 },
         { label: 'TP2', price: mine.takeProfit2, color: '#2ea043', done: mine.targetsHit >= 2 },
@@ -208,7 +208,7 @@ export function AiAnalysisTab() {
   const last = data?.last ?? null;
   const levels: ChartLevel[] = [
     { price: o?.highDemand ?? null, color: RED, title: t('strat.a.max') },
-    { price: o?.lowDemand ?? null, color: GREEN, title: t('strat.a.min') },
+    { price: o?.lowDemand ?? null, color: GOLD, title: t('strat.a.min') },
   ];
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -237,7 +237,7 @@ export function AiEntriesTab() {
   const take = p?.takeProfit ?? proposal?.takeProfit ?? null;
   const dir = p?.direction ?? proposal?.decision ?? null;
   const levels: ChartLevel[] = [
-    { price: entry, color: GREEN, title: t('strat.e.entry'), lineStyle: 0 },
+    { price: entry, color: BLUE, title: t('strat.e.entry'), lineStyle: 0 },
     { price: stop, color: RED, title: t('strat.e.stop'), lineStyle: 0 },
     { price: take, color: '#00e676', title: t('strat.e.takeProfit'), lineStyle: 0 },
   ];
@@ -258,7 +258,7 @@ export function AiEntriesTab() {
               <PlanLadder
                 entry={entry}
                 rows={[
-                  { label: t('strat.e.entry'), price: entry, color: GREEN },
+                  { label: t('strat.e.entry'), price: entry, color: BLUE },
                   { label: t('strat.e.stop'), price: stop, color: RED },
                   { label: t('strat.e.takeProfit'), price: take, color: '#00e676' },
                 ]}
@@ -305,7 +305,7 @@ export function AiLongEntriesTab() {
   const plan = data?.plan ?? null;
   const levels: ChartLevel[] = plan
     ? [
-        { price: plan.entry, color: GREEN, title: t('strat.e.entry'), lineStyle: 0 },
+        { price: plan.entry, color: BLUE, title: t('strat.e.entry'), lineStyle: 0 },
         { price: plan.currentStop, color: RED, title: t('strat.e.stop'), lineStyle: 0 },
         { price: plan.takeProfit1, color: '#2ea043', title: 'TP1' },
         { price: plan.takeProfit2, color: '#2ea043', title: 'TP2' },
@@ -335,7 +335,7 @@ export function AiLongEntriesTab() {
                 <PlanLadder
                   entry={plan.entry}
                   rows={[
-                    { label: t('strat.e.entry'), price: plan.entry, color: GREEN },
+                    { label: t('strat.e.entry'), price: plan.entry, color: BLUE },
                     { label: t('strat.e.stop'), price: plan.currentStop, color: RED },
                     { label: 'TP1', price: plan.takeProfit1, color: '#2ea043', done: plan.targetsHit >= 1 },
                     { label: 'TP2', price: plan.takeProfit2, color: '#2ea043', done: plan.targetsHit >= 2 },
