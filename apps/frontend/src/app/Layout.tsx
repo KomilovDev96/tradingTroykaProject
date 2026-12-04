@@ -20,6 +20,7 @@ export function Layout() {
   useMarketSocket();
 
   const navItems = [
+    { key: '/strategies', label: <Link to="/strategies">{t('nav.strategies')}</Link> },
     { key: '/', label: <Link to="/">{t('nav.scalping')}</Link> },
     { key: '/long-term', label: <Link to="/long-term">{t('nav.longTerm')}</Link> },
     { key: '/trades', label: <Link to="/trades">{t('nav.trades')}</Link> },
@@ -85,7 +86,7 @@ export function Layout() {
           />
         </Link>
         {!isPhone && (
-          <Menu theme="dark" mode="horizontal" selectedKeys={[location.pathname]} items={navItems} style={{ flex: 1, minWidth: 0 }} />
+          <Menu theme="dark" mode="horizontal" selectedKeys={[location.pathname.startsWith('/strategies') ? '/strategies' : location.pathname]} items={navItems} style={{ flex: 1, minWidth: 0 }} />
         )}
         {accountInline ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -107,7 +108,7 @@ export function Layout() {
         styles={{ body: { padding: 0 } }}
       >
         {isPhone && (
-          <Menu mode="vertical" selectedKeys={[location.pathname]} items={navItems} onClick={() => setMenuOpen(false)} style={{ borderInlineEnd: 'none' }} />
+          <Menu mode="vertical" selectedKeys={[location.pathname.startsWith('/strategies') ? '/strategies' : location.pathname]} items={navItems} onClick={() => setMenuOpen(false)} style={{ borderInlineEnd: 'none' }} />
         )}
         <div style={{ display: 'flex', gap: 12, padding: 16, alignItems: 'center', flexWrap: 'wrap' }}>{accountControls}</div>
       </Drawer>

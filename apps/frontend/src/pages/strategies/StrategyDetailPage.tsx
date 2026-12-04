@@ -1,0 +1,76 @@
+import { Alert, Avatar, Button, Space, Tabs, Tag, Typography } from 'antd';
+import { Link, useParams } from 'react-router-dom';
+import { useMeQuery } from '../../entities/session/api/session';
+import { findAuthor, findStrategy } from '../../entities/strategy/model/catalog';
+import { strategyColor } from '../../entities/strategy/model/types';
+import { useT } from '../../shared/i18n';
+import { TABS } from './registry';
+
+/** One strategy: who wrote it, what it is, then two tabs — Analysis (what the market shows) and Entries (when to enter, stop, take). */
+export function StrategyDetailPage() {
+  const t = useT();
+  const { id } = useParams();
+  const isAdmin = useMeQuery().data?.role === 'SUPERADMIN';
+  const strategy = findStrategy(id);
+
+  if (!strategy) {
+    return (
+      <Space orientation="vertical" className="page">
+        <Alert type="warning" showIcon title={t('strat.notFound')} />
+        <Link to="/strategies">{t('strat.back')}</Link>
+      </Space>
+    );
+  }
+
+  const author = findAuthor(strategy.authorId);
+  const tabs = TABS[strategy.id];
+  const locked = strategy.adminOnly && !isAdmin;
+  const Analysis = tabs.analysis;
+  const Entries = tabs.entries;
+
+  return (
+    <Space orientation="vertical" size="middle" className="page">
+      <Link to="/strategies">← {t('strat.back')}</Link>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+        {author && (
+          <Avatar size={56} src={author.avatarUrl} style={{ background: author.color, fontWeight: 700 }}>
+            {author.initials}
+          </Avatar>
+        )}
+        <div style={{ minWidth: 0, flex: 1 }}>
+          {author && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {t('strat.by')}: {t(author.nameKey)}
+            </Typography.Text>
+          )}
+          <Typography.Title level={3} style={{ margin: 0 }}>
+            {t(strategy.nameKey)}
+          </Typography.Title>
+          <Typography.Text type="secondary">{t(strategy.descKey)}</Typography.Text>
+        </div>
+        <Space wrap>
+          <Tag color={strategyColor(strategy.id)}>{t(strategy.tagKey)}</Tag>
+          {!locked && (
+            <Link to={strategy.path}>
+              <Button size="small">{t('strat.e.go')}</Button>
+            </Link>
+          )}
+        </Space>
+      </div>
+
+      {locked ? (
+        <Alert type="info" showIcon title={t('strat.locked.title')} description={t('strat.locked.text')} />
+      ) : (
+        <Tabs
+          defaultActiveKey="analysis"
+          size="large"
+          items={[
+            { key: 'analysis', label: t('strat.tab.analysis'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.analysis.hint')}</Typography.Paragraph><Analysis /></> },
+            { key: 'entries', label: t('strat.tab.entries'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.entries.hint')}</Typography.Paragraph><Entries /></> },
+          ]}
+        />
+      )}
+    </Space>
+  );
+}

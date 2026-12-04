@@ -1,0 +1,80 @@
+import type { TranslationKey } from '../../../shared/i18n';
+import type { StrategyId } from './types';
+
+/**
+ * The strategy showcase: who wrote a strategy and what it is called. Static for now; when authors
+ * become real accounts this moves to the backend and only the shape stays.
+ */
+export interface Author {
+  id: string;
+  nameKey: TranslationKey;
+  bioKey: TranslationKey;
+  /** Letters on the avatar until real pictures exist (`avatarUrl`). */
+  initials: string;
+  color: string;
+  avatarUrl?: string;
+}
+
+export interface CatalogStrategy {
+  id: StrategyId;
+  authorId: string;
+  nameKey: TranslationKey;
+  descKey: TranslationKey;
+  tagKey: TranslationKey;
+  /** AI modules are for the super admin only until they are opened to users. */
+  adminOnly: boolean;
+  /** The page with the full dashboard for this strategy. */
+  path: string;
+  whenKeys: [TranslationKey, TranslationKey, TranslationKey];
+}
+
+export const AUTHORS: Author[] = [
+  { id: 'team', nameKey: 'strat.author.team', bioKey: 'strat.author.team.bio', initials: 'Т', color: '#1677ff' },
+  { id: 'ai', nameKey: 'strat.author.ai', bioKey: 'strat.author.ai.bio', initials: 'AI', color: '#d4a017' },
+];
+
+export const CATALOG: CatalogStrategy[] = [
+  {
+    id: 'TROYKA',
+    authorId: 'team',
+    nameKey: 'strategyName.scalping',
+    descKey: 'strat.scalp.desc',
+    tagKey: 'strat.tag.scalp',
+    adminOnly: false,
+    path: '/',
+    whenKeys: ['strat.e.scalp.when1', 'strat.e.scalp.when2', 'strat.e.scalp.when3'],
+  },
+  {
+    id: 'TROYKA_H1',
+    authorId: 'team',
+    nameKey: 'strategyName.longTerm',
+    descKey: 'strat.h1.desc',
+    tagKey: 'strat.tag.h1',
+    adminOnly: false,
+    path: '/long-term',
+    whenKeys: ['strat.e.h1.when1', 'strat.e.h1.when2', 'strat.e.h1.when3'],
+  },
+  {
+    id: 'AI',
+    authorId: 'ai',
+    nameKey: 'strategyName.ai',
+    descKey: 'strat.ai.desc',
+    tagKey: 'strat.tag.ai',
+    adminOnly: true,
+    path: '/ai',
+    whenKeys: ['strat.e.ai.when1', 'strat.e.ai.when2', 'strat.e.ai.when3'],
+  },
+  {
+    id: 'AI_LONG',
+    authorId: 'ai',
+    nameKey: 'strategyName.aiLong',
+    descKey: 'strat.aiLong.desc',
+    tagKey: 'strat.tag.aiLong',
+    adminOnly: true,
+    path: '/ai-long',
+    whenKeys: ['strat.e.aiLong.when1', 'strat.e.aiLong.when2', 'strat.e.aiLong.when3'],
+  },
+];
+
+export const findAuthor = (id: string) => AUTHORS.find((a) => a.id === id);
+export const findStrategy = (id: string | undefined) => CATALOG.find((s) => s.id === id);
