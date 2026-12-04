@@ -3,10 +3,18 @@ import { getJson, sendJson } from '../../../shared/api/httpClient';
 import { AUTHORS, CATALOG } from '../../strategy/model/catalog';
 import { useT } from '../../../shared/i18n';
 
+export const SOCIAL_KEYS = ['telegram', 'instagram', 'youtube', 'x', 'facebook', 'website'] as const;
+export type SocialKey = (typeof SOCIAL_KEYS)[number];
+export type Socials = Partial<Record<SocialKey, string>>;
+
 export interface AuthorDTO {
   id: string;
   name: string;
+  /** Short description: shown on cards and list rows. */
   bio: string;
+  /** Optional longer text for the author page. */
+  about?: string;
+  socials?: Socials;
   avatar: string | null;
   color: string;
   sortOrder: number;
@@ -15,6 +23,8 @@ export type Assignments = Record<string, string | undefined>;
 export interface AuthorInput {
   name: string;
   bio: string;
+  about: string;
+  socials: Socials;
   color: string;
   avatar: string | null;
 }
@@ -43,7 +53,7 @@ export function useAuthorBook() {
   const t = useT();
   const { data } = useAuthorsQuery();
   const authors: AuthorDTO[] =
-    data?.authors ?? AUTHORS.map((a, i) => ({ id: a.id, name: t(a.nameKey), bio: t(a.bioKey), avatar: null, color: a.color, sortOrder: i }));
+    data?.authors ?? AUTHORS.map((a, i) => ({ id: a.id, name: t(a.nameKey), bio: t(a.bioKey), about: '', socials: {}, avatar: null, color: a.color, sortOrder: i }));
   const assignments = data?.assignments ?? {};
   const authorOf = (strategyId: string) => {
     const id = data ? assignments[strategyId] : (assignments[strategyId] ?? CATALOG.find((s) => s.id === strategyId)?.authorId);

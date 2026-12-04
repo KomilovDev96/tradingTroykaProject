@@ -7,6 +7,7 @@ import type { EngineRunner } from './engine/runner';
 import type { LongTermRunner } from './engine/longTermRunner';
 import type { AiRunner } from './engine/aiRunner';
 import type { AiLongRunner } from './engine/aiLongRunner';
+import { parseAuthorInput } from './db/authorValidation';
 import { createAuthor, deleteAuthor, listAuthors, readAssignments, saveAssignments, updateAuthor, type Assignments, type AuthorInput } from './db/authorRepository';
 import { listPlansPage } from './db/aiLongRepository';
 import { askClaude } from './ai/claudeClient';
@@ -290,31 +291,8 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
     res.json({ authors: await listAuthors(), assignments: await readAssignments() });
   }));
 
-  const parseAuthor = (body: unknown, partial: boolean): Partial<AuthorInput> | null => {
-    const b = (body ?? {}) as Record<string, unknown>;
-    const out: Partial<AuthorInput> = {};
-    if (b.name !== undefined || !partial) {
-      const name = typeof b.name === 'string' ? b.name.trim() : '';
-      if (!name || name.length > 60) return null;
-      out.name = name;
-    }
-    if (b.bio !== undefined) {
-      if (typeof b.bio !== 'string' || b.bio.length > 300) return null;
-      out.bio = b.bio.trim();
-    } else if (!partial) out.bio = '';
-    if (b.color !== undefined) {
-      if (typeof b.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(b.color)) return null;
-      out.color = b.color;
-    } else if (!partial) out.color = '#1677ff';
-    if (b.avatar !== undefined) {
-      if (b.avatar !== null && (typeof b.avatar !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.avatar) || b.avatar.length > 60000)) return null;
-      out.avatar = b.avatar as string | null;
-    } else if (!partial) out.avatar = null;
-    return out;
-  };
-
   app.post('/api/authors', requireSuperAdmin, route(async (req, res) => {
-    const input = parseAuthor(req.body, false);
+    const input = parseAuthorInput(req.body, false);
     if (!input) return void res.status(400).json({ error: 'INVALID_AUTHOR' });
     res.status(201).json(await createAuthor(input as AuthorInput));
   }));
@@ -322,7 +300,7 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
     res.json(await saveAssignments((req.body ?? {}) as Assignments));
   }));
   app.patch('/api/authors/:id', requireSuperAdmin, route(async (req, res) => {
-    const input = parseAuthor(req.body, true);
+    const input = parseAuthorInput(req.body, true);
     if (!input) return void res.status(400).json({ error: 'INVALID_AUTHOR' });
     const updated = await updateAuthor(String(req.params.id), input);
     if (!updated) return void res.status(404).json({ error: 'NOT_FOUND' });

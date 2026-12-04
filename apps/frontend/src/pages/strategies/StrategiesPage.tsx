@@ -1,38 +1,43 @@
-import { useMemo, useState } from 'react';
-import { Avatar, Button, Card, Empty, Input, Tag, Typography } from 'antd';
+import { useState } from 'react';
+import { Avatar, Button, Empty, Input, Segmented, Tag, Typography } from 'antd';
+import { AppstoreOutlined, RightOutlined, UnorderedListOutlined, UserOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import { useMeQuery } from '../../entities/session/api/session';
-import { useAuthorBook, type AuthorDTO } from '../../entities/author/api/authors';
-import { CATALOG } from '../../entities/strategy/model/catalog';
-import { strategyColor } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
-import { HowItWorksCompact } from './HowItWorks';
-import { StrategySwitch } from '../../widgets/strategy-activation/StrategyActivation';
-
-/** Sections beyond this many authors start collapsed. */
-const OPEN_BY_DEFAULT = 3;
+import { StrategyCard } from '../../widgets/strategy-card/StrategyCard';
+import { SocialLinks } from '../../widgets/author-socials/SocialLinks';
+import { useAuthorGroups } from './useAuthorGroups';
 
 const initials = (name: string) => name.trim().slice(0, 2).toUpperCase();
 
-/** The showcase: strategies grouped by author, with search and an author filter. Each card leads to the strategy's Analysis / Entries tabs. */
+type ViewMode = 'list' | 'cards';
+const VIEW_KEY = 'strategies.view';
+const readView = (): ViewMode => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'list';
+  } catch {
+    return 'list';
+  }
+};
+
+/** The showcase: authors (collapsed rows or a card grid), with search and an author filter. Strategies live inside an author. */
 export function StrategiesPage() {
   const t = useT();
   const isAdmin = useMeQuery().data?.role === 'SUPERADMIN';
-  const { authors, authorOf } = useAuthorBook();
+  const allGroups = useAuthorGroups();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<string>('all');
-  const [showAll, setShowAll] = useState(false);
+  const [view, setView] = useState<ViewMode>(readView);
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
 
-  const noAuthor: AuthorDTO = { id: '', name: t('authors.none'), bio: '', avatar: null, color: '#8c8c8c', sortOrder: 99 };
-  const allGroups = useMemo(
-    () =>
-      [...authors, noAuthor]
-        .map((author) => ({ author, list: CATALOG.filter((s) => (authorOf(s.id)?.id ?? '') === author.id) }))
-        .filter((g) => g.list.length > 0),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [authors, authorOf],
-  );
+  const changeView = (v: ViewMode) => {
+    setView(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* private mode: the choice just isn't remembered */
+    }
+  };
 
   const q = query.trim().toLowerCase();
   const searching = q !== '' || filter !== 'all';
@@ -44,16 +49,9 @@ export function StrategiesPage() {
     }))
     .filter((g) => g.list.length > 0);
 
-  const many = allGroups.length > OPEN_BY_DEFAULT;
-  const isOpen = (id: string, index: number) => {
-    if (id in toggled) return toggled[id];
-    return searching || !many || showAll || index < OPEN_BY_DEFAULT;
-  };
-  const toggle = (id: string, index: number) => setToggled((m) => ({ ...m, [id]: !isOpen(id, index) }));
-  const toggleShowAll = () => {
-    setToggled({});
-    setShowAll((v) => !v);
-  };
+  // Collapsed by default; searching or filtering opens the matches (a manual toggle still wins).
+  const isOpen = (id: string) => (id in toggled ? toggled[id] : searching);
+  const toggle = (id: string) => setToggled((m) => ({ ...m, [id]: !isOpen(id) }));
 
   return (
     <div className="page strat-page">
@@ -81,6 +79,15 @@ export function StrategiesPage() {
           placeholder={t('strat.search')}
           aria-label={t('strat.search')}
           className="strat-search"
+        />
+        <Segmented<ViewMode>
+          value={view}
+          onChange={changeView}
+          aria-label={t('strat.view')}
+          options={[
+            { value: 'list', icon: <UnorderedListOutlined />, label: t('strat.viewList') },
+            { value: 'cards', icon: <AppstoreOutlined />, label: t('strat.viewCards') },
+          ]}
         />
         <div className="chip-row" role="group">
           <button type="button" className={`chip${filter === 'all' ? ' chip--on' : ''}`} onClick={() => setFilter('all')}>
@@ -125,75 +132,83 @@ export function StrategiesPage() {
         </Empty>
       )}
 
-      {groups.map(({ author, list }, gi) => {
-        const open = isOpen(author.id, gi);
-        return (
-          <section key={author.id} className={`author-section${open ? ' author-section--open' : ''}`}>
-            <button
-              type="button"
-              className="author-head"
-              aria-expanded={open}
-              aria-label={`${author.name}: ${t('strat.toggleAuthor')}`}
-              onClick={() => toggle(author.id, gi)}
-            >
-              <Avatar size={40} src={author.avatar ?? undefined} style={{ background: author.color, fontWeight: 700, flexShrink: 0 }}>
-                {initials(author.name)}
-              </Avatar>
-              <span className="author-head__text">
-                <span className="author-head__name display-font">{author.name}</span>
-                <span className="author-head__bio">{author.bio}</span>
-              </span>
-              <Tag style={{ margin: 0, flexShrink: 0 }}>{t('strat.count', { n: list.length })}</Tag>
-              <span className="author-head__chevron" aria-hidden>
-                ›
-              </span>
-            </button>
-            <div className="author-body">
-              <div className="author-body__inner">
-                <div className="strat-grid">
-                  {list.map((s, si) => {
-                    const locked = s.adminOnly && !isAdmin;
-                    return (
-                      <Card
-                        key={s.id}
-                        hoverable={!locked}
-                        className={gi === 0 && si === 0 && !locked && !searching ? 'card-primary' : undefined}
-                        style={{ height: '100%', opacity: locked ? 0.6 : 1 }}
-                        styles={{ body: { display: 'flex', flexDirection: 'column', gap: 10, height: '100%' } }}
-                      >
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <Tag color={strategyColor(s.id)} style={{ margin: 0 }}>
-                            {t(s.tagKey)}
-                          </Tag>
-                          {s.adminOnly && <Tag style={{ margin: 0 }}>{t('strat.adminOnly')}</Tag>}
-                        </div>
-                        <Typography.Title level={4} className="strategy-card-title" style={{ margin: 0, fontSize: 19 }}>
-                          {t(s.nameKey)}
-                        </Typography.Title>
-                        <Typography.Paragraph type="secondary" className="clamp-3" style={{ flex: 1, margin: 0 }}>
-                          {t(s.descKey)}
-                        </Typography.Paragraph>
-                        <HowItWorksCompact strategy={s.id} link={!locked} />
-                        <StrategySwitch strategy={s.id} disabled={locked} />
-                        <Link to={`/strategies/${s.id}`} tabIndex={locked ? -1 : undefined}>
-                          <Button type="primary" block disabled={locked}>
-                            {t('strat.open')}
-                          </Button>
-                        </Link>
-                      </Card>
-                    );
-                  })}
+      {view === 'cards' ? (
+        <div className="author-cards">
+          {groups.map(({ author }) => {
+            const total = allGroups.find((g) => g.author.id === author.id)?.list.length ?? 0;
+            return (
+              <article key={author.id} className="author-card">
+                <Avatar size={72} src={author.avatar ?? undefined} style={{ background: author.color, fontWeight: 700, fontSize: 24 }}>
+                  {initials(author.name)}
+                </Avatar>
+                <h3 className="author-card__name display-font">
+                  {author.id ? (
+                    <Link to={`/authors/${author.id}`} className="author-card__link" aria-label={`${t('author.open')}: ${author.name}`}>
+                      {author.name}
+                    </Link>
+                  ) : (
+                    author.name
+                  )}
+                </h3>
+                <p className="author-card__bio clamp-2">{author.bio}</p>
+                <Tag style={{ margin: 0 }}>{t('strat.count', { n: total })}</Tag>
+                <div className="author-card__foot">
+                  <SocialLinks socials={author.socials} size="sm" />
+                  {author.id && (
+                    <span className="author-card__open" aria-hidden>
+                      {t('strat.open')} <RightOutlined />
+                    </span>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        groups.map(({ author, list }, gi) => {
+          const open = isOpen(author.id);
+          const total = allGroups.find((g) => g.author.id === author.id)?.list.length ?? list.length;
+          return (
+            <section key={author.id} className={`author-section${open ? ' author-section--open' : ''}`}>
+              <div className="author-headrow">
+                <button
+                  type="button"
+                  className="author-head"
+                  aria-expanded={open}
+                  aria-label={`${author.name}: ${t('strat.toggleAuthor')}`}
+                  onClick={() => toggle(author.id)}
+                >
+                  <Avatar size={40} src={author.avatar ?? undefined} style={{ background: author.color, fontWeight: 700, flexShrink: 0 }}>
+                    {initials(author.name)}
+                  </Avatar>
+                  <span className="author-head__text">
+                    <span className="author-head__name display-font">{author.name}</span>
+                    <span className="author-head__bio">{author.bio}</span>
+                  </span>
+                  <Tag style={{ margin: 0, flexShrink: 0 }}>{t('strat.count', { n: total })}</Tag>
+                  <span className="author-head__chevron" aria-hidden>
+                    ›
+                  </span>
+                </button>
+                {author.id && (
+                  <Link to={`/authors/${author.id}`} className="author-profile-link" aria-label={`${t('author.openProfile')}: ${author.name}`}>
+                    <UserOutlined aria-hidden />
+                    <span className="author-profile-link__text">{t('author.openProfile')}</span>
+                  </Link>
+                )}
+              </div>
+              <div className="author-body">
+                <div className="author-body__inner">
+                  <div className="strat-grid">
+                    {list.map((s, si) => (
+                      <StrategyCard key={s.id} strategy={s} locked={s.adminOnly && !isAdmin} primary={gi === 0 && si === 0 && !searching} />
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          </section>
-        );
-      })}
-
-      {many && !searching && groups.length > 0 && (
-        <Button className="strat-showall" onClick={toggleShowAll}>
-          {showAll ? t('strat.hideAuthors') : `${t('strat.showAllAuthors')} (${allGroups.length})`}
-        </Button>
+            </section>
+          );
+        })
       )}
     </div>
   );

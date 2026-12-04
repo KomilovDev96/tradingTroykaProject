@@ -1,10 +1,15 @@
 import { prisma } from './prisma';
 import { readSetting, writeSetting } from './aiRepository';
+import { readSocials, type AuthorInput, type Socials } from './authorValidation';
+
+export type { AuthorInput };
 
 export interface AuthorDTO {
   id: string;
   name: string;
   bio: string;
+  about: string;
+  socials: Socials;
   avatar: string | null;
   color: string;
   sortOrder: number;
@@ -14,10 +19,12 @@ const ASSIGN_KEY = 'strategy.authors';
 export const STRATEGY_IDS = ['TROYKA', 'TROYKA_H1', 'AI', 'AI_LONG'] as const;
 export type Assignments = Partial<Record<(typeof STRATEGY_IDS)[number], string>>;
 
-const toDto = (r: { id: string; name: string; bio: string; avatar: string | null; color: string; sortOrder: number }): AuthorDTO => ({
+const toDto = (r: { id: string; name: string; bio: string; about: string; socials: unknown; avatar: string | null; color: string; sortOrder: number }): AuthorDTO => ({
   id: r.id,
   name: r.name,
   bio: r.bio,
+  about: r.about,
+  socials: readSocials(r.socials),
   avatar: r.avatar,
   color: r.color,
   sortOrder: r.sortOrder,
@@ -46,8 +53,6 @@ export async function saveAssignments(next: Assignments): Promise<Assignments> {
   await writeSetting(ASSIGN_KEY, JSON.stringify(clean));
   return clean;
 }
-
-export type AuthorInput = { name: string; bio: string; avatar: string | null; color: string };
 
 export async function createAuthor(input: AuthorInput): Promise<AuthorDTO> {
   const max = await prisma.author.aggregate({ _max: { sortOrder: true } });

@@ -17,6 +17,7 @@ import { RegisterPage } from '../pages/register/RegisterPage';
 import { AiPage } from '../pages/ai/AiPage';
 import { AiLongPage } from '../pages/ai-long/AiLongPage';
 import { NewsPage } from '../pages/news/NewsPage';
+import { AuthorPage } from '../pages/author/AuthorPage';
 import { StrategiesPage } from '../pages/strategies/StrategiesPage';
 import { StrategyDetailPage } from '../pages/strategies/StrategyDetailPage';
 import { AdminPage } from '../pages/admin/AdminPage';
@@ -45,6 +46,7 @@ export default function App() {
               <Route index element={<Navigate to="/strategies" replace />} />
               <Route path="/scalping" element={<DashboardPage />} />
               <Route path="/strategies" element={<StrategiesPage />} />
+              <Route path="/authors/:id" element={<AuthorPage />} />
               <Route path="/strategies/:id" element={<StrategyDetailPage />} />
               <Route path="/long-term" element={<LongTermPage />} />
               <Route path="/trades" element={<TradesPage />} />
