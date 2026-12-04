@@ -190,6 +190,8 @@ export interface AiBriefingState {
   refreshing: boolean;
   lastError: string | null;
   news: { headlines: number; lastOk: number | null; lastError: string | null };
+  headlines: Array<{ title: string; source: string; time: number }>;
+  events: Array<{ title: string; country: string; time: number; impact: 'High' | 'Medium' | 'Low' | 'Holiday'; forecast: string; previous: string }>;
 }
 
 const BRIEFING_KEY = ['ai-briefing'] as const;

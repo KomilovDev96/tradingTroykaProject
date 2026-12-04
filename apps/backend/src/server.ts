@@ -10,7 +10,8 @@ import type { AiLongRunner } from './engine/aiLongRunner';
 import { listPlansPage } from './db/aiLongRepository';
 import { askClaude } from './ai/claudeClient';
 import { briefingState, type Briefing } from './ai/briefing';
-import { newsStatus } from './marketdata/news';
+import { getHeadlines, newsStatus } from './marketdata/news';
+import { eventsAround } from './marketdata/calendar';
 import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
 import { AI_LONG_STRATEGY, AI_STRATEGY, LONG_TERM_STRATEGY, parseStrategy } from './strategies';
@@ -268,7 +269,8 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
     }
   }));
   /** News briefing shared by both AI strategies. */
-  app.get('/api/ai/briefing', requireSuperAdmin, (_req, res) => res.json({ ...briefingState(), news: newsStatus() }));
+  const briefingPayload = () => ({ ...briefingState(), news: newsStatus(), headlines: getHeadlines(Date.now(), 24, 30), events: eventsAround(Date.now(), 3, 48) });
+  app.get('/api/ai/briefing', requireSuperAdmin, (_req, res) => res.json(briefingPayload()));
   app.post('/api/ai/briefing/refresh', requireSuperAdmin, route(async (_req, res) => {
     try {
       await writeBriefing();
@@ -276,7 +278,7 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
       res.status(409).json({ error: 'BRIEFING_FAILED', detail: err instanceof Error ? err.message.slice(0, 300) : undefined });
       return;
     }
-    res.json({ ...briefingState(), news: newsStatus() });
+    res.json(briefingPayload());
   }));
 
   // --- long-term AI module (separate from the scalping AI above) ---

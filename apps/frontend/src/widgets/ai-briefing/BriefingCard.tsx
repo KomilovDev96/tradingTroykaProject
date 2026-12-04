@@ -1,4 +1,4 @@
-import { App, Button, Card, Space, Tag, Typography } from 'antd';
+import { App, Button, Card, Collapse, List, Space, Tag, Typography } from 'antd';
 import { useAiBriefing, useRefreshAiBriefing } from '../../entities/ai/api/ai';
 import { useMarketStore } from '../../entities/market/model/store';
 import { useT, type TranslationKey } from '../../shared/i18n';
@@ -60,6 +60,53 @@ export function BriefingCard() {
           <Typography.Text type="secondary">{data?.refreshing ? t('briefing.writing') : t('briefing.none')}</Typography.Text>
         )}
         {data?.lastError && <Typography.Text type="warning">{data.lastError}</Typography.Text>}
+        <Collapse
+          size="small"
+          items={[
+            {
+              key: 'events',
+              label: `${t('briefing.events')} (${data?.events.length ?? 0})`,
+              children: (
+                <List
+                  size="small"
+                  dataSource={data?.events ?? []}
+                  locale={{ emptyText: t('briefing.noEvents') }}
+                  renderItem={(e) => (
+                    <List.Item>
+                      <Space wrap>
+                        <Tag color={e.impact === 'High' ? 'error' : 'warning'}>{e.impact}</Tag>
+                        <Typography.Text type="secondary">{formatTime(e.time, timezone)}</Typography.Text>
+                        <Typography.Text>{e.title}</Typography.Text>
+                        {e.forecast && <Typography.Text type="secondary">{t('briefing.forecast')} {e.forecast}</Typography.Text>}
+                        {e.previous && <Typography.Text type="secondary">{t('briefing.previous')} {e.previous}</Typography.Text>}
+                      </Space>
+                    </List.Item>
+                  )}
+                />
+              ),
+            },
+            {
+              key: 'headlines',
+              label: `${t('briefing.headlinesList')} (${data?.headlines.length ?? 0})`,
+              children: (
+                <List
+                  size="small"
+                  dataSource={data?.headlines ?? []}
+                  locale={{ emptyText: t('briefing.noHeadlines') }}
+                  renderItem={(h) => (
+                    <List.Item>
+                      <Space wrap>
+                        <Typography.Text type="secondary">{formatTime(h.time, timezone)}</Typography.Text>
+                        <Tag>{h.source}</Tag>
+                        <Typography.Text>{h.title}</Typography.Text>
+                      </Space>
+                    </List.Item>
+                  )}
+                />
+              ),
+            },
+          ]}
+        />
         <Typography.Text type="secondary">{t('briefing.note')}</Typography.Text>
       </Space>
     </Card>
