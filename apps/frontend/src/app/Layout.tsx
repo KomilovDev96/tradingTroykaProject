@@ -3,6 +3,7 @@ import { Layout as AntLayout, Button, Drawer, Grid, Menu, Typography } from 'ant
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLogout, useMeQuery } from '../entities/session/api/session';
 import { useMarketSocket } from '../features/market-data/model/useMarketSocket';
+import { ThemeSwitch } from '../features/switch-theme/ui/ThemeSwitch';
 import { LanguageSelect } from '../features/switch-language/ui/LanguageSelect';
 import { useT } from '../shared/i18n';
 
@@ -58,10 +59,11 @@ export function Layout() {
 
   const account = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 16, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
-      <Typography.Text style={{ color: '#c9d1d9' }} ellipsis>
+      <Typography.Text style={{ color: 'var(--sider-text)' }} ellipsis>
         {me.data?.name}
       </Typography.Text>
-      <LanguageSelect />
+      <ThemeSwitch block />
+      <LanguageSelect style={{ width: '100%' }} />
       <Button size="small" onClick={handleLogout} loading={logout.isPending}>
         {t('auth.logout')}
       </Button>
@@ -73,7 +75,7 @@ export function Layout() {
   if (wide) {
     return (
       <AntLayout style={{ minHeight: '100vh' }}>
-        <AntLayout.Sider width={SIDEBAR_WIDTH} theme="dark" style={{ position: 'fixed', insetBlock: 0, insetInlineStart: 0, height: '100vh', zIndex: 10 }}>
+        <AntLayout.Sider width={SIDEBAR_WIDTH} theme="dark" style={{ borderInlineEnd: '1px solid var(--border)', position: 'fixed', insetBlock: 0, insetInlineStart: 0, height: '100vh', zIndex: 10 }}>
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
             <div style={{ padding: '16px 16px 8px' }}>{logo}</div>
             {menu}
@@ -92,12 +94,12 @@ export function Layout() {
   return (
     <AntLayout style={{ minHeight: '100vh' }}>
       <AntLayout.Header style={{ display: 'flex', alignItems: 'center', gap: 12, paddingInline: isPhone ? 12 : 24 }}>
-        <Button type="text" aria-label={t('nav.menu')} onClick={() => setMenuOpen(true)} style={{ color: '#fff', fontSize: 22, flexShrink: 0, paddingInline: 8 }}>
+        <Button type="text" aria-label={t('nav.menu')} onClick={() => setMenuOpen(true)} style={{ color: 'var(--sider-text)', fontSize: 22, flexShrink: 0, paddingInline: 8 }}>
           ☰
         </Button>
         {logo}
       </AntLayout.Header>
-      <Drawer placement="left" size={260} open={menuOpen} onClose={() => setMenuOpen(false)} styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column', background: '#001529' } }} title={null} closable={false}>
+      <Drawer placement="left" size={260} open={menuOpen} onClose={() => setMenuOpen(false)} styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column', background: 'var(--sider-bg)' } }} title={null} closable={false}>
         <div style={{ padding: '16px 16px 8px' }}>{logo}</div>
         {menu}
         {account}

@@ -1,10 +1,18 @@
 import { Typography } from 'antd';
+import { useT } from '../i18n';
 
-/** One heading style for every page, so none of them starts abruptly with a card. */
+/** One hero-like heading for every page: kicker pill with the live dot, then the title. */
 export function PageTitle({ children }: { children: React.ReactNode }) {
+  const t = useT();
   return (
-    <Typography.Title level={3} style={{ margin: 0 }}>
-      {children}
-    </Typography.Title>
+    <div className="page-hero">
+      <span className="kicker">
+        <span className="pulse-dot" />
+        {t('strat.heroKicker')}
+      </span>
+      <Typography.Title level={1} style={{ margin: 0 }}>
+        {children}
+      </Typography.Title>
+    </div>
   );
 }

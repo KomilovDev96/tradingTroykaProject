@@ -12,10 +12,10 @@ export function PerformanceCard({ title, stats, loading }: { title: string; stat
           <Statistic title={t('stats.trades')} value={stats?.trades ?? 0} />
         </Col>
         <Col xs={12} md={6}>
-          <Statistic title={t('stats.profitable')} value={stats?.profit ?? 0} styles={{ content: { color: '#3fb950' } }} />
+          <Statistic title={t('stats.profitable')} value={stats?.profit ?? 0} styles={{ content: { color: 'var(--pos)' } }} />
         </Col>
         <Col xs={12} md={6}>
-          <Statistic title={t('stats.losing')} value={stats?.stopLoss ?? 0} styles={{ content: { color: '#f85149' } }} />
+          <Statistic title={t('stats.losing')} value={stats?.stopLoss ?? 0} styles={{ content: { color: 'var(--neg)' } }} />
         </Col>
         <Col xs={12} md={6}>
           <Statistic
@@ -23,7 +23,7 @@ export function PerformanceCard({ title, stats, loading }: { title: string; stat
             value={stats?.net ?? 0}
             precision={2}
             suffix={` ${t('stats.pt')}`}
-            styles={{ content: { color: (stats?.net ?? 0) >= 0 ? '#3fb950' : '#f85149' } }}
+            styles={{ content: { color: (stats?.net ?? 0) >= 0 ? 'var(--pos)' : 'var(--neg)' } }}
           />
         </Col>
       </Row>

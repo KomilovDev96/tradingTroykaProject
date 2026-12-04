@@ -4,6 +4,12 @@ export const ru = {
   'theme.light': 'Светлая тема',
   'theme.dark': 'Тёмная тема',
   'app.language': 'Язык',
+  'app.theme': 'Тема',
+  'theme.neon': 'Неон',
+  'theme.ocean': 'Океан',
+  'strat.heroKicker': 'Каждая сделка в открытой статистике',
+  'strat.heroLive': 'Рынок онлайн',
+  'auth.pitch': 'Сигналы со стопом и тейком, а вся история сделок — в открытой статистике. Без скрытых результатов.',
 
   'nav.dashboard': 'Дашборд',
   'nav.trades': 'Сделки',

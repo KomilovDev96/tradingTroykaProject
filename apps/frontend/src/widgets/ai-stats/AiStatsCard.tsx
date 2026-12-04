@@ -14,8 +14,8 @@ export function AiStatsCard({ stats, loading, trades, net }: { stats: AiPeriodSt
       <Typography.Paragraph type="secondary">{t('aiStats.how')}</Typography.Paragraph>
       <Row gutter={[16, 16]}>
         <Col xs={12} md={6}><Statistic title={t('ai.requests')} value={requests} /></Col>
-        <Col xs={12} md={6}><Statistic title="BUY" value={stats?.buy ?? 0} styles={{ content: { color: '#3fb950' } }} /></Col>
-        <Col xs={12} md={6}><Statistic title="SELL" value={stats?.sell ?? 0} styles={{ content: { color: '#f85149' } }} /></Col>
+        <Col xs={12} md={6}><Statistic title="BUY" value={stats?.buy ?? 0} styles={{ content: { color: 'var(--pos)' } }} /></Col>
+        <Col xs={12} md={6}><Statistic title="SELL" value={stats?.sell ?? 0} styles={{ content: { color: 'var(--neg)' } }} /></Col>
         <Col xs={12} md={6}><Statistic title={t('ai.skip')} value={stats?.skip ?? 0} /></Col>
         <Col xs={12} md={6}><Statistic title={t('aiStats.opened')} value={stats?.opened ?? 0} /></Col>
         <Col xs={12} md={6}><Statistic title={t('aiStats.rejected')} value={stats?.rejected ?? 0} /></Col>

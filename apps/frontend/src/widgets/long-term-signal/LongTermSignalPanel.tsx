@@ -75,7 +75,7 @@ export function LongTermSignalPanel() {
               direction: output.movementDirection === 'UP' ? t('signal.directionUp') : t('signal.directionDown'),
             })}
           </div>
-          <Progress percent={Math.round((output.movementCandles / 3) * 100)} steps={3} strokeColor={output.movementDirection === 'UP' ? '#3fb950' : '#f85149'} />
+          <Progress percent={Math.round((output.movementCandles / 3) * 100)} steps={3} strokeColor={output.movementDirection === 'UP' ? 'var(--pos)' : 'var(--neg)'} />
         </div>
       )}
 
@@ -84,7 +84,7 @@ export function LongTermSignalPanel() {
           <Descriptions.Item label={t('longTerm.entry')}>{fmt(position.entryPrice)}</Descriptions.Item>
           <Descriptions.Item label={t('longTerm.stopLoss')}>
             <Space size={6} wrap>
-              <span style={{ color: '#f85149' }}>{fmt(position.stopLoss)}</span>
+              <span style={{ color: 'var(--neg)' }}>{fmt(position.stopLoss)}</span>
               {position.stage === 1 && <Tag color="processing">{t('longTerm.breakeven')}</Tag>}
               {position.stage >= 2 && <Tag color="success">{t('longTerm.locked')}</Tag>}
             </Space>
@@ -103,12 +103,12 @@ export function LongTermSignalPanel() {
             {fmt(position.takeProfit2)} {reached(2)}
           </Descriptions.Item>
           <Descriptions.Item label={t('longTerm.tp3')}>
-            <b style={{ color: '#3fb950' }}>{fmt(position.takeProfit3)}</b>
+            <b style={{ color: 'var(--pos)' }}>{fmt(position.takeProfit3)}</b>
           </Descriptions.Item>
           <Descriptions.Item label={t('longTerm.riskReward')}>{riskReward !== null ? `1 : ${riskReward.toFixed(2)}` : '—'}</Descriptions.Item>
           <Descriptions.Item label={t('market.currentPrice')}>{fmt(currentPrice)}</Descriptions.Item>
           <Descriptions.Item label={t('signal.pnlPoints')}>
-            <span style={{ color: pnl !== null && pnl < 0 ? '#f85149' : '#3fb950' }}>{fmt(pnl)}</span>
+            <span style={{ color: pnl !== null && pnl < 0 ? 'var(--neg)' : 'var(--pos)' }}>{fmt(pnl)}</span>
           </Descriptions.Item>
         </Descriptions>
       ) : (

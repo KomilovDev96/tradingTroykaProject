@@ -1,9 +1,10 @@
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { App as AntApp, ConfigProvider, theme } from 'antd';
+import { App as AntApp, ConfigProvider } from 'antd';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ME_QUERY_KEY } from '../entities/session/api/session';
 import { ApiError } from '../shared/api/httpClient';
 import { ANTD_LOCALES, useLanguageStore } from '../shared/i18n';
+import { ANTD_THEMES, useThemeStore } from '../shared/theme';
 import { Layout } from './Layout';
 import { RequireAuth } from './RequireAuth';
 import { DashboardPage } from '../pages/dashboard/DashboardPage';
@@ -31,20 +32,11 @@ const queryClient: QueryClient = new QueryClient({
 
 export default function App() {
   const language = useLanguageStore((s) => s.language);
+  const themeName = useThemeStore((s) => s.theme);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ConfigProvider theme={{
-          algorithm: theme.darkAlgorithm,
-          // Brighter secondary text: the antd defaults are too dim on the near-black background.
-          token: {
-            colorTextSecondary: 'rgba(255, 255, 255, 0.78)',
-            colorTextDescription: 'rgba(255, 255, 255, 0.66)',
-            colorTextTertiary: 'rgba(255, 255, 255, 0.58)',
-            colorTextPlaceholder: 'rgba(255, 255, 255, 0.45)',
-            colorTextQuaternary: 'rgba(255, 255, 255, 0.4)',
-          },
-        }} locale={ANTD_LOCALES[language]}>
+      <ConfigProvider theme={ANTD_THEMES[themeName]} locale={ANTD_LOCALES[language]}>
         <AntApp>
         <BrowserRouter>
           <Routes>

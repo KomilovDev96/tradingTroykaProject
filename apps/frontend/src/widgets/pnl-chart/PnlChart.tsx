@@ -34,15 +34,15 @@ export function PnlChart({ data, loading, height = 220 }: PnlChartProps) {
 
   const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i)} ${yFor(p.cumulative)}`).join(' ');
   const last = points[points.length - 1];
-  const lineColor = last && last.cumulative >= 0 ? '#3fb950' : '#f85149';
+  const lineColor = last && last.cumulative >= 0 ? 'var(--pos)' : 'var(--neg)';
 
   return (
     <Card title={t('pnl.title')} loading={loading}>
       <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" aria-label={t('pnl.aria')}>
-        <line x1={padding} y1={zeroY} x2={width - padding} y2={zeroY} stroke="#30363d" strokeDasharray="4 4" />
-        <path d={path} fill="none" stroke={lineColor} strokeWidth={2} />
+        <line x1={padding} y1={zeroY} x2={width - padding} y2={zeroY} style={{ stroke: 'var(--border-strong)' }} strokeDasharray="4 4" />
+        <path d={path} fill="none" style={{ stroke: lineColor }} strokeWidth={2} />
         {points.map((p, i) => (
-          <circle key={i} cx={xFor(i)} cy={yFor(p.cumulative)} r={2.5} fill={lineColor}>
+          <circle key={i} cx={xFor(i)} cy={yFor(p.cumulative)} r={2.5} style={{ fill: lineColor }}>
             <title>{t('pnl.point', { n: p.tradeIndex, pnl: `${p.pnlPoints >= 0 ? '+' : ''}${p.pnlPoints.toFixed(2)}`, total: p.cumulative.toFixed(2) })}</title>
           </circle>
         ))}

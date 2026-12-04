@@ -113,7 +113,7 @@ export function RecentTrades({ strategy }: { strategy: StrategyId }) {
                   {formatDateTime(x.exitTime ?? x.createdAt, timezone)}
                 </Typography.Text>
               </span>
-              <Typography.Text strong style={{ color: (x.pnlPoints ?? 0) >= 0 ? '#3fb950' : '#f85149' }}>
+              <Typography.Text strong style={{ color: (x.pnlPoints ?? 0) >= 0 ? 'var(--pos)' : 'var(--neg)' }}>
                 {(x.pnlPoints ?? 0) >= 0 ? '+' : ''}
                 {fmt(x.pnlPoints)}
               </Typography.Text>

@@ -19,15 +19,15 @@ export function ChartPositionOverlay({ strategy }: { strategy: StrategyId }) {
         : myPosition.entryPrice - currentPrice;
 
   return (
-    <Space size={8} wrap style={{ background: 'rgba(13, 17, 23, 0.85)', border: '1px solid #30363d', borderRadius: 6, padding: '6px 8px' }}>
+    <Space size={8} wrap style={{ background: 'var(--overlay-bg)', border: '1px solid var(--border-strong)', borderRadius: 10, backdropFilter: 'blur(6px)', padding: '6px 8px' }}>
       {myPosition && (
         <>
           <Tag color={myPosition.direction === 'BUY' ? 'success' : 'error'} style={{ margin: 0 }}>
             {myPosition.direction}
           </Tag>
-          <span style={{ color: '#c9d1d9' }}>
+          <span style={{ color: 'var(--overlay-text)' }}>
             {t('signal.pnlPoints')}:{' '}
-            <b style={{ color: pnl !== null && pnl < 0 ? '#f85149' : '#3fb950' }}>{pnl === null ? '—' : pnl.toFixed(2)}</b>
+            <b style={{ color: pnl !== null && pnl < 0 ? 'var(--neg)' : 'var(--pos)' }}>{pnl === null ? '—' : pnl.toFixed(2)}</b>
           </span>
         </>
       )}

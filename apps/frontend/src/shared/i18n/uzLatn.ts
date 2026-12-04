@@ -6,6 +6,12 @@ export const uzLatn: Dictionary = {
   'theme.light': 'Yorugʻ mavzu',
   'theme.dark': 'Qorongʻi mavzu',
   'app.language': 'Til',
+  'app.theme': 'Mavzu',
+  'theme.neon': 'Neon',
+  'theme.ocean': 'Okean',
+  'strat.heroKicker': 'Har bir savdo ochiq statistikada',
+  'strat.heroLive': 'Bozor onlayn',
+  'auth.pitch': 'Stop va teykli signallar, barcha savdolar tarixi esa ochiq statistikada. Yashirin natijalar yoʻq.',
 
   'nav.dashboard': 'Bosh sahifa',
   'nav.trades': 'Bitimlar',

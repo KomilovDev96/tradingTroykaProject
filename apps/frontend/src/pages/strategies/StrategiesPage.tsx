@@ -18,14 +18,23 @@ export function StrategiesPage() {
 
   return (
     <Space orientation="vertical" size="large" className="page">
-      <div>
-        <Typography.Title level={3} style={{ marginBottom: 4 }}>
+      <div className="page-hero">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <span className="kicker">{t('strat.heroKicker')}</span>
+          <span className="live-pill">
+            <span className="pulse-dot" />
+            {t('strat.heroLive')}
+          </span>
+        </div>
+        <Typography.Title level={1} style={{ margin: 0 }}>
           {t('strat.title')}
         </Typography.Title>
-        <Typography.Text type="secondary">{t('strat.subtitle')}</Typography.Text>
+        <Typography.Text type="secondary" style={{ display: 'block', maxWidth: 720 }}>
+          {t('strat.subtitle')}
+        </Typography.Text>
       </div>
 
-      {groups.map(({ author, list }) => {
+      {groups.map(({ author, list }, gi) => {
         return (
           <section key={author.id}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 12 }}>
@@ -48,12 +57,13 @@ export function StrategiesPage() {
               <Tag style={{ marginInlineStart: 'auto' }}>{t('strat.count', { n: list.length })}</Tag>
             </div>
             <Row gutter={[16, 16]}>
-              {list.map((s) => {
+              {list.map((s, si) => {
                 const locked = s.adminOnly && !isAdmin;
                 return (
                   <Col key={s.id} xs={24} md={12}>
                     <Card
                       hoverable={!locked}
+                      className={gi === 0 && si === 0 && !locked ? 'card-primary' : undefined}
                       style={{ height: '100%', opacity: locked ? 0.6 : 1 }}
                       styles={{ body: { display: 'flex', flexDirection: 'column', gap: 10, height: '100%' } }}
                     >
@@ -61,7 +71,7 @@ export function StrategiesPage() {
                         <Tag color={strategyColor(s.id)}>{t(s.tagKey)}</Tag>
                         {s.adminOnly && <Tag>{t('strat.adminOnly')}</Tag>}
                       </Space>
-                      <Typography.Title level={5} style={{ margin: 0 }}>
+                      <Typography.Title level={4} className="strategy-card-title" style={{ margin: 0, fontSize: 20 }}>
                         {t(s.nameKey)}
                       </Typography.Title>
                       <Typography.Paragraph type="secondary" style={{ flex: 1, margin: 0 }}>

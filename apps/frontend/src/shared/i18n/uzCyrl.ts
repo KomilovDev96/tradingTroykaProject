@@ -6,6 +6,12 @@ export const uzCyrl: Dictionary = {
   'theme.light': 'Ёруғ мавзу',
   'theme.dark': 'Қоронғи мавзу',
   'app.language': 'Тил',
+  'app.theme': 'Мавзу',
+  'theme.neon': 'Неон',
+  'theme.ocean': 'Океан',
+  'strat.heroKicker': 'Ҳар бир савдо очиқ статистикада',
+  'strat.heroLive': 'Бозор онлайн',
+  'auth.pitch': 'Стоп ва тейкли сигналлар, барча савдолар тарихи эса очиқ статистикада. Яширин натижалар йўқ.',
 
   'nav.dashboard': 'Бош саҳифа',
   'nav.trades': 'Битимлар',

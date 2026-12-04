@@ -48,7 +48,7 @@ export function UserDetailDrawer({ userId, onClose }: { userId: string | null; o
                   title={t('stats.netPoints')}
                   value={net}
                   precision={2}
-                  styles={{ content: { color: net > 0 ? '#3fb950' : net < 0 ? '#f85149' : undefined } }}
+                  styles={{ content: { color: net > 0 ? 'var(--pos)' : net < 0 ? 'var(--neg)' : undefined } }}
                 />
               </Col>
             </Row>

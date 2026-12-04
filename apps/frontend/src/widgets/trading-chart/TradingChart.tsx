@@ -12,6 +12,7 @@ import {
 import type { Candle } from '../../entities/strategy/model/types';
 import { useMarketStore } from '../../entities/market/model/store';
 import { formatTime } from '../../shared/lib/time';
+import { CHART_PALETTE, useThemeStore } from '../../shared/theme';
 
 export interface ChartLevel {
   price: number | null;
@@ -32,6 +33,9 @@ interface TradingChartProps {
 export function TradingChart(props: TradingChartProps) {
   const screens = Grid.useBreakpoint();
   const timezone = useMarketStore((s) => s.timezone);
+  const themeName = useThemeStore((s) => s.theme);
+  const paletteRef = useRef(CHART_PALETTE[themeName]);
+  paletteRef.current = CHART_PALETTE[themeName];
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
@@ -40,19 +44,20 @@ export function TradingChart(props: TradingChartProps) {
   useEffect(() => {
     if (!containerRef.current) return;
 
+    const palette = paletteRef.current;
     const chart = createChart(containerRef.current, {
-      layout: { background: { type: ColorType.Solid, color: '#0d1117' }, textColor: '#c9d1d9' },
-      grid: { vertLines: { color: '#161b22' }, horzLines: { color: '#161b22' } },
+      layout: { background: { type: ColorType.Solid, color: palette.bg }, textColor: palette.text },
+      grid: { vertLines: { color: palette.grid }, horzLines: { color: palette.grid } },
       timeScale: { timeVisible: true, secondsVisible: false },
       autoSize: true,
     });
 
     const series = chart.addSeries(CandlestickSeries, {
-      upColor: '#26a69a',
-      downColor: '#ef5350',
+      upColor: palette.up,
+      downColor: palette.down,
       borderVisible: false,
-      wickUpColor: '#26a69a',
-      wickDownColor: '#ef5350',
+      wickUpColor: palette.up,
+      wickDownColor: palette.down,
     });
 
     chartRef.current = chart;
@@ -64,6 +69,19 @@ export function TradingChart(props: TradingChartProps) {
       seriesRef.current = null;
     };
   }, []);
+
+  // Theme switch: recolor the existing chart instead of recreating it.
+  useEffect(() => {
+    const chart = chartRef.current;
+    const series = seriesRef.current;
+    if (!chart || !series) return;
+    const p = CHART_PALETTE[themeName];
+    chart.applyOptions({
+      layout: { background: { type: ColorType.Solid, color: p.bg }, textColor: p.text },
+      grid: { vertLines: { color: p.grid }, horzLines: { color: p.grid } },
+    });
+    series.applyOptions({ upColor: p.up, downColor: p.down, wickUpColor: p.up, wickDownColor: p.down });
+  }, [themeName]);
 
   // The chart's time axis and crosshair follow the app-wide display timezone (it would show UTC otherwise).
   useEffect(() => {

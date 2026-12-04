@@ -51,7 +51,7 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
             render: (_, trade) => {
               if (currentPrice === null) return '—';
               const pnl = trade.direction === 'BUY' ? currentPrice - trade.entryPrice : trade.entryPrice - currentPrice;
-              return <span style={{ color: pnl >= 0 ? '#3fb950' : '#f85149' }}>{pnl.toFixed(2)}</span>;
+              return <span style={{ color: pnl >= 0 ? 'var(--pos)' : 'var(--neg)' }}>{pnl.toFixed(2)}</span>;
             },
           },
           { title: t('trades.colDuration'), render: (_, trade) => formatDuration(now - trade.confirmationTime) },

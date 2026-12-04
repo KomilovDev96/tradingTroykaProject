@@ -92,7 +92,7 @@ export function SignalPanel() {
           <>
             <Descriptions.Item label={t('market.currentPrice')}>{fmt(output?.currentPrice)}</Descriptions.Item>
             <Descriptions.Item label={t('signal.pnlPoints')}>
-              <span style={{ color: myPnl !== null && myPnl < 0 ? '#f85149' : '#3fb950' }}>{fmt(myPnl)}</span>
+              <span style={{ color: myPnl !== null && myPnl < 0 ? 'var(--neg)' : 'var(--pos)' }}>{fmt(myPnl)}</span>
             </Descriptions.Item>
           </>
         )}

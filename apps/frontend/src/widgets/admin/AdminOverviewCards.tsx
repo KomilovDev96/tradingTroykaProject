@@ -2,8 +2,8 @@ import { Card, Col, Row, Statistic } from 'antd';
 import type { AdminOverview } from '../../entities/admin/api/admin';
 import { useT } from '../../shared/i18n';
 
-const GREEN = '#3fb950';
-const RED = '#f85149';
+const GREEN = 'var(--pos)';
+const RED = 'var(--neg)';
 
 export function AdminOverviewCards({ overview, loading }: { overview: AdminOverview | undefined; loading: boolean }) {
   const t = useT();

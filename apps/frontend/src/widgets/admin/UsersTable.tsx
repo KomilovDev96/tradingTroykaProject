@@ -122,7 +122,7 @@ export function UsersTable({
           {
             title: t('admin.colNet'),
             render: (_, u) => (
-              <span style={{ color: u.stats.net > 0 ? '#3fb950' : u.stats.net < 0 ? '#f85149' : undefined, fontWeight: 600 }}>
+              <span style={{ color: u.stats.net > 0 ? 'var(--pos)' : u.stats.net < 0 ? 'var(--neg)' : undefined, fontWeight: 600 }}>
                 {u.stats.net > 0 ? '+' : ''}
                 {u.stats.net.toFixed(2)}
               </span>

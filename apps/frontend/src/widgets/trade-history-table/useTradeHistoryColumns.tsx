@@ -28,7 +28,7 @@ export function useTradeHistoryColumns(): ColumnsType<TradeDTO> {
     {
       title: 'P&L',
       dataIndex: 'pnlPoints',
-      render: (v?: number) => (v !== null && v !== undefined ? <span style={{ color: v >= 0 ? '#3fb950' : '#f85149' }}>{v.toFixed(2)}</span> : '—'),
+      render: (v?: number) => (v !== null && v !== undefined ? <span style={{ color: v >= 0 ? 'var(--pos)' : 'var(--neg)' }}>{v.toFixed(2)}</span> : '—'),
     },
     {
       title: t('trades.colStatus'),
