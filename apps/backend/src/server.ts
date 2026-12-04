@@ -7,6 +7,7 @@ import type { EngineRunner } from './engine/runner';
 import type { LongTermRunner } from './engine/longTermRunner';
 import type { AiRunner } from './engine/aiRunner';
 import type { AiLongRunner } from './engine/aiLongRunner';
+import { createAuthor, deleteAuthor, listAuthors, readAssignments, saveAssignments, updateAuthor, type Assignments, type AuthorInput } from './db/authorRepository';
 import { listPlansPage } from './db/aiLongRepository';
 import { askClaude } from './ai/claudeClient';
 import { briefingState, type Briefing } from './ai/briefing';
@@ -213,6 +214,54 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
     }
     next();
   };
+  // ---- Strategy authors: everyone reads them, only the super admin edits ----
+  app.get('/api/authors', route(async (_req, res) => {
+    res.json({ authors: await listAuthors(), assignments: await readAssignments() });
+  }));
+
+  const parseAuthor = (body: unknown, partial: boolean): Partial<AuthorInput> | null => {
+    const b = (body ?? {}) as Record<string, unknown>;
+    const out: Partial<AuthorInput> = {};
+    if (b.name !== undefined || !partial) {
+      const name = typeof b.name === 'string' ? b.name.trim() : '';
+      if (!name || name.length > 60) return null;
+      out.name = name;
+    }
+    if (b.bio !== undefined) {
+      if (typeof b.bio !== 'string' || b.bio.length > 300) return null;
+      out.bio = b.bio.trim();
+    } else if (!partial) out.bio = '';
+    if (b.color !== undefined) {
+      if (typeof b.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(b.color)) return null;
+      out.color = b.color;
+    } else if (!partial) out.color = '#1677ff';
+    if (b.avatar !== undefined) {
+      if (b.avatar !== null && (typeof b.avatar !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.avatar) || b.avatar.length > 60000)) return null;
+      out.avatar = b.avatar as string | null;
+    } else if (!partial) out.avatar = null;
+    return out;
+  };
+
+  app.post('/api/authors', requireSuperAdmin, route(async (req, res) => {
+    const input = parseAuthor(req.body, false);
+    if (!input) return void res.status(400).json({ error: 'INVALID_AUTHOR' });
+    res.status(201).json(await createAuthor(input as AuthorInput));
+  }));
+  app.put('/api/authors/assignments', requireSuperAdmin, route(async (req, res) => {
+    res.json(await saveAssignments((req.body ?? {}) as Assignments));
+  }));
+  app.patch('/api/authors/:id', requireSuperAdmin, route(async (req, res) => {
+    const input = parseAuthor(req.body, true);
+    if (!input) return void res.status(400).json({ error: 'INVALID_AUTHOR' });
+    const updated = await updateAuthor(String(req.params.id), input);
+    if (!updated) return void res.status(404).json({ error: 'NOT_FOUND' });
+    res.json(updated);
+  }));
+  app.delete('/api/authors/:id', requireSuperAdmin, route(async (req, res) => {
+    if (!(await deleteAuthor(String(req.params.id)))) return void res.status(404).json({ error: 'NOT_FOUND' });
+    res.json({ ok: true });
+  }));
+
   const aiStatus = (res: Response) => res.json(aiRunner.getStatus());
   app.get('/api/ai/status', requireSuperAdmin, (_req, res) => aiStatus(res));
   /** Stored answers of the AI (rejected ones too), newest first: `?page=1&pageSize=10&decision=BUY|SELL|SKIP` → `{ items, total }`. */

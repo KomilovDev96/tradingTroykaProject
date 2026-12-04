@@ -1,7 +1,8 @@
 import { Avatar, Button, Card, Col, Row, Space, Tag, Typography } from 'antd';
 import { Link } from 'react-router-dom';
 import { useMeQuery } from '../../entities/session/api/session';
-import { AUTHORS, CATALOG } from '../../entities/strategy/model/catalog';
+import { useAuthorBook, type AuthorDTO } from '../../entities/author/api/authors';
+import { CATALOG } from '../../entities/strategy/model/catalog';
 import { strategyColor } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 
@@ -9,6 +10,11 @@ import { useT } from '../../shared/i18n';
 export function StrategiesPage() {
   const t = useT();
   const isAdmin = useMeQuery().data?.role === 'SUPERADMIN';
+  const { authors, authorOf } = useAuthorBook();
+  const noAuthor: AuthorDTO = { id: '', name: t('authors.none'), bio: '', avatar: null, color: '#8c8c8c', sortOrder: 99 };
+  const groups = [...authors, noAuthor]
+    .map((author) => ({ author, list: CATALOG.filter((s) => (authorOf(s.id)?.id ?? '') === author.id) }))
+    .filter((g) => g.list.length > 0);
 
   return (
     <Space orientation="vertical" size="large" className="page">
@@ -19,22 +25,21 @@ export function StrategiesPage() {
         <Typography.Text type="secondary">{t('strat.subtitle')}</Typography.Text>
       </div>
 
-      {AUTHORS.map((author) => {
-        const list = CATALOG.filter((s) => s.authorId === author.id);
+      {groups.map(({ author, list }) => {
         return (
           <section key={author.id}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 12 }}>
-              <Avatar size={52} src={author.avatarUrl} style={{ background: author.color, fontWeight: 700 }}>
-                {author.initials}
+              <Avatar size={52} src={author.avatar ?? undefined} style={{ background: author.color, fontWeight: 700 }}>
+                {author.name.trim().slice(0, 2).toUpperCase()}
               </Avatar>
               <div style={{ minWidth: 0 }}>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {t('strat.by')}
                 </Typography.Text>
                 <Typography.Title level={4} style={{ margin: 0 }}>
-                  {t(author.nameKey)}
+                  {author.name}
                 </Typography.Title>
-                <Typography.Text type="secondary">{t(author.bioKey)}</Typography.Text>
+                <Typography.Text type="secondary">{author.bio}</Typography.Text>
               </div>
               <Tag style={{ marginInlineStart: 'auto' }}>{t('strat.count', { n: list.length })}</Tag>
             </div>

@@ -7,6 +7,7 @@ import { ChangePasswordButton } from '../../features/change-password/ui/ChangePa
 import { LanguageSelect } from '../../features/switch-language/ui/LanguageSelect';
 import { useT } from '../../shared/i18n';
 import { AdminOverviewCards } from '../../widgets/admin/AdminOverviewCards';
+import { AuthorsCard } from '../../widgets/authors-admin/AuthorsCard';
 import { ResetRequestsCard } from '../../widgets/admin/ResetRequestsCard';
 import { UserDetailDrawer } from '../../widgets/admin/UserDetailDrawer';
 import { UserFormModal } from '../../widgets/admin/UserFormModal';
@@ -60,6 +61,7 @@ export function AdminPage() {
             onEdit={(u) => setForm({ open: true, user: u })}
             onCreate={() => setForm({ open: true, user: null })}
           />
+          <AuthorsCard />
           <ResetRequestsCard onSetPassword={openEditById} />
         </div>
       </AntLayout.Content>

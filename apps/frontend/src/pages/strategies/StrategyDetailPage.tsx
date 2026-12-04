@@ -1,7 +1,8 @@
 import { Alert, Avatar, Button, Space, Tabs, Tag, Typography } from 'antd';
 import { Link, useParams } from 'react-router-dom';
 import { useMeQuery } from '../../entities/session/api/session';
-import { findAuthor, findStrategy } from '../../entities/strategy/model/catalog';
+import { useAuthorBook } from '../../entities/author/api/authors';
+import { findStrategy } from '../../entities/strategy/model/catalog';
 import { strategyColor } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { TABS } from './registry';
@@ -12,6 +13,7 @@ export function StrategyDetailPage() {
   const { id } = useParams();
   const isAdmin = useMeQuery().data?.role === 'SUPERADMIN';
   const strategy = findStrategy(id);
+  const { authorOf } = useAuthorBook();
 
   if (!strategy) {
     return (
@@ -22,7 +24,7 @@ export function StrategyDetailPage() {
     );
   }
 
-  const author = findAuthor(strategy.authorId);
+  const author = authorOf(strategy.id);
   const tabs = TABS[strategy.id];
   const locked = strategy.adminOnly && !isAdmin;
   const Analysis = tabs.analysis;
@@ -34,14 +36,14 @@ export function StrategyDetailPage() {
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         {author && (
-          <Avatar size={56} src={author.avatarUrl} style={{ background: author.color, fontWeight: 700 }}>
-            {author.initials}
+          <Avatar size={56} src={author.avatar ?? undefined} style={{ background: author.color, fontWeight: 700 }}>
+            {author.name.trim().slice(0, 2).toUpperCase()}
           </Avatar>
         )}
         <div style={{ minWidth: 0, flex: 1 }}>
           {author && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {t('strat.by')}: {t(author.nameKey)}
+              {t('strat.by')}: {author.name}
             </Typography.Text>
           )}
           <Typography.Title level={3} style={{ margin: 0 }}>

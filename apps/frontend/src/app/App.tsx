@@ -4,7 +4,6 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ME_QUERY_KEY } from '../entities/session/api/session';
 import { ApiError } from '../shared/api/httpClient';
 import { ANTD_LOCALES, useLanguageStore } from '../shared/i18n';
-import { useThemeStore } from '../shared/theme';
 import { Layout } from './Layout';
 import { RequireAuth } from './RequireAuth';
 import { DashboardPage } from '../pages/dashboard/DashboardPage';
@@ -32,11 +31,10 @@ const queryClient: QueryClient = new QueryClient({
 
 export default function App() {
   const language = useLanguageStore((s) => s.language);
-  const mode = useThemeStore((s) => s.mode);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ConfigProvider theme={{ algorithm: mode === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm }} locale={ANTD_LOCALES[language]}>
+      <ConfigProvider theme={{ algorithm: theme.darkAlgorithm }} locale={ANTD_LOCALES[language]}>
         <AntApp>
         <BrowserRouter>
           <Routes>

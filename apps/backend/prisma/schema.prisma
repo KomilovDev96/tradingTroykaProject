@@ -259,3 +259,14 @@ model AiLongPlan {
   @@index([status])
   @@index([createdAt])
 }
+
+/// Author of strategies shown in the client catalog (name, bio, avatar as a small data URL).
+model Author {
+  id        String   @id @default(cuid())
+  name      String
+  bio       String   @default("")
+  avatar    String?
+  color     String   @default("#1677ff")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
