@@ -14,6 +14,7 @@ import { useMarketStore } from '../../entities/market/model/store';
 import { AI, AI_LONG, LONG_TERM, SCALPING, type StrategyId } from '../../entities/strategy/model/types';
 import { PeriodSelector } from '../../shared/ui/PeriodSelector';
 import { resolvePeriod, type PeriodKey, type PeriodRange } from '../../shared/lib/period';
+import { KpiRow } from '../../widgets/stats-cards/KpiRow';
 import { SummaryStatCards } from '../../widgets/stats-cards/SummaryStatCards';
 import { ByDirectionStatsCard, DayOfWeekTable, StopLossStatsCard } from '../../widgets/stats-cards/BreakdownStats';
 import { PnlChart } from '../../widgets/pnl-chart/PnlChart';
@@ -40,7 +41,7 @@ export function AnalyticsPage() {
   const aiStats = useAiStats(from, to, aiSelected);
 
   return (
-    <Space orientation="vertical" size="large" className="page">
+    <Space orientation="vertical" size="large" className="page analytics-page">
       <PageTitle>{t('nav.analytics')}</PageTitle>
       <Segmented
         value={strategy}
@@ -55,11 +56,12 @@ export function AnalyticsPage() {
       <PeriodSelector period={period} onPeriodChange={setPeriod} customRange={customRange} onCustomRangeChange={setCustomRange} />
 
       {aiSelected && <AiStatsCard stats={aiStats.data} loading={aiStats.isLoading} trades={summary.data?.trades ?? 0} net={summary.data?.net ?? 0} />}
+      <KpiRow stats={summary.data} curve={pnlCurve.data} loading={summary.isLoading} />
+      <PnlChart data={pnlCurve.data} loading={pnlCurve.isLoading} height={300} />
       <SummaryStatCards title={t('stats.title')} stats={summary.data} loading={summary.isLoading} />
       <ByDirectionStatsCard stats={byDirection.data} loading={byDirection.isLoading} />
       <StopLossStatsCard stats={stopLoss.data} loading={stopLoss.isLoading} />
       <DayOfWeekTable data={byDay.data} loading={byDay.isLoading} />
-      <PnlChart data={pnlCurve.data} loading={pnlCurve.isLoading} height={300} />
     </Space>
   );
 }
