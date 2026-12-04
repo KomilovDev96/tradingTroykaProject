@@ -14,7 +14,7 @@ export interface Account {
 
 /** Where an account lands after signing in: the super admin gets its own panel. */
 export function homePathFor(account: Account): string {
-  return account.role === 'SUPERADMIN' ? '/admin' : '/';
+  return account.role === 'SUPERADMIN' ? '/admin' : '/strategies';
 }
 
 export const ME_QUERY_KEY = ['me'] as const;

@@ -1,6 +1,6 @@
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp, ConfigProvider, theme } from 'antd';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ME_QUERY_KEY } from '../entities/session/api/session';
 import { ApiError } from '../shared/api/httpClient';
 import { ANTD_LOCALES, useLanguageStore } from '../shared/i18n';
@@ -51,7 +51,8 @@ export default function App() {
             <Route path="/login" element={<RequireAuth guestOnly><LoginPage /></RequireAuth>} />
             <Route path="/register" element={<RequireAuth guestOnly><RegisterPage /></RequireAuth>} />
             <Route element={<RequireAuth><Layout /></RequireAuth>}>
-              <Route index element={<DashboardPage />} />
+              <Route index element={<Navigate to="/strategies" replace />} />
+              <Route path="/scalping" element={<DashboardPage />} />
               <Route path="/strategies" element={<StrategiesPage />} />
               <Route path="/strategies/:id" element={<StrategyDetailPage />} />
               <Route path="/long-term" element={<LongTermPage />} />

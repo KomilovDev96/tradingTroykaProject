@@ -22,8 +22,6 @@ export function Layout() {
   const item = (path: string, label: string) => ({ key: path, label: <Link to={path}>{label}</Link> });
   const mainItems = [
     item('/strategies', t('nav.strategies')),
-    item('/', t('nav.scalping')),
-    item('/long-term', t('nav.longTerm')),
     item('/trades', t('nav.trades')),
     item('/analytics', t('nav.analytics')),
     item('/settings', t('nav.settings')),
@@ -35,7 +33,9 @@ export function Layout() {
         { type: 'group' as const, label: t('nav.groupManage'), children: [item('/admin', t('nav.admin'))] },
       ]
     : mainItems;
-  const selected = location.pathname.startsWith('/strategies') ? '/strategies' : location.pathname;
+  // The live trading panels are opened from a strategy page, so the "Strategies" item stays highlighted there.
+  const inStrategies = ['/strategies', '/scalping', '/long-term'].some((p) => location.pathname.startsWith(p));
+  const selected = inStrategies ? '/strategies' : location.pathname;
 
   const handleLogout = () => {
     setMenuOpen(false);

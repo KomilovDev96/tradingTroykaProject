@@ -41,7 +41,7 @@ export const CATALOG: CatalogStrategy[] = [
     descKey: 'strat.scalp.desc',
     tagKey: 'strat.tag.scalp',
     adminOnly: false,
-    path: '/',
+    path: '/scalping',
     whenKeys: ['strat.e.scalp.when1', 'strat.e.scalp.when2', 'strat.e.scalp.when3'],
   },
   {

@@ -12,6 +12,7 @@ import { OpenTrades } from '../../widgets/open-trades/OpenTrades';
 import { PerformanceCard } from '../../widgets/stats-cards/PerformanceCard';
 import { PnlChart } from '../../widgets/pnl-chart/PnlChart';
 import { useT } from '../../shared/i18n';
+import { Link } from 'react-router-dom';
 
 export function DashboardPage() {
   const candles = useMarketStore((s) => s.candles);
@@ -29,6 +30,7 @@ export function DashboardPage() {
 
   return (
     <Space orientation="vertical" size="large" className="page">
+      <Link to="/strategies/TROYKA">{t('strat.backToStrategy')}</Link>
       <MarketHeader />
 
       <Row gutter={[16, 16]}>
