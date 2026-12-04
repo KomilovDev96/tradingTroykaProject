@@ -874,3 +874,193 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .act-status--on .act-dot { animation: none; }
 }
+
+/* ---------- Strategy «How it works» (tab + compact card block) ---------- */
+.how {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 920px;
+  min-width: 0;
+}
+.how-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+.how-card {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+}
+.how-card--lead {
+  border-color: var(--pill-border);
+  background: linear-gradient(135deg, var(--pill-bg), transparent 70%), var(--card);
+}
+.how-h {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+.how-lead {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.how-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: how;
+}
+.how-list li {
+  position: relative;
+  min-width: 0;
+  padding-left: 40px;
+  min-height: 28px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.how-list li::before {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+}
+.how-list--steps li {
+  counter-increment: how;
+}
+.how-list--steps li::before {
+  content: counter(how);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.how-list--dots li::before {
+  content: '';
+  top: 7px;
+  left: 9px;
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  opacity: 0.8;
+}
+.how-list--cross li::before {
+  content: '×';
+  font-size: 18px;
+  line-height: 1;
+  color: var(--neg);
+  background: rgba(255, 92, 108, 0.12);
+}
+.how-figure {
+  margin: 0;
+}
+.how-svg {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  margin-inline: auto;
+}
+.how-figure figcaption {
+  margin-top: 8px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--label);
+}
+.how-level line {
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+.how-level text {
+  font-size: 10px;
+  font-weight: 600;
+  fill: currentColor;
+}
+.how-level--entry line { stroke: var(--accent); stroke-dasharray: none; }
+.how-level--entry text { fill: var(--accent); }
+.how-level--stop line { stroke: var(--neg); stroke-dasharray: none; }
+.how-level--stop text { fill: var(--neg); }
+.how-level--tp line { stroke: var(--pos); }
+.how-level--tp text { fill: var(--pos); }
+.how-level--moved line { stroke: var(--label); }
+.how-level--moved text { fill: var(--label); }
+.how-candle line { stroke: var(--pos); stroke-width: 1.4; }
+.how-candle rect { fill: var(--pos); fill-opacity: 0.75; stroke: var(--pos); }
+.how-path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.how-dot { fill: var(--accent); }
+.how-risk {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px;
+  border: 1px solid var(--subtle-border);
+  border-left: 4px solid var(--neg);
+  border-radius: 14px;
+  background: var(--card);
+  line-height: 1.55;
+}
+.how-collapse.ant-collapse {
+  margin-inline: -8px;
+}
+.how-collapse .ant-collapse-header {
+  min-height: 44px;
+  align-items: center !important;
+  font-weight: 600;
+}
+.how-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+.how-compact .how-list li {
+  padding-left: 34px;
+}
+.how-compact .how-list li::before {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+}
+.how-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+@media (max-width: 575px) {
+  .how-card {
+    padding: 14px 14px;
+  }
+  .how-lead {
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .how-collapse *,
+  .how-collapse *::before,
+  .how-collapse *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

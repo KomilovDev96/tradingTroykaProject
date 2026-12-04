@@ -1,20 +1,24 @@
 import { Alert, Avatar, Button, Space, Tabs, Tag, Typography } from 'antd';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMeQuery } from '../../entities/session/api/session';
 import { useAuthorBook } from '../../entities/author/api/authors';
 import { findStrategy } from '../../entities/strategy/model/catalog';
 import { strategyColor } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { TABS } from './registry';
+import { HowItWorks } from './HowItWorks';
 import { StrategySwitch } from '../../widgets/strategy-activation/StrategyActivation';
 
-/** One strategy: who wrote it, what it is, then two tabs — Analysis (what the market shows) and Entries (when to enter, stop, take). */
+/** One strategy: who wrote it, what it is, then three tabs — Analysis (what the market shows), Entries (when to enter, stop, take) and How it works (the rules in plain words). */
 export function StrategyDetailPage() {
   const t = useT();
   const { id } = useParams();
   const isAdmin = useMeQuery().data?.role === 'SUPERADMIN';
   const strategy = findStrategy(id);
   const { authorOf } = useAuthorBook();
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get('tab');
+  const activeTab = tabParam === 'entries' || tabParam === 'how' ? tabParam : 'analysis';
 
   if (!strategy) {
     return (
@@ -68,11 +72,13 @@ export function StrategyDetailPage() {
         <Alert type="info" showIcon title={t('strat.locked.title')} description={t('strat.locked.text')} />
       ) : (
         <Tabs
-          defaultActiveKey="analysis"
+          activeKey={activeTab}
+          onChange={(key) => setParams(key === 'analysis' ? {} : { tab: key }, { replace: true })}
           size="large"
           items={[
             { key: 'analysis', label: t('strat.tab.analysis'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.analysis.hint')}</Typography.Paragraph><Analysis /></> },
             { key: 'entries', label: t('strat.tab.entries'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.entries.hint')}</Typography.Paragraph><Entries /></> },
+            { key: 'how', label: t('strat.tab.how'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.how.hint')}</Typography.Paragraph><HowItWorks strategy={strategy.id} /></> },
           ]}
         />
       )}

@@ -1,0 +1,195 @@
+import { Collapse } from 'antd';
+import { Link } from 'react-router-dom';
+import type { StrategyId } from '../../entities/strategy/model/types';
+import { useT, type TranslationKey } from '../../shared/i18n';
+
+/** How many numbered texts each strategy has under its `how.<prefix>.*` keys (see ru.ts). */
+const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; take: number; none: number }> = {
+  TROYKA: { prefix: 'how.scalp', steps: 3, stop: 4, take: 1, none: 5 },
+  TROYKA_H1: { prefix: 'how.h1', steps: 4, stop: 3, take: 2, none: 5 },
+  AI: { prefix: 'how.ai', steps: 4, stop: 3, take: 2, none: 7 },
+  AI_LONG: { prefix: 'how.aiLong', steps: 5, stop: 4, take: 3, none: 7 },
+};
+
+const keys = (prefix: string, part: string, n: number) =>
+  Array.from({ length: n }, (_, i) => `${prefix}.${part}${i + 1}` as TranslationKey);
+
+type LevelKind = 'entry' | 'stop' | 'tp' | 'moved';
+interface Level {
+  y: number;
+  kind: LevelKind;
+  label: TranslationKey;
+}
+interface Diagram {
+  /** [open, close] in drawing coordinates (smaller y = higher price). */
+  candles: [number, number][];
+  /** Where price went after the entry, as an SVG polyline. */
+  path: string;
+  levels: Level[];
+}
+
+/** Illustrative geometry for a BUY example. Not real prices: the scale is arbitrary. */
+const DIAGRAMS: Record<StrategyId, Diagram> = {
+  TROYKA: {
+    candles: [[170, 152], [152, 134], [134, 116]],
+    path: '96,116 118,102 136,108 164,86 190,92 222,70',
+    levels: [
+      { y: 98, kind: 'moved', label: 'how.d.stopMoved' },
+      { y: 116, kind: 'entry', label: 'how.d.entry' },
+      { y: 170, kind: 'stop', label: 'how.d.stop' },
+    ],
+  },
+  TROYKA_H1: {
+    candles: [[172, 156], [156, 143], [143, 130]],
+    path: '96,130 118,118 134,124 156,106 172,110 190,94 206,60 222,24',
+    levels: [
+      { y: 24, kind: 'tp', label: 'how.d.tp3' },
+      { y: 58, kind: 'tp', label: 'how.d.tp2' },
+      { y: 94, kind: 'tp', label: 'how.d.tp1' },
+      { y: 106, kind: 'moved', label: 'how.d.step2' },
+      { y: 118, kind: 'moved', label: 'how.d.step1' },
+      { y: 130, kind: 'entry', label: 'how.d.entry' },
+      { y: 176, kind: 'stop', label: 'how.d.stop' },
+    ],
+  },
+  AI: {
+    candles: [],
+    path: '16,110 40,102 60,108 90,86 110,92 140,74 170,60 200,50',
+    levels: [
+      { y: 50, kind: 'tp', label: 'how.d.tp' },
+      { y: 80, kind: 'moved', label: 'how.d.plus1r' },
+      { y: 110, kind: 'entry', label: 'how.d.entry' },
+      { y: 140, kind: 'stop', label: 'how.d.stop' },
+    ],
+  },
+  AI_LONG: {
+    candles: [],
+    path: '16,84 36,96 60,110 90,98 120,76 140,82 170,48 200,20',
+    levels: [
+      { y: 20, kind: 'tp', label: 'how.d.tp3' },
+      { y: 48, kind: 'tp', label: 'how.d.tp2' },
+      { y: 76, kind: 'tp', label: 'how.d.tp1' },
+      { y: 110, kind: 'entry', label: 'how.d.limit' },
+      { y: 150, kind: 'stop', label: 'how.d.stop' },
+    ],
+  },
+};
+
+function ExampleDiagram({ strategy }: { strategy: StrategyId }) {
+  const t = useT();
+  const d = DIAGRAMS[strategy];
+  const [startX, startY] = d.path.split(' ')[0].split(',');
+  return (
+    <figure className="how-figure">
+      <svg viewBox="0 0 320 190" role="img" aria-label={t('how.d.aria')} className="how-svg" preserveAspectRatio="xMidYMid meet">
+        {d.levels.map((l) => (
+          <g key={l.label} className={`how-level how-level--${l.kind}`}>
+            <line x1={6} x2={226} y1={l.y} y2={l.y} />
+            <text x={232} y={l.y + 3.5}>
+              {t(l.label)}
+            </text>
+          </g>
+        ))}
+        {d.candles.map(([o, c], i) => {
+          const x = 24 + i * 24;
+          const top = Math.min(o, c);
+          return (
+            <g key={i} className="how-candle">
+              <line x1={x + 6} x2={x + 6} y1={top - 6} y2={Math.max(o, c) + 6} />
+              <rect x={x} y={top} width={12} height={Math.abs(o - c)} rx={2} />
+            </g>
+          );
+        })}
+        <polyline className="how-path" points={d.path} />
+        <circle className="how-dot" cx={startX} cy={startY} r={4} />
+      </svg>
+      <figcaption>{t('how.exampleNote')}</figcaption>
+    </figure>
+  );
+}
+
+function List({ items, kind }: { items: TranslationKey[]; kind: 'steps' | 'dots' | 'cross' }) {
+  const t = useT();
+  const Tag = kind === 'steps' ? 'ol' : 'ul';
+  return (
+    <Tag className={`how-list how-list--${kind}`}>
+      {items.map((k) => (
+        <li key={k}>{t(k)}</li>
+      ))}
+    </Tag>
+  );
+}
+
+/** The full explanation shown on the strategy's «How it works» tab. Every number comes from the strategy engine / backend code. */
+export function HowItWorks({ strategy }: { strategy: StrategyId }) {
+  const t = useT();
+  const s = SHAPE[strategy];
+  return (
+    <div className="how">
+      <section className="how-card how-card--lead">
+        <h3 className="how-h">{t('how.catches')}</h3>
+        <p className="how-lead">{t(`${s.prefix}.catches` as TranslationKey)}</p>
+      </section>
+
+      <section className="how-card">
+        <h3 className="how-h">{t('how.entry')}</h3>
+        <List kind="steps" items={keys(s.prefix, 's', s.steps)} />
+      </section>
+
+      <div className="how-grid">
+        <section className="how-card">
+          <h3 className="how-h">{t('how.stop')}</h3>
+          <List kind="dots" items={keys(s.prefix, 'stop', s.stop)} />
+        </section>
+        <section className="how-card">
+          <h3 className="how-h">{t('how.take')}</h3>
+          <List kind="dots" items={keys(s.prefix, 'take', s.take)} />
+        </section>
+      </div>
+
+      <section className="how-card">
+        <h3 className="how-h">{t('how.example')}</h3>
+        <ExampleDiagram strategy={strategy} />
+      </section>
+
+      <section className="how-card">
+        <h3 className="how-h">{t('how.none')}</h3>
+        <List kind="cross" items={keys(s.prefix, 'none', s.none)} />
+      </section>
+
+      <section className="how-risk" role="note">
+        <strong>{t('how.risk.title')}</strong>
+        <span>{t('how.risk.text')}</span>
+      </section>
+    </div>
+  );
+}
+
+/** Compact expandable on the strategy card: the first three steps and a link to the full tab. */
+export function HowItWorksCompact({ strategy, link }: { strategy: StrategyId; link: boolean }) {
+  const t = useT();
+  const s = SHAPE[strategy];
+  return (
+    <Collapse
+      ghost
+      size="small"
+      className="how-collapse"
+      items={[
+        {
+          key: 'how',
+          label: t('how.short'),
+          children: (
+            <div className="how-compact">
+              <List kind="steps" items={keys(s.prefix, 's', 3)} />
+              {link && (
+                <Link to={`/strategies/${strategy}?tab=how`} className="how-more">
+                  {t('how.seeFull')} →
+                </Link>
+              )}
+            </div>
+          ),
+        },
+      ]}
+    />
+  );
+}

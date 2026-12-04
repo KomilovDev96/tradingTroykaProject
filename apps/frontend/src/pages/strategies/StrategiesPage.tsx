@@ -6,6 +6,7 @@ import { useAuthorBook, type AuthorDTO } from '../../entities/author/api/authors
 import { CATALOG } from '../../entities/strategy/model/catalog';
 import { strategyColor } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
+import { HowItWorksCompact } from './HowItWorks';
 import { StrategySwitch } from '../../widgets/strategy-activation/StrategyActivation';
 
 /** Sections beyond this many authors start collapsed. */
@@ -172,6 +173,7 @@ export function StrategiesPage() {
                         <Typography.Paragraph type="secondary" className="clamp-3" style={{ flex: 1, margin: 0 }}>
                           {t(s.descKey)}
                         </Typography.Paragraph>
+                        <HowItWorksCompact strategy={s.id} link={!locked} />
                         <StrategySwitch strategy={s.id} disabled={locked} />
                         <Link to={`/strategies/${s.id}`} tabIndex={locked ? -1 : undefined}>
                           <Button type="primary" block disabled={locked}>
