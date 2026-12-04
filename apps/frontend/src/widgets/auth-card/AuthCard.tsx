@@ -16,11 +16,12 @@ export function AuthCard({ title, children }: { title: string; children: ReactNo
           <LanguageSelect />
         </div>
         <div className="auth-form">
-          <img
-            src="/brand/vantora-logo.png"
-            alt={t('app.name')}
-            style={{ display: 'block', width: 200, maxWidth: '70%', height: 'auto', marginBottom: 18 }}
-          />
+          <div className="brand-lockup brand-lockup--lg" role="img" aria-label={t('app.name')}>
+            <img src="/brand/vantora-icon.png" alt="" className="brand-lockup__icon" />
+            <span className="brand-lockup__text">
+              VANTORA<span className="brand-lockup__fx">FX</span>
+            </span>
+          </div>
           <span className="kicker">
             <span className="pulse-dot" />
             {t('strat.heroKicker')}

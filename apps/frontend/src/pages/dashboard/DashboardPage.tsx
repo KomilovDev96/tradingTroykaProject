@@ -41,8 +41,8 @@ export function DashboardPage() {
           <TradingChart
             candles={candles}
             levels={[
-              { price: output?.highDemand ?? null, color: '#f5b83d', title: t('chart.highDemand') },
-              { price: output?.lowDemand ?? null, color: '#f5b83d', title: t('chart.lowDemand') },
+              { price: output?.highDemand ?? null, color: '#5b9bff', title: t('chart.highDemand') },
+              { price: output?.lowDemand ?? null, color: '#5b9bff', title: t('chart.lowDemand') },
               { price: output?.upperLevel ?? null, color: '#5b9bff', title: t('chart.upperLevel') },
               { price: output?.lowerLevel ?? null, color: '#5b9bff', title: t('chart.lowerLevel') },
               { price: myPosition?.entryPrice ?? null, color: '#5b9bff', title: t('chart.entry') },

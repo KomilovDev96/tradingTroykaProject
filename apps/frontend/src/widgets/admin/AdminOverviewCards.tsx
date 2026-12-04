@@ -17,7 +17,7 @@ export function AdminOverviewCards({ overview, loading }: { overview: AdminOverv
     { title: t('admin.openPositions'), value: overview?.openPositions ?? 0 },
     { title: t('admin.totalTrades'), value: overview?.totalTrades ?? 0 },
     { title: t('admin.totalNet'), value: net, precision: 2, color: net > 0 ? GREEN : net < 0 ? RED : undefined },
-    { title: t('admin.resetRequests'), value: overview?.openResetRequests ?? 0, color: overview?.openResetRequests ? '#e0a800' : undefined },
+    { title: t('admin.resetRequests'), value: overview?.openResetRequests ?? 0, color: overview?.openResetRequests ? '#ff9f43' : undefined },
   ];
 
   return (

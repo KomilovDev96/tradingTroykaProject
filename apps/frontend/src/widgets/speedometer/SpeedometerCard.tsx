@@ -16,7 +16,7 @@ export function SpeedometerCard() {
           </Descriptions.Item>
           <Descriptions.Item label={t('speed.hourly')}>{t('strategy.rangePoints', { n: speed.hourlySpeed.toFixed(2) })}</Descriptions.Item>
           <Descriptions.Item label={t('speed.daily')}>
-            <b style={{ color: '#ffb300' }}>{t('strategy.rangePoints', { n: speed.dailySpeed.toFixed(2) })}</b>
+            <b style={{ color: '#ff9f43' }}>{t('strategy.rangePoints', { n: speed.dailySpeed.toFixed(2) })}</b>
           </Descriptions.Item>
           <Descriptions.Item label={t('speed.step')}>{t('strategy.rangePoints', { n: speed.step.toFixed(2) })}</Descriptions.Item>
           <Descriptions.Item label={t('speed.targets')} span={2}>

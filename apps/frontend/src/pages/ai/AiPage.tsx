@@ -195,7 +195,7 @@ export function AiPage() {
     ? [
         { price: pos.entryPrice, color: '#5b9bff', title: t('chart.entry'), lineStyle: 0 },
         { price: pos.stopLoss, color: '#ff5d6c', title: 'STOP LOSS', lineStyle: 0 },
-        { price: pos.stage >= 1 ? null : pos.initialStopLoss === pos.stopLoss ? null : pos.initialStopLoss, color: '#f5b83d', title: t('ai.initialStop') },
+        { price: pos.stage >= 1 ? null : pos.initialStopLoss === pos.stopLoss ? null : pos.initialStopLoss, color: '#ff9f43', title: t('ai.initialStop') },
         { price: pos.takeProfit, color: '#00e676', title: 'TP', lineStyle: 0 },
       ]
     : [];

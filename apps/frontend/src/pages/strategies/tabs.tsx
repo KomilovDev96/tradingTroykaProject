@@ -14,7 +14,7 @@ import { PlanLadder, RecentTrades, StatRow, WhenCard } from './parts';
 const GREEN = '#3ddc97';
 const RED = '#ff5d6c';
 const BLUE = '#5b9bff';
-const GOLD = '#f5b83d';
+const AMBER = '#ff9f43';
 
 export function Chart({ candles, levels, title }: { candles: ReturnType<typeof useMarketStore.getState>['candles']; levels: ChartLevel[]; title: string }) {
   return (
@@ -44,7 +44,7 @@ export function TroykaAnalysis() {
   const dir = o.movementDirection === 'UP' ? t('strat.a.up') : o.movementDirection === 'DOWN' ? t('strat.a.down') : t('strat.a.none');
   const levels: ChartLevel[] = [
     { price: o.highDemand, color: RED, title: t('strat.a.max') },
-    { price: o.lowDemand, color: GOLD, title: t('strat.a.min') },
+    { price: o.lowDemand, color: AMBER, title: t('strat.a.min') },
     { price: o.upperLevel, color: BLUE, title: t('strat.a.upper'), lineStyle: 1 },
     { price: o.lowerLevel, color: BLUE, title: t('strat.a.lower'), lineStyle: 1 },
   ];
@@ -54,7 +54,7 @@ export function TroykaAnalysis() {
         stats={[
           { label: t('strat.a.price'), value: fmt(o.currentPrice) },
           { label: t('strat.a.max'), value: fmt(o.highDemand), color: RED },
-          { label: t('strat.a.min'), value: fmt(o.lowDemand), color: GOLD },
+          { label: t('strat.a.min'), value: fmt(o.lowDemand), color: AMBER },
           { label: t('strat.a.range'), value: o.rangePoints === null ? '—' : t('strat.a.points', { n: o.rangePoints.toFixed(1) }) },
           { label: t('strat.a.trend'), value: dir, hint: t('strat.a.candles', { n: Math.min(3, Math.floor(o.movementDuration / 5)) }) },
         ]}
@@ -134,7 +134,7 @@ export function H1Analysis() {
   const dir = o.movementDirection === 'UP' ? t('strat.a.up') : o.movementDirection === 'DOWN' ? t('strat.a.down') : t('strat.a.none');
   const levels: ChartLevel[] = [
     { price: has ? hi : null, color: RED, title: t('strat.a.max') },
-    { price: has ? lo : null, color: GOLD, title: t('strat.a.min') },
+    { price: has ? lo : null, color: AMBER, title: t('strat.a.min') },
   ];
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -142,7 +142,7 @@ export function H1Analysis() {
         stats={[
           { label: t('strat.a.price'), value: fmt(o.currentPrice) },
           { label: t('strat.a.max'), value: has ? fmt(hi) : '—', color: RED, hint: '24 h' },
-          { label: t('strat.a.min'), value: has ? fmt(lo) : '—', color: GOLD, hint: '24 h' },
+          { label: t('strat.a.min'), value: has ? fmt(lo) : '—', color: AMBER, hint: '24 h' },
           { label: t('strat.a.adr'), value: sp ? t('strat.a.points', { n: sp.dailySpeed.toFixed(1) }) : '—' },
           { label: t('strat.a.step'), value: sp ? t('strat.a.points', { n: sp.step.toFixed(1) }) : '—' },
           { label: t('strat.a.trend'), value: dir, hint: t('strat.a.candles', { n: o.movementCandles }) },
@@ -208,7 +208,7 @@ export function AiAnalysisTab() {
   const last = data?.last ?? null;
   const levels: ChartLevel[] = [
     { price: o?.highDemand ?? null, color: RED, title: t('strat.a.max') },
-    { price: o?.lowDemand ?? null, color: GOLD, title: t('strat.a.min') },
+    { price: o?.lowDemand ?? null, color: AMBER, title: t('strat.a.min') },
   ];
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -286,7 +286,7 @@ export function AiLongAnalysisTab() {
   const candles = useMarketStore((s) => s.longTermCandles);
   const plan = data?.plan ?? null;
   const last = data?.last ?? null;
-  const levels: ChartLevel[] = [{ price: plan?.invalidation ?? null, color: GOLD, title: t('strat.e.invalidation') }];
+  const levels: ChartLevel[] = [{ price: plan?.invalidation ?? null, color: AMBER, title: t('strat.e.invalidation') }];
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Card size="small" title={t('strat.a.verdict')} extra={last && <Tag>{formatDateTimeShort(last.time)}</Tag>}>
@@ -310,7 +310,7 @@ export function AiLongEntriesTab() {
         { price: plan.takeProfit1, color: '#2ea043', title: 'TP1' },
         { price: plan.takeProfit2, color: '#2ea043', title: 'TP2' },
         { price: plan.takeProfit3, color: '#00e676', title: 'TP3', lineStyle: 0 },
-        { price: plan.invalidation, color: GOLD, title: t('strat.e.invalidation') },
+        { price: plan.invalidation, color: AMBER, title: t('strat.e.invalidation') },
       ]
     : [];
   return (
@@ -340,7 +340,7 @@ export function AiLongEntriesTab() {
                     { label: 'TP1', price: plan.takeProfit1, color: '#2ea043', done: plan.targetsHit >= 1 },
                     { label: 'TP2', price: plan.takeProfit2, color: '#2ea043', done: plan.targetsHit >= 2 },
                     { label: 'TP3', price: plan.takeProfit3, color: '#00e676', done: plan.targetsHit >= 3 },
-                    { label: t('strat.e.invalidation'), price: plan.invalidation, color: GOLD },
+                    { label: t('strat.e.invalidation'), price: plan.invalidation, color: AMBER },
                   ]}
                 />
                 <Typography.Text strong>{t('strat.e.thesis')}</Typography.Text>

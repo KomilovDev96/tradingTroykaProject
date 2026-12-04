@@ -238,7 +238,7 @@ export function AiLongPage() {
         { price: plan.takeProfit1, color: '#00e676', title: 'TP1' },
         { price: plan.takeProfit2, color: '#00e676', title: 'TP2' },
         { price: plan.takeProfit3, color: '#00e676', title: 'TP3', lineStyle: 0 },
-        { price: plan.invalidation, color: '#f5b83d', title: t('aiLong.invalidation') },
+        { price: plan.invalidation, color: '#ff9f43', title: t('aiLong.invalidation') },
       ]
     : [];
 
