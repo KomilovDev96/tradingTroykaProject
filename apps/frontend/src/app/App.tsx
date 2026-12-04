@@ -1,6 +1,6 @@
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp, ConfigProvider } from 'antd';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ME_QUERY_KEY } from '../entities/session/api/session';
 import { ApiError } from '../shared/api/httpClient';
 import { ANTD_LOCALES, useLanguageStore } from '../shared/i18n';
@@ -21,6 +21,7 @@ import { AuthorPage } from '../pages/author/AuthorPage';
 import { StrategiesPage } from '../pages/strategies/StrategiesPage';
 import { StrategyDetailPage } from '../pages/strategies/StrategyDetailPage';
 import { AdminPage } from '../pages/admin/AdminPage';
+import { HomePage } from '../pages/home/HomePage';
 
 const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -43,7 +44,7 @@ export default function App() {
             <Route path="/login" element={<RequireAuth guestOnly><LoginPage /></RequireAuth>} />
             <Route path="/register" element={<RequireAuth guestOnly><RegisterPage /></RequireAuth>} />
             <Route element={<RequireAuth><Layout /></RequireAuth>}>
-              <Route index element={<Navigate to="/strategies" replace />} />
+              <Route index element={<HomePage />} />
               <Route path="/scalping" element={<DashboardPage />} />
               <Route path="/strategies" element={<StrategiesPage />} />
               <Route path="/authors/:id" element={<AuthorPage />} />

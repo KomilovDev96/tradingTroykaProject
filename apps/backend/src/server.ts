@@ -8,6 +8,8 @@ import type { LongTermRunner } from './engine/longTermRunner';
 import type { AiRunner } from './engine/aiRunner';
 import type { AiLongRunner } from './engine/aiLongRunner';
 import { parseAuthorInput } from './db/authorValidation';
+import { parseBannerInput } from './db/bannerValidation';
+import { createBanner, deleteBanner, listAllBanners, listVisibleBanners, reorderBanners, updateBanner, type BannerInput } from './db/bannerRepository';
 import { createAuthor, deleteAuthor, listAuthors, readAssignments, saveAssignments, updateAuthor, type Assignments, type AuthorInput } from './db/authorRepository';
 import { listPlansPage } from './db/aiLongRepository';
 import { askClaude } from './ai/claudeClient';
@@ -93,6 +95,8 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
       credentials: true,
     }),
   );
+  // Banner images travel as data URLs (≤ ~600 KB), above express's 100 KB default; only this path gets the bigger limit.
+  app.use('/api/banners', express.json({ limit: '1mb' }));
   app.use(express.json());
 
   app.get('/api/health', (_req, res) => {
@@ -308,6 +312,36 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
   }));
   app.delete('/api/authors/:id', requireSuperAdmin, route(async (req, res) => {
     if (!(await deleteAuthor(String(req.params.id)))) return void res.status(404).json({ error: 'NOT_FOUND' });
+    res.json({ ok: true });
+  }));
+
+  // ---- Home page banners: everyone reads the active ones, only the super admin manages them ----
+  app.get('/api/banners', route(async (_req, res) => {
+    res.json({ banners: await listVisibleBanners() });
+  }));
+  app.get('/api/banners/all', requireSuperAdmin, route(async (_req, res) => {
+    res.json({ banners: await listAllBanners() });
+  }));
+  app.post('/api/banners', requireSuperAdmin, route(async (req, res) => {
+    const input = parseBannerInput(req.body, false);
+    if (!input) return void res.status(400).json({ error: 'INVALID_BANNER' });
+    res.status(201).json(await createBanner(input as BannerInput));
+  }));
+  app.put('/api/banners/order', requireSuperAdmin, route(async (req, res) => {
+    const ids = (req.body as { ids?: unknown } | undefined)?.ids;
+    if (!Array.isArray(ids) || ids.length > 200 || !ids.every((x) => typeof x === 'string')) return void res.status(400).json({ error: 'INVALID_ORDER' });
+    await reorderBanners(ids as string[]);
+    res.json({ banners: await listAllBanners() });
+  }));
+  app.patch('/api/banners/:id', requireSuperAdmin, route(async (req, res) => {
+    const input = parseBannerInput(req.body, true);
+    if (!input) return void res.status(400).json({ error: 'INVALID_BANNER' });
+    const updated = await updateBanner(String(req.params.id), input);
+    if (!updated) return void res.status(404).json({ error: 'NOT_FOUND' });
+    res.json(updated);
+  }));
+  app.delete('/api/banners/:id', requireSuperAdmin, route(async (req, res) => {
+    if (!(await deleteBanner(String(req.params.id)))) return void res.status(404).json({ error: 'NOT_FOUND' });
     res.json({ ok: true });
   }));
 

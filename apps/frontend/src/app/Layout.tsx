@@ -21,6 +21,7 @@ export function Layout() {
   const isSuper = me.data?.role === 'SUPERADMIN';
   const item = (path: string, label: string) => ({ key: path, label: <Link to={path}>{label}</Link> });
   const mainItems = [
+    item('/', t('nav.home')),
     item('/strategies', t('nav.strategies')),
     item('/trades', t('nav.trades')),
     item('/analytics', t('nav.analytics')),
@@ -35,6 +36,7 @@ export function Layout() {
     : mainItems;
   // The live trading panels are opened from a strategy page, so the "Strategies" item stays highlighted there.
   const inStrategies = ['/strategies', '/scalping', '/long-term'].some((p) => location.pathname.startsWith(p));
+  // '/' is the home item and is highlighted only on the exact root path.
   const selected = inStrategies ? '/strategies' : location.pathname;
 
   const handleLogout = () => {

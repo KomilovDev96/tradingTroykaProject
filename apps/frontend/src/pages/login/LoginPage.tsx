@@ -48,7 +48,7 @@ export function LoginPage() {
   const onFinish = async (values: { login: string; password: string }) => {
     try {
       const { account } = await login.mutateAsync({ login: values.login.trim(), password: values.password });
-      // The super admin always opens its own panel; everyone else returns to where they were going.
+      // The super admin always lands on the home page; everyone else returns to where they were going.
       navigate(account.role === 'SUPERADMIN' ? homePathFor(account) : (from ?? '/'), { replace: true });
     } catch {
       // shown below via login.error

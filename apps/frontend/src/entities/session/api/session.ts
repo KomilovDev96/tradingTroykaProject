@@ -13,9 +13,9 @@ export interface Account {
   analysisPaused: boolean;
 }
 
-/** Where an account lands after signing in: the super admin gets its own panel. */
-export function homePathFor(account: Account): string {
-  return account.role === 'SUPERADMIN' ? '/admin' : '/strategies';
+/** Where an account lands after signing in: everyone starts on the home page (the super admin's panel is one tile away). */
+export function homePathFor(_account: Account): string {
+  return '/';
 }
 
 /** Inside the Telegram Mini App: sign in with the signed initData before the login page is ever shown. Any failure = the normal form. */

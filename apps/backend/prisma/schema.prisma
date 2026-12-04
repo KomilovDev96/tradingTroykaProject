@@ -281,6 +281,23 @@ model Author {
   createdAt DateTime @default(now())
 }
 
+/// Home page banner (carousel slide). Image is a client-resized data URL; linkUrl is "/path" or http(s), sanitized by the API.
+model Banner {
+  id          String    @id @default(cuid())
+  title       String    @default("")
+  text        String    @default("")
+  buttonLabel String    @default("")
+  linkUrl     String    @default("")
+  image       String
+  active      Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([active, sortOrder])
+}
+
 /// Per-account on/off switch for a strategy. No row means OFF (the default for everyone). Off = no NEW positions
 /// for that account; positions already open keep being managed until they close.
 model StrategyActivation {
