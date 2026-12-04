@@ -45,6 +45,11 @@ export function createAdminRouter(): Router {
   const router = Router();
   router.use(requireSuperAdmin);
 
+  /** What the admin card needs to set up the Mini App; never the token itself. */
+  router.get('/telegram-miniapp', (_req, res) => {
+    res.json({ enabled: env.telegramBotToken !== null, botUsername: env.telegramBotUsername });
+  });
+
   router.get('/dashboard', route(async (_req, res) => {
     const [accounts, closed, openByAccount, resetRequests] = await Promise.all([
       listAccounts(),

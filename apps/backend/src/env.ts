@@ -24,6 +24,9 @@ export const env = {
   superAdminPassword: process.env.SUPERADMIN_PASSWORD || null,
   /** AI strategy: the key never leaves the server. Without it the strategy can't be switched on. */
   anthropicApiKey: process.env.ANTHROPIC_API_KEY?.trim() || null,
+  /** Telegram Mini App sign-in: the bot's token (from BotFather) validates initData. Empty = the endpoint is disabled. */
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN?.trim() || null,
+  telegramBotUsername: process.env.TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, '') || null,
   aiModel: process.env.AI_MODEL?.trim() || 'claude-sonnet-5-5',
   /** Pause between two analyses while no position is open. */
   aiIntervalSec: Math.max(20, Number(process.env.AI_INTERVAL_SEC ?? 60)),

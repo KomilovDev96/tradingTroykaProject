@@ -114,6 +114,55 @@ export async function ensureSuperAdmin(login: string, initialPasswordHash: () =>
   return 'created';
 }
 
+// --- Telegram Mini App ----------------------------------------------------------------------
+
+/** Not a valid scrypt hash (see verifyPassword), so a Telegram-only account can't be signed into with a password. */
+const NO_PASSWORD_HASH = 'telegram$disabled';
+
+export function findAccountByTelegramId(telegramId: string) {
+  return prisma.account.findUnique({ where: { telegramId }, select: ACCOUNT_SELECT });
+}
+
+/** Always a plain USER: Telegram can never create or elevate a super admin. */
+export async function createTelegramAccount(input: { telegramId: string; telegramUsername: string | null; name: string }): Promise<AccountDTO> {
+  try {
+    return await prisma.account.create({
+      data: {
+        name: input.name,
+        login: `tg${input.telegramId}`,
+        email: null,
+        phone: null,
+        passwordHash: NO_PASSWORD_HASH,
+        role: 'USER',
+        telegramId: input.telegramId,
+        telegramUsername: input.telegramUsername,
+      },
+      select: ACCOUNT_SELECT,
+    });
+  } catch (err) {
+    // Two first opens at once: the other request created it a moment ago.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      const existing = await findAccountByTelegramId(input.telegramId);
+      if (existing) return existing;
+    }
+    throw err;
+  }
+}
+
+export async function linkTelegram(accountId: string, telegramId: string, telegramUsername: string | null): Promise<'ok' | 'TELEGRAM_TAKEN'> {
+  try {
+    await prisma.account.update({ where: { id: accountId }, data: { telegramId, telegramUsername } });
+    return 'ok';
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return 'TELEGRAM_TAKEN';
+    throw err;
+  }
+}
+
+export async function updateTelegramUsername(accountId: string, telegramUsername: string | null): Promise<void> {
+  await prisma.account.update({ where: { id: accountId }, data: { telegramUsername } });
+}
+
 // --- sessions -------------------------------------------------------------------------------
 
 /** Creates a session and returns the raw cookie token — only its hash is stored. */

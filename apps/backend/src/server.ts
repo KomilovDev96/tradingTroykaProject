@@ -23,9 +23,14 @@ import { Hub } from './ws/hub';
 import { hashPassword, verifyPassword } from './auth/password';
 import { AttemptLimiter } from './auth/rateLimit';
 import { authenticate, clearSessionCookie, readCookie, requireAuth, SESSION_COOKIE, setSessionCookie } from './auth/session';
+import { validateInitData, type TelegramUser } from './auth/telegramInitData';
 import { checkPassword, normalizeLogin, normalizePhone, validateRegistration } from './auth/validation';
 import {
   createAccount,
+  createTelegramAccount,
+  findAccountByTelegramId,
+  linkTelegram,
+  updateTelegramUsername,
   createResetRequest,
   changeOwnPassword,
   createSession,
@@ -138,6 +143,70 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
     setSessionCookie(res, session.token, session.expiresAt);
     const { passwordHash: _hash, lastLoginAt: _last, createdAt: _created, ...dto } = account;
     res.json({ account: dto });
+  }));
+
+  /** Reads and validates the Mini App initData; answers the error itself and returns null when it can't be used. */
+  const readTelegramUser = (req: Request, res: Response): TelegramUser | null => {
+    if (!env.telegramBotToken) {
+      res.status(503).json({ error: 'TELEGRAM_DISABLED' });
+      return null;
+    }
+    const initData = req.body?.initData;
+    if (typeof initData !== 'string' || initData.length === 0 || initData.length > 4096) {
+      res.status(400).json({ error: 'INITDATA_INVALID' });
+      return null;
+    }
+    const checked = validateInitData(initData, env.telegramBotToken);
+    if (!checked.ok) {
+      res.status(401).json({ error: checked.error });
+      return null;
+    }
+    return checked.user;
+  };
+
+  /**
+   * Mini App sign-in. A Telegram user we have not seen gets a normal USER account (the site already has open
+   * sign-up, so this adds no new privilege); Telegram can never create or elevate a SUPERADMIN. Accounts that
+   * already exist are connected through /api/auth/telegram/link instead of being guessed by name or phone.
+   */
+  app.post('/api/auth/telegram', route(async (req, res) => {
+    if (loginLimiter.isBlocked(`tg|${req.ip}`)) {
+      res.status(429).json({ error: 'TOO_MANY_ATTEMPTS' });
+      return;
+    }
+    const tg = readTelegramUser(req, res);
+    if (!tg) {
+      if (env.telegramBotToken) loginLimiter.recordFailure(`tg|${req.ip}`);
+      return;
+    }
+    const telegramId = String(tg.id);
+    let account = await findAccountByTelegramId(telegramId);
+    if (!account) {
+      const name = [tg.firstName, tg.lastName].filter(Boolean).join(' ').trim().slice(0, 60) || tg.username || 'Telegram';
+      account = await createTelegramAccount({ telegramId, telegramUsername: tg.username, name });
+    }
+    const session = await createSession(account.id);
+    await touchLastLogin(account.id);
+    setSessionCookie(res, session.token, session.expiresAt);
+    res.json({ account });
+  }));
+
+  /** A signed-in account connects its Telegram, so the Mini App opens straight into it. */
+  app.post('/api/auth/telegram/link', requireAuth, route(async (req, res) => {
+    const tg = readTelegramUser(req, res);
+    if (!tg) return;
+    const me = accountOf(res);
+    const taken = await findAccountByTelegramId(String(tg.id));
+    if (taken && taken.id !== me.id) {
+      res.status(409).json({ error: 'TELEGRAM_TAKEN' });
+      return;
+    }
+    if (taken) await updateTelegramUsername(me.id, tg.username);
+    else if ((await linkTelegram(me.id, String(tg.id), tg.username)) === 'TELEGRAM_TAKEN') {
+      res.status(409).json({ error: 'TELEGRAM_TAKEN' });
+      return;
+    }
+    res.json({ ok: true });
   }));
 
   app.post('/api/auth/logout', route(async (req, res) => {

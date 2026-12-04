@@ -146,6 +146,9 @@ model Account {
   role           Role                   @default(USER)
   /// «Остановить анализ» is per account: a paused account gets no new positions.
   analysisPaused Boolean                @default(false)
+  /// Telegram user id (as text: ids can exceed 32 bits) of the Mini App sign-in. Never grants a role.
+  telegramId       String?              @unique
+  telegramUsername String?
   lastLoginAt    DateTime?
   createdAt      DateTime               @default(now())
   sessions       AuthSession[]
