@@ -135,6 +135,8 @@ async function main() {
   // give it one for the restored position (idempotent per signal and account, a closed one is never reopened).
   const joinSuperAdmins = async (trade: TradeDTO | undefined) => {
     if (!trade) return;
+    // Fibo QM after TP1: a newcomer never held the half that was closed there.
+    if (trade.strategy === FIBO_QM_STRATEGY && trade.targetsHit > 0) return;
     const accountIds = await listRecipientIds(trade.strategy); // only accounts that switched this strategy ON
     if (accountIds.length === 0) return;
     await createTradesForSignal(

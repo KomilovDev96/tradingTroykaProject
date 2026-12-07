@@ -2,6 +2,7 @@ import {
   closeFiboQmPosition,
   createFiboQmState,
   FIBO_QM_TIMEFRAME_MS,
+  fiboQmPnl,
   stepFiboQm,
   type FiboQmOutput,
   type FiboQmPosition,
@@ -16,6 +17,7 @@ import {
   closeTradeManually,
   countOpenTradesForSignal,
   createTradesForSignal,
+  markTargetsHit,
   type TradeDTO,
 } from '../db/tradeRepository';
 import { CandleStore } from '../marketdata/candleStore';
@@ -31,13 +33,14 @@ interface PendingClose {
 
 /**
  * «Fibo QM» (30m candles) — same lifecycle as LongTermRunner: one shared signal, one Trade row per
- * account that switched the strategy ON, SL/TP1 close everyone, a manual close only the caller.
+ * account that switched the strategy ON. TP1 books half (targetsHit = 1, filled at the TP1 level), SL/TP2
+ * close the rest for everyone, a manual close only the caller's. pnlPoints weighs the two halves 50/50.
  * Postgres is the source of truth; ticks and closes run strictly one at a time.
  *
  * Trade columns reuse (no schema change): movementStartTime = signal candle open, movementStartPrice =
  * the broken old high/low, high/lowDemand = the two Fibo anchors, rangePoints = Fibo range,
- * dailySpeed = Fibo range, breakevenStep = distance to TP1 (stored only, the stop never moves), takeProfit1/2 = 1.618 / 2.618
- * (takeProfit3 = TP2). A setup still waiting for its entry lives in memory only and is lost on restart.
+ * dailySpeed = Fibo range, breakevenStep = distance to TP1 (stored only, the stop never moves), takeProfit1/2 = 1.618 / 2.618, targetsHit = half already closed
+ * (takeProfit3 = TP2). A setup still waiting for its entry lives in memory and is rebuilt from the candles after a restart.
  */
 export class FiboQmRunner {
   private state: FiboQmState = createFiboQmState();
@@ -71,6 +74,7 @@ export class FiboQmRunner {
       fibZero: buy ? trade.lowDemand : trade.highDemand,
       fibOne: buy ? trade.highDemand : trade.lowDemand,
       confirmationTime: trade.confirmationTime,
+      targetsHit: trade.targetsHit,
     };
     this.state = { ...createFiboQmState(), phase: buy ? 'BUY_ACTIVE' : 'SELL_ACTIVE', activePosition: position };
   }
@@ -106,6 +110,8 @@ export class FiboQmRunner {
             this.openTradeSignalId = null;
             break;
           }
+        } else if (event.type === 'TARGET_HIT' && this.openTradeSignalId) {
+          await markTargetsHit(this.openTradeSignalId, event.target);
         } else if (event.type === 'POSITION_CLOSED' && event.reason !== 'MANUAL' && this.openTradeSignalId) {
           this.pendingCloses.push({
             signalId: this.openTradeSignalId,
@@ -190,7 +196,7 @@ export class FiboQmRunner {
       const signalId = this.openTradeSignalId;
       if (!position || !signalId) return null;
 
-      const pnlPoints = position.direction === 'BUY' ? currentPrice - position.entryPrice : position.entryPrice - currentPrice;
+      const pnlPoints = fiboQmPnl(position, currentPrice);
       const closed = await closeTradeManually(signalId, accountId, currentPrice, currentTime, pnlPoints);
       if (!closed) return null;
 

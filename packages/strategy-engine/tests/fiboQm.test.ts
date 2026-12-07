@@ -5,6 +5,8 @@ import {
   closeFiboQmPosition,
   createFiboQmState,
   detectFiboQmSetup,
+  isCompleteFiboQmSetup,
+  latestFiboQmSetup,
   fiboQmLevels,
   FIBO_QM_TIMEFRAME_MS as M30,
   stepFiboQm,
@@ -77,12 +79,16 @@ describe('Fibo QM detector', () => {
     expect(e.ob).toEqual({ top: 106, bottom: 104 }); // upper shadow … lower edge of the body
   });
 
-  it('has no entries 4 and 5 without a hammer', () => {
+  it('without the IMB and the OB (no hammer) there is no entry at all', () => {
     const noHammer = BUY.map((k, i) => (i === 12 ? c(12, 105, 106, 98, 99) : k));
     const s = detectFiboQmSetup(noHammer, 15)!;
     expect(s.hammer).toBeNull();
     expect(s.entries.imb).toBeNull();
     expect(s.entries.ob).toBeNull();
+    expect(isCompleteFiboQmSetup(s)).toBe(false);
+    expect(latestFiboQmSetup(noHammer)).toBeNull();
+    const first = tick(createFiboQmState(), noHammer.slice(0, 15), 117, closedAt(HISTORY[14]));
+    expect(tick(first.state, noHammer, 119, closedAt(BREAK)).output.pending).toBeNull();
   });
 
   it('SELL is the exact mirror', () => {
@@ -125,10 +131,51 @@ describe('Fibo QM analysis', () => {
     const after = c(16, 119, 120, 110, 112);
     const a = analyzeFiboQm([...BUY, after], closedAt(after));
     expect(a.setup?.fibOne).toBe(124);
-    expect(a.entriesTouched).toEqual([false, true, true, false, false]);
+    expect(a.entryTimes).toEqual([null, after.time, after.time, null, null]);
+    expect(a.exit).toBeNull();
+    expect(a.setup).toMatchObject({ priorHigh: { price: 130 }, priorLow: { price: 108 } });
     expect(a.invalidated).toBe(false);
     const dead = c(17, 112, 113, 97, 99);
     expect(analyzeFiboQm([...BUY, after, dead], closedAt(dead)).invalidated).toBe(true);
+  });
+});
+
+describe('Fibo QM exit point', () => {
+  it('marks TP1, then TP2 or the stop after the main entry', () => {
+    const entry = c(16, 119, 126, 118, 125);
+    const target = c(17, 125, 141, 124, 140);
+    const half = analyzeFiboQm([...BUY, entry, target], closedAt(target));
+    expect(half).toMatchObject({ tp1Time: target.time, exit: null });
+    const second = c(18, 140, 167, 139, 166);
+    const a = analyzeFiboQm([...BUY, entry, target, second], closedAt(second));
+    expect(a.entryTimes?.[0]).toBe(entry.time);
+    expect(a.exit).toMatchObject({ time: second.time, reason: 'TAKE_PROFIT' });
+    const stop = c(17, 125, 126, 98, 99);
+    const b = analyzeFiboQm([...BUY, entry, stop], closedAt(stop));
+    expect(b.exit).toMatchObject({ price: 98, reason: 'STOP_LOSS' });
+    expect(b.invalidated).toBe(false);
+  });
+
+  it('ignores entry levels touched after TP1', () => {
+    const entry = c(16, 119, 126, 118, 125);
+    const target = c(17, 125, 141, 124, 140);
+    const later = c(18, 140, 141, 105, 106);
+    const a = analyzeFiboQm([...BUY, entry, target, later], closedAt(later));
+    expect(a.entryTimes).toEqual([entry.time, null, null, null, null]);
+  });
+});
+
+describe('Fibo QM readiness', () => {
+  const at = (candles: Candle[]) => analyzeFiboQm(candles, closedAt(candles[candles.length - 1])).progress;
+
+  it('grows step by step towards the entry', () => {
+    expect(at(HISTORY)).toEqual({ direction: 'BUY', done: [true, true, true, false, false, false], level: 120 });
+    expect(at(BUY)).toEqual({ direction: 'BUY', done: [true, true, true, true, true, false], level: 124 });
+    expect(at([...BUY, c(16, 119, 126, 118, 125)])?.done).toEqual([true, true, true, true, true, true]);
+  });
+
+  it('mirrors for SELL', () => {
+    expect(at(flip(HISTORY))).toEqual({ direction: 'SELL', done: [true, true, true, false, false, false], level: 180 });
   });
 });
 
@@ -150,25 +197,65 @@ describe('Fibo QM engine', () => {
     expect(filled.output.events.map((e) => e.type)).toEqual(['SIGNAL_CONFIRMED']);
   });
 
+  it('arms the setup only once the imbalance has formed after the breaking candle', () => {
+    const history = HISTORY.map((k, i) => (i === 14 ? c(14, 111, 118, 105.5, 117) : k));
+    const breaking = c(15, 117, 124, 111, 119);
+    const gap = c(16, 119, 123, 118.5, 122);
+    const first = tick(createFiboQmState(), history, 117, closedAt(history[14]));
+    const early = tick(first.state, [...history, breaking], 119, closedAt(breaking));
+    expect(early.output.pending).toBeNull();
+    const armedLate = tick(early.state, [...history, breaking, gap], 122, closedAt(gap));
+    expect(armedLate.output.pending?.entries.imb).toEqual({ top: 118.5, bottom: 118 });
+  });
+
   it('drops the setup if price reaches level 0 before the entry', () => {
     const r = tick(armed().state, BUY, 98, later);
     expect(r.output.pending).toBeNull();
     expect(r.output.position).toBeNull();
   });
 
-  it('closes at TP1 (1.618) with no breakeven move on the way', () => {
-    const open = tick(armed().state, BUY, 124, later);
-    const near = tick(open.state, BUY, 139, later + 1);
-    expect(near.output.position?.stopLoss).toBe(98);
-    const done = tick(near.state, BUY, 141, later + 2);
-    expect(done.output.events[0]).toMatchObject({ reason: 'TAKE_PROFIT', pnlPoints: 17 });
-    expect(done.output.phase).toBe('TAKE_PROFIT_HIT');
+  describe('PnL of the two halves (entry 124, stop 98, TP1 140.068, TP2 166.068)', () => {
+    const opened = () => tick(armed().state, BUY, 124, later).state;
+    const half = () => tick(opened(), BUY, 141, later + 1);
+    const pnl = (event: unknown) => (event as { pnlPoints: number }).pnlPoints;
+
+    it('stop before TP1 loses the whole position', () => {
+      expect(tick(opened(), BUY, 98.1, later + 1).output.position).not.toBeNull();
+      expect(tick(opened(), BUY, 98, later + 1).output.events[0]).toMatchObject({ reason: 'STOP_LOSS', pnlPoints: -26 });
+    });
+
+    it('TP1 books half and keeps the stop at level 0', () => {
+      const r = half();
+      expect(r.output.events).toEqual([{ type: 'TARGET_HIT', signalId: r.output.position!.signalId, target: 1 }]);
+      expect(r.output.position).toMatchObject({ targetsHit: 1, stopLoss: 98 });
+      expect(r.output.pnlPoints).toBeCloseTo((16.068 + 17) / 2);
+    });
+
+    it('TP1 + TP2', () => {
+      const done = tick(half().state, BUY, 167, later + 2);
+      expect(done.output.events[0]).toMatchObject({ reason: 'TAKE_PROFIT', exitPrice: 167 });
+      expect(pnl(done.output.events[0])).toBeCloseTo((16.068 + 43) / 2);
+      expect(done.output.phase).toBe('TAKE_PROFIT_HIT');
+    });
+
+    it('TP1 + stop', () => {
+      const done = tick(half().state, BUY, 98, later + 2);
+      expect(done.output.events[0]).toMatchObject({ reason: 'STOP_LOSS' });
+      expect(pnl(done.output.events[0])).toBeCloseTo((16.068 - 26) / 2);
+    });
+
+    it('manual close before and after TP1', () => {
+      expect(closeFiboQmPosition(opened(), 126, later + 1).event).toMatchObject({ reason: 'MANUAL', pnlPoints: 2 });
+      const after = closeFiboQmPosition(half().state, 150, later + 2);
+      expect(pnl(after.event)).toBeCloseTo((16.068 + 26) / 2);
+      expect(after.state.activePosition).toBeNull();
+    });
   });
 
-  it('stops out at level 0 exactly', () => {
-    const open = tick(armed().state, BUY, 124, later);
-    expect(tick(open.state, BUY, 98.1, later + 1).output.position).not.toBeNull();
-    expect(tick(open.state, BUY, 98, later + 1).output.events[0]).toMatchObject({ reason: 'STOP_LOSS', pnlPoints: -26 });
+  it('takes the waiting order back after a restart', () => {
+    const r = tick(createFiboQmState(), BUY, 119, closedAt(BREAK));
+    expect(r.output.phase).toBe('PENDING_ENTRY');
+    expect(tick(r.state, BUY, 124, later).output.signal).toBe('BUY');
   });
 
   it('trades the SELL mirror', () => {
@@ -176,16 +263,14 @@ describe('Fibo QM engine', () => {
     const pending = tick(first.state, SELL, 181, closedAt(BREAK));
     const open = tick(pending.state, SELL, 176, later);
     expect(open.output.position).toMatchObject({ direction: 'SELL', entryPrice: 176, stopLoss: 202 });
-    expect(tick(open.state, SELL, 159, later + 1).output.events[0]).toMatchObject({ reason: 'TAKE_PROFIT' });
+    const half = tick(open.state, SELL, 159, later + 1);
+    expect(half.output.events[0]).toMatchObject({ type: 'TARGET_HIT' });
+    expect(tick(half.state, SELL, 133, later + 2).output.events[0]).toMatchObject({ reason: 'TAKE_PROFIT' });
   });
 
-  it('never replays history on the first tick; paused takes nothing; manual close releases', () => {
+  it('never replays history on the first tick; paused takes nothing', () => {
     expect(tick(createFiboQmState(), BUY, 130, closedAt(BREAK)).output.pending).toBeNull();
     const first = tick(createFiboQmState(), HISTORY, 117, closedAt(HISTORY[14]));
     expect(stepFiboQm(first.state, { currentPrice: 124, currentTime: closedAt(BREAK), candles: BUY, paused: true }).output.pending).toBeNull();
-    const open = tick(armed().state, BUY, 124, later);
-    const closed = closeFiboQmPosition(open.state, 126, later + 1);
-    expect(closed.event).toMatchObject({ reason: 'MANUAL', pnlPoints: 2 });
-    expect(closed.state.activePosition).toBeNull();
   });
 });

@@ -9,6 +9,7 @@
  *  4. Entries: 1) main = level 1; 2) 0.5; 3) 0.618; 4) the imbalance (IMB) that appears after the hammer
  *     candle from the minimum zone; 5) the order block in the same zone: from the upper shadow to the
  *     lower edge of the body of the signal candle there (the hammer).
+ *     Without BOTH the IMB and the OB there is no entry at all.
  *  5. Stop Loss = level 0. TP1 = 1.618 (guaranteed target, the position closes there), TP2 = 2.618.
  * No breakeven, no stop buffer, no other management.
  *
@@ -17,7 +18,9 @@
  *  - downtrend = that last swing high is lower than the swing high before it, and the minimum after it is
  *    lower than the swing low before it;
  *  - hammer = lower shadow at least twice the body and twice the upper shadow, found on the minimum
- *    candle or the FIBO_QM_HAMMER_WINDOW candles after it; without one there are no entries 4 and 5;
+ *    candle or the FIBO_QM_HAMMER_WINDOW candles after it (no hammer = no OB and no IMB = no setup);
+ *  - the IMB may complete up to two candles after the breaking one: the setup is armed then, unless price
+ *    already reached level 0 or level 1 in between;
  *  - the main entry is an order at level 1: the tracked position opens when price reaches it, and the
  *    setup is dropped if price reaches level 0 first. Entries 2–5 are levels on the chart, not tracked.
  */
@@ -29,7 +32,7 @@ export const FIBO_QM_SWING_STRENGTH = 2;
 export const FIBO_QM_MAX_OLD_LEVEL_AGE = 80;
 export const FIBO_QM_HAMMER_WINDOW = 3;
 /** How many of the latest closed candles are searched for a setup to display. */
-export const FIBO_QM_SIGNAL_WINDOW = 12;
+export const FIBO_QM_SIGNAL_WINDOW = 48;
 
 /** Level 0 = the minimum (BUY) / maximum (SELL), level 1 = the tip of the breaking candle's shadow. */
 export const FIBO_QM_LEVELS = { golden50: 0.5, golden618: 0.618, tp1: 1.618, tp2: 2.618 } as const;
@@ -67,6 +70,9 @@ export interface FiboQmSetup {
   /** The last swing high of the downtrend (BUY) / swing low of the uptrend (SELL) that was broken. */
   oldLevel: number;
   oldLevelTime: number;
+  /** The swing high before the broken one and the swing low before the minimum (the «LOW»): the downtrend lines. */
+  priorHigh: { price: number; time: number };
+  priorLow: { price: number; time: number };
   /** The breaking candle. */
   signalCandle: Candle;
   /** Fib 0 = the minimum (BUY) / maximum (SELL), fib 1 = the breaking candle's high (BUY) / low (SELL). */
@@ -106,6 +112,8 @@ export interface FiboQmPosition {
   fibZero: number;
   fibOne: number;
   confirmationTime: number;
+  /** 1 once TP1 was reached: half of the position is booked there, the rest runs to TP2. */
+  targetsHit: number;
 }
 
 export interface FiboQmState {
@@ -118,20 +126,34 @@ export interface FiboQmState {
 
 export type FiboQmStructure = 'BULLISH' | 'BEARISH' | 'RANGE';
 
+/** How close the next entry is, in rule order: [downtrend, new low, hammer, break, IMB + OB, price at level 1]. */
+export interface FiboQmProgress {
+  direction: 'BUY' | 'SELL';
+  done: boolean[];
+  /** Before the break: the swing that has to be broken. After it: the main entry (level 1). */
+  level: number;
+}
+
 export interface FiboQmAnalysis {
+  progress: FiboQmProgress | null;
   structure: FiboQmStructure;
   lastSwingHigh: FiboQmSwing | null;
   lastSwingLow: FiboQmSwing | null;
   /** The newest setup among the latest closed candles. */
   setup: FiboQmSetup | null;
-  /** Price reached level 0 after the breaking candle: the setup is dead. */
+  /** Price reached level 0 before the main entry: the setup is dead. */
   invalidated: boolean;
-  /** Which entries price reached after the breaking candle: [main, 0.5, 0.618, IMB, OB]. */
-  entriesTouched: [boolean, boolean, boolean, boolean, boolean] | null;
+  /** Open time of the candle that first reached each entry: [main, 0.5, 0.618, IMB, OB]. */
+  entryTimes: (number | null)[] | null;
+  /** Candle that reached TP1 after the main entry (half closed there). */
+  tp1Time: number | null;
+  /** Where the position ended: TP2 or the stop. */
+  exit: { time: number; price: number; reason: 'TAKE_PROFIT' | 'STOP_LOSS' } | null;
 }
 
 export type FiboQmEvent =
   | { type: 'SIGNAL_CONFIRMED'; signalId: string; position: FiboQmPosition }
+  | { type: 'TARGET_HIT'; signalId: string; target: 1 }
   | {
       type: 'POSITION_CLOSED';
       signalId: string;
@@ -201,6 +223,8 @@ function isHammer(c: Candle): boolean {
 
 interface BuyBreak {
   oldLevel: FiboQmSwing;
+  priorHigh: FiboQmSwing;
+  priorLow: FiboQmSwing;
   bottomIndex: number;
   hammerIndex: number | null;
   imb: FiboQmZone | null;
@@ -238,7 +262,7 @@ function findBuyBreak(candles: Candle[], i: number): BuyBreak | null {
         if (candles[s + 2].low > candles[s].high) imb = { top: candles[s + 2].low, bottom: candles[s].high };
       }
     }
-    return { oldLevel: old, bottomIndex, hammerIndex, imb };
+    return { oldLevel: old, priorHigh: highs[h - 1], priorLow, bottomIndex, hammerIndex, imb };
   }
   return null;
 }
@@ -273,6 +297,8 @@ export function detectFiboQmSetup(candles: Candle[], i: number): FiboQmSetup | n
     direction,
     oldLevel: buy ? found.oldLevel.price : -found.oldLevel.price,
     oldLevelTime: found.oldLevel.time,
+    priorHigh: { price: buy ? found.priorHigh.price : -found.priorHigh.price, time: found.priorHigh.time },
+    priorLow: { price: buy ? found.priorLow.price : -found.priorLow.price, time: found.priorLow.time },
     signalCandle: breaking,
     fibZero,
     fibZeroTime: bottom.time,
@@ -286,11 +312,16 @@ export function detectFiboQmSetup(candles: Candle[], i: number): FiboQmSetup | n
   };
 }
 
-/** The newest setup among the last `window` closed candles. */
+/** Only a setup that has both the imbalance and the order block is entered (and shown). */
+export function isCompleteFiboQmSetup(setup: FiboQmSetup | null): setup is FiboQmSetup {
+  return !!setup && setup.entries.imb !== null && setup.entries.ob !== null;
+}
+
+/** The newest complete setup among the last `window` closed candles. */
 export function latestFiboQmSetup(closed: Candle[], window = FIBO_QM_SIGNAL_WINDOW): FiboQmSetup | null {
   for (let i = closed.length - 1; i >= Math.max(0, closed.length - window); i--) {
     const setup = detectFiboQmSetup(closed, i);
-    if (setup) return setup;
+    if (isCompleteFiboQmSetup(setup)) return setup;
   }
   return null;
 }
@@ -304,6 +335,49 @@ function structureOf(highs: FiboQmSwing[], lows: FiboQmSwing[]): FiboQmStructure
   return 'RANGE';
 }
 
+/** BUY-space: the best not-yet-broken swing high and how far its downtrend has developed. */
+function formingBuy(candles: Candle[]): { done: boolean[]; level: number } | null {
+  const last = candles.length - 1;
+  const highs = swingPoints(candles, last, 'high');
+  const lows = swingPoints(candles, last, 'low');
+  let best: { done: boolean[]; level: number; score: number } | null = null;
+  for (let h = highs.length - 1; h >= 1; h--) {
+    const old = highs[h];
+    if (last - old.index > FIBO_QM_MAX_OLD_LEVEL_AGE) break;
+    let bottomIndex = old.index + 1;
+    let broken = false;
+    for (let m = old.index + 1; m <= last; m++) {
+      if (candles[m].high > old.price) broken = true;
+      if (candles[m].low < candles[bottomIndex].low) bottomIndex = m;
+    }
+    if (broken || highs.some((s) => s.index > old.index && s.index < bottomIndex)) continue;
+    const trend = highs[h - 1].price > old.price;
+    const priorLow = [...lows].reverse().find((l) => l.index < old.index);
+    const lowerLow = trend && !!priorLow && candles[bottomIndex].low < priorLow.price;
+    const hammer = lowerLow && candles.slice(bottomIndex, bottomIndex + FIBO_QM_HAMMER_WINDOW + 1).some(isHammer);
+    const done = [trend, lowerLow, hammer, false, false, false];
+    const score = done.filter(Boolean).length;
+    if (score > 0 && (!best || score > best.score)) best = { done, level: old.price, score };
+  }
+  return best && { done: best.done, level: best.level };
+}
+
+function progressOf(closed: Candle[], setup: FiboQmSetup | null, live: boolean, entered: boolean): FiboQmProgress | null {
+  if (setup && live) return { direction: setup.direction, done: [true, true, true, true, true, entered], level: setup.entries.main };
+  // Just broken, with the hammer, but the imbalance has not formed yet.
+  for (let j = closed.length - 1; j >= Math.max(0, closed.length - 2); j--) {
+    const early = detectFiboQmSetup(closed, j);
+    if (early?.hammer && early.entries.imb === null) return { direction: early.direction, done: [true, true, true, true, false, false], level: early.entries.main };
+  }
+  const buy = formingBuy(closed);
+  const sell = formingBuy(mirror(closed));
+  const count = (f: { done: boolean[] } | null) => (f ? f.done.filter(Boolean).length : 0);
+  if (!buy && !sell) return null;
+  return count(sell) > count(buy)
+    ? { direction: 'SELL', done: sell!.done, level: -sell!.level }
+    : { direction: 'BUY', done: buy!.done, level: buy!.level };
+}
+
 /** Analysis section: structure, last swings, the newest setup and which entries were reached. */
 export function analyzeFiboQm(candles: Candle[], currentTime: number): FiboQmAnalysis {
   const closed = candles.filter((c) => c.time + FIBO_QM_TIMEFRAME_MS <= currentTime);
@@ -311,19 +385,39 @@ export function analyzeFiboQm(candles: Candle[], currentTime: number): FiboQmAna
   const lows = swingPoints(closed, closed.length - 1, 'low');
   const setup = latestFiboQmSetup(closed);
   let invalidated = false;
-  let entriesTouched: FiboQmAnalysis['entriesTouched'] = null;
+  let entryTimes: FiboQmAnalysis['entryTimes'] = null;
+  let tp1Time: number | null = null;
+  let exit: FiboQmAnalysis['exit'] = null;
   if (setup) {
     const buy = setup.direction === 'BUY';
     const after = candles.filter((c) => c.time > setup.signalCandle.time);
     // Entry 1 is reached by moving WITH the break (back to level 1), entries 2–5 by retracing against it.
-    const broke = (price: number) => after.some((c) => (buy ? c.high >= price : c.low <= price));
-    const retraced = (price: number) => after.some((c) => (buy ? c.low <= price : c.high >= price));
+    const broke = (c: Candle, price: number) => (buy ? c.high >= price : c.low <= price);
+    const retraced = (c: Candle, price: number) => (buy ? c.low <= price : c.high >= price);
     const edge = (z: FiboQmZone | null) => (z ? (buy ? z.top : z.bottom) : null);
-    const reached = (price: number | null) => price !== null && retraced(price);
-    invalidated = retraced(setup.stopLoss);
-    entriesTouched = [broke(setup.entries.main), retraced(setup.entries.fib50), retraced(setup.entries.fib618), reached(edge(setup.entries.imb)), reached(edge(setup.entries.ob))];
+    const firstRetrace = (price: number | null) => (price === null ? null : (after.find((c) => retraced(c, price))?.time ?? null));
+    const mainIndex = after.findIndex((c) => broke(c, setup.entries.main));
+    const stopIndex = after.findIndex((c) => retraced(c, setup.stopLoss));
+    invalidated = stopIndex >= 0 && (mainIndex < 0 || stopIndex < mainIndex);
+    const main = mainIndex >= 0 && !invalidated ? after[mainIndex].time : null;
+    entryTimes = [main, firstRetrace(setup.entries.fib50), firstRetrace(setup.entries.fib618), firstRetrace(edge(setup.entries.imb)), firstRetrace(edge(setup.entries.ob))];
+    if (main !== null) {
+      // A candle that spans both levels counts as the stop: the order inside it is unknown.
+      for (const c of after.slice(mainIndex)) {
+        if (retraced(c, setup.stopLoss)) exit = { time: c.time, price: setup.stopLoss, reason: 'STOP_LOSS' };
+        else {
+          if (tp1Time === null && broke(c, setup.takeProfit1)) tp1Time = c.time;
+          if (broke(c, setup.takeProfit2)) exit = { time: c.time, price: setup.takeProfit2, reason: 'TAKE_PROFIT' };
+        }
+        if (exit) break;
+      }
+    }
+    // No entry after TP1, the exit or invalidation: a later touch of the same price does not count.
+    const end = tp1Time ?? (exit ? exit.time : invalidated ? after[stopIndex].time : null);
+    if (end !== null) entryTimes = entryTimes.map((t) => (t !== null && t <= end ? t : null));
   }
-  return { structure: structureOf(highs, lows), lastSwingHigh: highs[highs.length - 1] ?? null, lastSwingLow: lows[lows.length - 1] ?? null, setup, invalidated, entriesTouched };
+  const progress = progressOf(closed, setup, !!setup && !invalidated && !exit && tp1Time === null, !!entryTimes?.[0]);
+  return { progress, structure: structureOf(highs, lows), lastSwingHigh: highs[highs.length - 1] ?? null, lastSwingLow: lows[lows.length - 1] ?? null, setup, invalidated, entryTimes, tp1Time, exit };
 }
 
 /* ---------- position ---------- */
@@ -341,11 +435,17 @@ export function buildFiboQmPosition(setup: FiboQmSetup, confirmationTime: number
     fibZero: setup.fibZero,
     fibOne: setup.fibOne,
     confirmationTime,
+    targetsHit: 0,
   };
 }
 
-function pnlOf(position: Pick<FiboQmPosition, 'direction' | 'entryPrice'>, price: number) {
-  return position.direction === 'BUY' ? price - position.entryPrice : position.entryPrice - price;
+/**
+ * Profit of the whole position in price points if what is still open leaves at `price`.
+ * After TP1 one half is already booked at the TP1 level, so each half weighs 50%.
+ */
+export function fiboQmPnl(position: Pick<FiboQmPosition, 'direction' | 'entryPrice' | 'takeProfit1' | 'targetsHit'>, price: number): number {
+  const move = (to: number) => (position.direction === 'BUY' ? to - position.entryPrice : position.entryPrice - to);
+  return position.targetsHit >= 1 ? (move(position.takeProfit1) + move(price)) / 2 : move(price);
 }
 
 function closedEvent(position: FiboQmPosition, reason: 'STOP_LOSS' | 'TAKE_PROFIT' | 'MANUAL', price: number, time: number): FiboQmEvent {
@@ -358,15 +458,23 @@ function closedEvent(position: FiboQmPosition, reason: 'STOP_LOSS' | 'TAKE_PROFI
     stopLoss: position.stopLoss,
     exitPrice: price,
     exitTime: time,
-    pnlPoints: pnlOf(position, price),
+    pnlPoints: fiboQmPnl(position, price),
   };
 }
 
-/** Level 0 is the stop, TP1 closes the position. Returns the close reason, or null while it stays open. */
-function exitReason(position: FiboQmPosition, price: number): 'STOP_LOSS' | 'TAKE_PROFIT' | null {
-  const buy = position.direction === 'BUY';
-  if (buy ? price <= position.stopLoss : price >= position.stopLoss) return 'STOP_LOSS';
-  if (buy ? price >= position.takeProfit1 : price <= position.takeProfit1) return 'TAKE_PROFIT';
+/** The setup that became complete with the last candle of `closed`: its breaking candle is that one or one of the two before. */
+function setupCompletedAt(closed: Candle[]): FiboQmSetup | null {
+  const last = closed.length - 1;
+  for (let j = last; j >= Math.max(0, last - 2); j--) {
+    const setup = detectFiboQmSetup(closed, j);
+    if (!isCompleteFiboQmSetup(setup)) continue;
+    if (j === last) return setup;
+    if (isCompleteFiboQmSetup(detectFiboQmSetup(closed.slice(0, last), j))) continue; // armed earlier already
+    const buy = setup.direction === 'BUY';
+    // Price already went to level 0 or level 1 while the imbalance was forming: missed.
+    const missed = closed.slice(j + 1).some((c) => (buy ? c.low <= setup.stopLoss || c.high >= setup.entries.main : c.high >= setup.stopLoss || c.low <= setup.entries.main));
+    if (!missed) return setup;
+  }
   return null;
 }
 
@@ -378,9 +486,17 @@ export function stepFiboQm(state: FiboQmState, input: FiboQmInput): { state: Fib
   let { phase, pending, activePosition, lastClosedCandleTime } = state;
   let closedThisTick = false;
 
+  // Level 0 is the stop (it never moves). TP1 books half of the position, TP2 closes the rest.
   const manage = () => {
     if (!activePosition) return;
-    const reason = exitReason(activePosition, currentPrice);
+    const buy = activePosition.direction === 'BUY';
+    const reached = (level: number) => (buy ? currentPrice >= level : currentPrice <= level);
+    const stopped = buy ? currentPrice <= activePosition.stopLoss : currentPrice >= activePosition.stopLoss;
+    if (!stopped && activePosition.targetsHit === 0 && reached(activePosition.takeProfit1)) {
+      activePosition = { ...activePosition, targetsHit: 1 };
+      events.push({ type: 'TARGET_HIT', signalId: activePosition.signalId, target: 1 });
+    }
+    const reason = stopped ? 'STOP_LOSS' : activePosition.targetsHit >= 1 && reached(activePosition.takeProfit2) ? 'TAKE_PROFIT' : null;
     if (!reason) return;
     events.push(closedEvent(activePosition, reason, currentPrice, currentTime));
     activePosition = null;
@@ -393,13 +509,19 @@ export function stepFiboQm(state: FiboQmState, input: FiboQmInput): { state: Fib
   if (lastClosedCandleTime === null) {
     // First tick: start from the latest closed candle instead of replaying history into trades.
     lastClosedCandleTime = closed.length > 0 ? closed[closed.length - 1].time : null;
+    // A restart forgets the order waiting at level 1: take it back while price has reached neither level 1 nor level 0.
+    if (!activePosition && !paused) {
+      const { setup, invalidated, entryTimes } = analyzeFiboQm(candles, currentTime);
+      const waiting = setup && (setup.direction === 'BUY' ? currentPrice < setup.entries.main : currentPrice > setup.entries.main);
+      if (waiting && !invalidated && entryTimes?.[0] === null) pending = setup;
+    }
   } else {
     for (let i = 0; i < closed.length; i++) {
       if (closed[i].time <= lastClosedCandleTime) continue;
       lastClosedCandleTime = closed[i].time;
       // Single active trade: no new setup while a position is open or on the tick it closed.
       if (activePosition || closedThisTick || paused) continue;
-      const setup = detectFiboQmSetup(closed.slice(0, i + 1), i);
+      const setup = setupCompletedAt(closed.slice(0, i + 1));
       if (setup) pending = setup; // the newest setup replaces an older unfilled one
     }
   }
@@ -430,7 +552,7 @@ export function stepFiboQm(state: FiboQmState, input: FiboQmInput): { state: Fib
     analysis: analyzeFiboQm(candles, currentTime),
     pending,
     position: activePosition,
-    pnlPoints: activePosition ? pnlOf(activePosition, currentPrice) : null,
+    pnlPoints: activePosition ? fiboQmPnl(activePosition, currentPrice) : null,
     riskReward: activePosition && risk > 0 ? Math.abs(activePosition.takeProfit1 - activePosition.entryPrice) / risk : null,
     events,
     state: nextState,

@@ -9,7 +9,7 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   TROYKA_H1: { prefix: 'how.h1', steps: 4, stop: 3, take: 2, none: 5 },
   AI: { prefix: 'how.ai', steps: 4, stop: 3, take: 2, none: 7 },
   AI_LONG: { prefix: 'how.aiLong', steps: 5, stop: 4, take: 3, none: 7 },
-  FIBO_QM: { prefix: 'how.fibo', steps: 5, stop: 2, take: 2, none: 4 },
+  FIBO_QM: { prefix: 'how.fibo', steps: 5, stop: 2, take: 2, none: 5 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>

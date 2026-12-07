@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { fiboQmPnl } from '@troyka/strategy-engine';
 import { Card, Empty, Grid, Table, Tag } from 'antd';
 import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO } from '../../entities/trade/model/types';
-import { AI_LONG, LONG_TERM, strategyNameKey, type StrategyId } from '../../entities/strategy/model/types';
+import { AI_LONG, FIBO_QM, LONG_TERM, strategyNameKey, type StrategyId } from '../../entities/strategy/model/types';
 import { useMarketStore } from '../../entities/market/model/store';
 import { ClosePositionButton } from '../../features/close-position/ui/ClosePositionButton';
 import { useT } from '../../shared/i18n';
@@ -50,8 +51,16 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
             title: t('signal.pnlPoints'),
             render: (_, trade) => {
               if (currentPrice === null) return '—';
-              const pnl = trade.direction === 'BUY' ? currentPrice - trade.entryPrice : trade.entryPrice - currentPrice;
-              return <span style={{ color: pnl >= 0 ? 'var(--pos)' : 'var(--neg)' }}>{pnl.toFixed(2)}</span>;
+              const half = trade.strategy === FIBO_QM && trade.targetsHit >= 1 && trade.takeProfit1 !== null;
+              const pnl = half
+                ? fiboQmPnl({ direction: trade.direction, entryPrice: trade.entryPrice, takeProfit1: trade.takeProfit1!, targetsHit: 1 }, currentPrice)
+                : trade.direction === 'BUY' ? currentPrice - trade.entryPrice : trade.entryPrice - currentPrice;
+              return (
+                <>
+                  <span style={{ color: pnl >= 0 ? 'var(--pos)' : 'var(--neg)' }}>{pnl.toFixed(2)}</span>
+                  {half && <Tag color="success" style={{ marginInlineStart: 6 }}>TP1 · 50%</Tag>}
+                </>
+              );
             },
           },
           { title: t('trades.colDuration'), render: (_, trade) => formatDuration(now - trade.confirmationTime) },

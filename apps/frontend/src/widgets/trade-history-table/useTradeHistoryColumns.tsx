@@ -2,7 +2,7 @@ import { Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useMarketStore } from '../../entities/market/model/store';
 import type { TradeDTO } from '../../entities/trade/model/types';
-import { strategyColor, strategyNameKey } from '../../entities/strategy/model/types';
+import { FIBO_QM, strategyColor, strategyNameKey } from '../../entities/strategy/model/types';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { formatDateTime } from '../../shared/lib/time';
 
@@ -28,7 +28,12 @@ export function useTradeHistoryColumns(): ColumnsType<TradeDTO> {
     {
       title: 'P&L',
       dataIndex: 'pnlPoints',
-      render: (v?: number) => (v !== null && v !== undefined ? <span style={{ color: v >= 0 ? 'var(--pos)' : 'var(--neg)' }}>{v.toFixed(2)}</span> : '—'),
+      render: (v: number | null | undefined, trade) => (
+        <>
+          {v !== null && v !== undefined ? <span style={{ color: v >= 0 ? 'var(--pos)' : 'var(--neg)' }}>{v.toFixed(2)}</span> : '—'}
+          {trade.strategy === FIBO_QM && trade.targetsHit >= 1 && <Tag color="success" style={{ marginInlineStart: 6 }}>TP1 · 50%</Tag>}
+        </>
+      ),
     },
     {
       title: t('trades.colStatus'),

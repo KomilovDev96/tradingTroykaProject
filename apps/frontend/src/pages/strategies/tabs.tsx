@@ -1,5 +1,6 @@
-import { fiboQmLevels } from '@troyka/strategy-engine';
-import { Alert, Card, Col, Empty, Row, Space, Tag, Typography } from 'antd';
+import { ClosePositionButton } from '../../features/close-position/ui/ClosePositionButton';
+import { fiboQmLevels, fiboQmPnl, type FiboQmProgress } from '@troyka/strategy-engine';
+import { Alert, Card, Col, Empty, Progress, Row, Space, Tag, Typography } from 'antd';
 import { useAiStatus } from '../../entities/ai/api/ai';
 import { useAiLongStatus } from '../../entities/ai-long/api/aiLong';
 import { useMarketStore } from '../../entities/market/model/store';
@@ -7,6 +8,7 @@ import { AI, AI_LONG, FIBO_QM, LONG_TERM, SCALPING } from '../../entities/strate
 import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import { useT } from '../../shared/i18n';
 import { formatDateTime } from '../../shared/lib/time';
+import { FiboQmDrawing } from '../../widgets/fibo-qm-drawing/FiboQmDrawing';
 import { BriefingCard } from '../../widgets/ai-briefing/BriefingCard';
 import { TradingChart, type ChartLevel } from '../../widgets/trading-chart/TradingChart';
 import { fmt } from './format';
@@ -428,10 +430,8 @@ export function FiboQmAnalysisTab() {
             <Col xs={24} lg={12}>
               <Card size="small" title={t('fibo.a.zonesTitle')}>
                 <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-                  {s.hammer ? (
+                  {s.hammer && (
                     <Typography.Text type="secondary">{t('fibo.a.hammer')}: {formatDateTime(s.hammer.time, timezone)}</Typography.Text>
-                  ) : (
-                    <Typography.Text type="secondary">{t('fibo.a.noHammer')}</Typography.Text>
                   )}
                   <div>
                     <Typography.Text strong style={{ color: IMB_COLOR }}>{t('fibo.a.imb')}</Typography.Text>
@@ -447,8 +447,51 @@ export function FiboQmAnalysisTab() {
           </Row>
         </>
       )}
-      <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
+      {s ? (
+        <Card size="small" title={t('fibo.d.analysisTitle')}>
+          <FiboQmDrawing candles={candles} setup={s} mode="analysis" />
+          <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.d.analysisLegend')}</Typography.Paragraph>
+        </Card>
+      ) : (
+        <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
+      )}
     </Space>
+  );
+}
+
+/** Readiness of the next entry, step by step — the Fibo QM counterpart of the Troika's «2 of 3 candles». */
+function FiboQmReadiness({ progress }: { progress: FiboQmProgress | null }) {
+  const t = useT();
+  const done = progress?.done ?? [false, false, false, false, false, false];
+  const count = done.filter(Boolean).length;
+  const buy = progress?.direction !== 'SELL';
+  const steps = [
+    t(buy ? 'fibo.p.downtrend' : 'fibo.p.uptrend'),
+    t(buy ? 'fibo.p.newLow' : 'fibo.p.newHigh'),
+    t('fibo.p.hammer'),
+    t(buy ? 'fibo.p.breakHigh' : 'fibo.p.breakLow'),
+    t('fibo.p.zones'),
+    t('fibo.p.entry'),
+  ];
+  const next = done.indexOf(false);
+  return (
+    <Card size="small" title={t('fibo.p.title')} extra={progress && <Tag color={buy ? 'success' : 'error'}>{buy ? t('strat.e.buy') : t('strat.e.sell')}</Tag>}>
+      <Progress percent={Math.round((count / 6) * 100)} steps={6} format={() => `${count} / 6`} />
+      <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, display: 'grid', gap: 4 }}>
+        {steps.map((label, i) => (
+          <li key={label}>
+            <Typography.Text type={done[i] ? 'success' : i === next ? undefined : 'secondary'} strong={i === next}>
+              {done[i] ? '✓' : i === next ? '➜' : '○'} {label}
+            </Typography.Text>
+          </li>
+        ))}
+      </ul>
+      {progress && (
+        <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
+          {t(count >= 4 ? 'fibo.p.entryAt' : 'fibo.p.watch')}: {fmt(progress.level)}
+        </Typography.Paragraph>
+      )}
+    </Card>
   );
 }
 
@@ -462,7 +505,10 @@ export function FiboQmEntriesTab() {
   const candidate = o?.pending ?? latest;
   const setup = mine ? (o?.analysis.setup?.signalCandle.time === mine.movementStartTime ? o.analysis.setup : null) : candidate;
   const buy = mine ? mine.direction === 'BUY' : setup?.direction === 'BUY';
-  const touched = setup && setup.signalId === o?.analysis.setup?.signalId ? o.analysis.entriesTouched : null;
+  const current = !!setup && setup.signalId === o?.analysis.setup?.signalId;
+  const touched = current ? (o?.analysis.entryTimes?.map((x) => x !== null) ?? null) : null;
+  const exit = current ? (o?.analysis.exit ?? null) : null;
+  const tp1Time = current ? (o?.analysis.tp1Time ?? null) : null;
   // Fib 0/1 of an open trade are stored in its low/high columns, so its levels survive after the setup scrolls away.
   const fib = mine ? fiboQmLevels(buy ? mine.lowDemand : mine.highDemand, buy ? mine.highDemand : mine.lowDemand) : (setup?.levels ?? null);
   const imb = setup?.entries.imb ?? null;
@@ -470,6 +516,7 @@ export function FiboQmEntriesTab() {
   const entry = mine?.entryPrice ?? fib?.l1 ?? null;
   const stop = mine?.stopLoss ?? fib?.l0 ?? null;
   const tp1 = mine?.takeProfit1 ?? fib?.tp1 ?? null;
+  const tp2 = mine?.takeProfit2 ?? fib?.tp2 ?? null;
   const rows = [
     { label: t('fibo.e.main'), price: entry, color: BLUE, done: touched?.[0] },
     { label: t('fibo.e.fib50'), price: fib?.l50 ?? null, color: GOLD, done: touched?.[1] },
@@ -479,27 +526,42 @@ export function FiboQmEntriesTab() {
   ];
   const exits = [
     { label: t('fibo.e.stop'), price: stop, color: RED },
-    { label: t('fibo.e.tp1'), price: tp1, color: '#2ea043' },
-    { label: t('fibo.e.tp2'), price: mine?.takeProfit2 ?? fib?.tp2 ?? null, color: '#00e676' },
+    { label: t('fibo.e.tp1'), price: tp1, color: '#2ea043', done: mine ? mine.targetsHit >= 1 : undefined },
+    { label: t('fibo.e.tp2'), price: tp2, color: '#00e676' },
   ];
   const levels: ChartLevel[] = [...rows, ...exits].map((r, i) => ({ price: r.price, color: r.color, title: r.label.replace(/^\d\) /, ''), lineStyle: i === 0 || i >= 5 ? 0 : 2 }));
-  const pnl = mine && o ? (buy ? o.currentPrice - mine.entryPrice : mine.entryPrice - o.currentPrice) : null;
+  // The open trade's profit: after TP1 one half is booked there, the other still follows the price.
+  const half = !!mine && mine.targetsHit >= 1 && tp1 !== null;
+  const open = mine && tp1 !== null ? { direction: mine.direction, entryPrice: mine.entryPrice, takeProfit1: tp1, targetsHit: mine.targetsHit } : null;
+  const pnl = open && o ? fiboQmPnl(open, o.currentPrice) : null;
+  const booked = half && open ? fiboQmPnl(open, open.takeProfit1) / 2 : null;
+  const signed = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
   const risk = entry !== null && stop !== null ? Math.abs(entry - stop) : 0;
-  const rr = risk > 0 && entry !== null && tp1 !== null ? Math.abs(tp1 - entry) / risk : null;
+  const rr = risk > 0 && entry !== null && tp1 !== null && tp2 !== null ? (Math.abs(tp1 - entry) + Math.abs(tp2 - entry)) / 2 / risk : null;
   const dir = mine?.direction ?? setup?.direction ?? null;
   return (
     <Row gutter={[16, 16]}>
       <Col xs={24} lg={14}>
-        <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
+        {setup ? (
+          <Card size="small" title={t('fibo.d.entriesTitle')}>
+            <FiboQmDrawing candles={candles} setup={setup} mode="entries" entryTimes={current ? (o?.analysis.entryTimes ?? null) : null} tp1Time={tp1Time} exit={exit} />
+            <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.d.entriesLegend')}</Typography.Paragraph>
+          </Card>
+        ) : (
+          <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
+        )}
       </Col>
       <Col xs={24} lg={10}>
         <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+          {!mine && <FiboQmReadiness progress={o?.analysis.progress ?? null} />}
+          {exit && !mine && <Alert type={exit.reason === 'TAKE_PROFIT' ? 'success' : tp1Time ? 'warning' : 'error'} showIcon title={t(exit.reason === 'TAKE_PROFIT' ? 'fibo.e.doneTp' : tp1Time ? 'fibo.e.doneHalfStop' : 'fibo.e.doneStop')} />}
+          {!exit && !mine && tp1Time && <Alert type="success" showIcon title={t('fibo.e.halfDone')} />}
           <Card size="small" title={t('fibo.e.entriesTitle')} extra={<Tag color={dir === 'BUY' ? 'success' : dir === 'SELL' ? 'error' : 'default'}>{dir ? (dir === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')) : t('strat.e.wait')}</Tag>}>
             {!fib ? (
               <Typography.Text type="secondary">{t('fibo.e.noSetup')}</Typography.Text>
             ) : (
               <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-                {!mine && o?.pending && <Alert type="info" showIcon title={t('fibo.e.pending')} />}
+                {!mine && o?.pending && !exit && <Alert type="info" showIcon title={t('fibo.e.pending')} />}
                 <PlanLadder entry={entry} rows={rows} />
                 {imb && <Typography.Text type="secondary" style={{ fontSize: 12 }}>IMB: {zoneText(imb)}</Typography.Text>}
                 {ob && <Typography.Text type="secondary" style={{ fontSize: 12 }}>OB: {zoneText(ob)}</Typography.Text>}
@@ -516,10 +578,16 @@ export function FiboQmEntriesTab() {
               )}
               {pnl !== null && (
                 <Typography.Text strong style={{ color: pnl >= 0 ? GREEN : RED }}>
-                  {t('strat.e.pnl')}: {pnl >= 0 ? '+' : ''}{pnl.toFixed(2)}
+                  {t('strat.e.pnl')}: {signed(pnl)}
                 </Typography.Text>
               )}
+              {booked !== null && pnl !== null && (
+                <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0', fontSize: 12 }}>
+                  {t('fibo.e.booked')}: {signed(booked)} · {t('fibo.e.rest')}: {signed(pnl - booked)}
+                </Typography.Paragraph>
+              )}
               <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.e.planNote')}</Typography.Paragraph>
+              <ClosePositionButton strategy={FIBO_QM} block />
             </Card>
           )}
           <WhenCard keys={['strat.e.fibo.when1', 'strat.e.fibo.when2', 'strat.e.fibo.when3']} />
