@@ -1380,7 +1380,7 @@ html, body {
   touch-action: pan-y;
 }
 .banner-carousel--skeleton {
-  aspect-ratio: 3 / 1;
+  aspect-ratio: 8 / 3;
 }
 /* Cross-fade: all slides sit in one grid cell on top of each other (so the frame never changes height), the current one is opaque. */
 .banner-track {
@@ -1406,9 +1406,9 @@ html, body {
   position: relative;
   display: block;
   width: 100%;
-  /* The hero artwork is 3:1 (2000x667). On desktop/tablet the picture is shown whole (contain) on navy, so any other ratio
-     gets bars, never a crop. The page container is at most 1600px wide, so the slide is at most 1600x533. */
-  aspect-ratio: 3 / 1;
+  /* One 8:3 frame for every slide (2000x750 artwork), so the height never jumps. Pictures are shown whole (contain) on navy
+     unless the slide is marked fill (cover). The page container is at most 1600px wide, so the slide is at most 1600x600. */
+  aspect-ratio: 8 / 3;
   margin-inline: auto;
   overflow: hidden;
   background: #050b1a;

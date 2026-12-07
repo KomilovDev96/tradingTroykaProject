@@ -14,6 +14,8 @@ export interface SlideData {
   alt?: string;
   /** Fill the frame (object-fit: cover, centered) instead of showing the picture whole; for artwork made for this frame. */
   fill?: boolean;
+  /** Background behind a letterboxed (contain) picture, to match its dark edges; default navy. */
+  bg?: string;
 }
 
 const AUTOPLAY_MS = 6000;
@@ -41,6 +43,7 @@ export function BannerSlide({ slide, active = true, preview = false, alt }: { sl
   const link = parseBannerLink(slide.linkUrl);
   const hasText = Boolean(slide.title || slide.text || (slide.buttonLabel && link));
   const tab = active && !preview ? 0 : -1;
+  const style = slide.bg ? { background: slide.bg } : undefined;
   const className = `banner-slide${hasText ? ' banner-slide--text' : ''}${link && !preview ? ' banner-slide--link' : ''}${slide.fill ? ' banner-slide--fill' : ''}`;
   // The title is already on the slide as a heading; a picture-only slide needs a text alternative instead.
   const content = (
@@ -55,32 +58,35 @@ export function BannerSlide({ slide, active = true, preview = false, alt }: { sl
       )}
     </>
   );
-  if (preview || !link) return <div className={className}>{content}</div>;
+  if (preview || !link) return <div className={className} style={style}>{content}</div>;
   if (link.kind === 'internal')
     return (
-      <Link to={link.to} className={className} tabIndex={tab}>
+      <Link to={link.to} className={className} style={style} tabIndex={tab}>
         {content}
       </Link>
     );
   return (
-    <a href={link.href} className={className} target="_blank" rel="noopener noreferrer" tabIndex={tab}>
+    <a href={link.href} className={className} style={style} target="_blank" rel="noopener noreferrer" tabIndex={tab}>
       {content}
     </a>
   );
 }
 
 /**
- * Built-in slides shown on the home page while the admin has no active banners: two pictures made for the 3:1 frame
- * (the text is part of the pictures); the whole slide links to the strategies. `fill` = cover, so both fill one frame.
+ * Built-in slides shown on the home page while the admin has no active banners (the text is part of the pictures); the
+ * whole slide links to the strategies. All share one 8:3 frame. The bull (8:3) and bear (~2.33:1) fill it (cover; the
+ * bear loses ~6% top/bottom, only fur and floor); the 3:1 hero would lose its logo/devices when cropped, so it is
+ * letterboxed (contain) on a background matching its near-black edges.
  */
-const DEFAULT_SLIDES: { id: string; image: string; altKey: 'home.defaultBannerAlt' | 'home.defaultBannerAlt2' }[] = [
-  { id: 'default-hero', image: '/banners/hero-vantora-wide.webp', altKey: 'home.defaultBannerAlt' },
-  { id: 'default-bull', image: '/banners/hero-bull.webp', altKey: 'home.defaultBannerAlt2' },
+const DEFAULT_SLIDES: { id: string; image: string; altKey: 'home.defaultBannerAlt' | 'home.defaultBannerAlt2' | 'home.defaultBannerAlt3'; fill: boolean; bg?: string }[] = [
+  { id: 'default-hero', image: '/banners/hero-vantora-wide.webp', altKey: 'home.defaultBannerAlt', fill: false, bg: '#01080c' },
+  { id: 'default-bull', image: '/banners/hero-bull.webp', altKey: 'home.defaultBannerAlt2', fill: true },
+  { id: 'default-bear', image: '/banners/hero-bear.webp', altKey: 'home.defaultBannerAlt3', fill: true },
 ];
 
 export function DefaultBanner() {
   const t = useT();
-  const slides = DEFAULT_SLIDES.map((s) => ({ id: s.id, title: '', text: '', buttonLabel: '', linkUrl: '/strategies', image: s.image, alt: t(s.altKey), fill: true }));
+  const slides = DEFAULT_SLIDES.map((s) => ({ id: s.id, title: '', text: '', buttonLabel: '', linkUrl: '/strategies', image: s.image, alt: t(s.altKey), fill: s.fill, bg: s.bg }));
   return <BannerCarousel slides={slides} />;
 }
 

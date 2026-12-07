@@ -776,6 +776,7 @@ export const uzLatn: Dictionary = {
   'home.bannerAlt': "VantoraFX bannari",
   'home.defaultBannerAlt': "VantoraFX — AI asosidagi savdo signallari",
   'home.defaultBannerAlt2': "VantoraFX — AI asosidagi savdo signallari: kirish nuqtalari, stop-loss, teyk-profit",
+  'home.defaultBannerAlt3': "VantoraFX — savdo uchun signallar",
   'home.prev': "Oldingi slayd",
   'home.next': "Keyingi slayd",
   'home.myStrategies': "Sizning strategiyalar",

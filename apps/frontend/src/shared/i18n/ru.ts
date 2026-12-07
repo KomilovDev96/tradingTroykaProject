@@ -774,6 +774,7 @@ export const ru = {
   'home.bannerAlt': "Баннер VantoraFX",
   'home.defaultBannerAlt': "VantoraFX — торговые сигналы на основе AI",
   'home.defaultBannerAlt2': "VantoraFX — торговые сигналы на основе AI: точки входа, стоп-лосс, тейк-профит",
+  'home.defaultBannerAlt3': "VantoraFX — сигналы для торговли",
   'home.prev': "Предыдущий слайд",
   'home.next': "Следующий слайд",
   'home.myStrategies': "Ваши стратегии",
