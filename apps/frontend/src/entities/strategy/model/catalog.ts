@@ -31,6 +31,7 @@ export interface CatalogStrategy {
 export const AUTHORS: Author[] = [
   { id: 'team', nameKey: 'strat.author.team', bioKey: 'strat.author.team.bio', initials: 'Т', color: '#2f7bff' },
   { id: 'ai', nameKey: 'strat.author.ai', bioKey: 'strat.author.ai.bio', initials: 'AI', color: '#ff9f43' },
+  { id: 'brokers', nameKey: 'strat.author.brokers', bioKey: 'strat.author.brokers.bio', initials: 'BK', color: '#e0a62b' },
 ];
 
 export const CATALOG: CatalogStrategy[] = [
@@ -73,6 +74,16 @@ export const CATALOG: CatalogStrategy[] = [
     adminOnly: true,
     path: '/ai-long',
     whenKeys: ['strat.e.aiLong.when1', 'strat.e.aiLong.when2', 'strat.e.aiLong.when3'],
+  },
+  {
+    id: 'FIBO_QM',
+    authorId: 'brokers',
+    nameKey: 'strategyName.fiboQm',
+    descKey: 'strat.fibo.desc',
+    tagKey: 'strat.tag.fiboQm',
+    adminOnly: false,
+    path: '/strategies/FIBO_QM?tab=entries',
+    whenKeys: ['strat.e.fibo.when1', 'strat.e.fibo.when2', 'strat.e.fibo.when3'],
   },
 ];
 

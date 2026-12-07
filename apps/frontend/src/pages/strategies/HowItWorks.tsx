@@ -9,6 +9,7 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   TROYKA_H1: { prefix: 'how.h1', steps: 4, stop: 3, take: 2, none: 5 },
   AI: { prefix: 'how.ai', steps: 4, stop: 3, take: 2, none: 7 },
   AI_LONG: { prefix: 'how.aiLong', steps: 5, stop: 4, take: 3, none: 7 },
+  FIBO_QM: { prefix: 'how.fibo', steps: 5, stop: 2, take: 2, none: 4 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>
@@ -71,6 +72,19 @@ const DIAGRAMS: Record<StrategyId, Diagram> = {
       { y: 76, kind: 'tp', label: 'how.d.tp1' },
       { y: 110, kind: 'entry', label: 'how.d.limit' },
       { y: 150, kind: 'stop', label: 'how.d.stop' },
+    ],
+  },
+  // BUY geometry: downtrend, one candle's shadow breaks the last swing high, entries on the retrace, then 1.618 / 2.618.
+  FIBO_QM: {
+    candles: [[110, 134], [134, 150], [140, 104]],
+    path: '96,90 118,112 140,98 158,90 190,56 222,18',
+    levels: [
+      { y: 18, kind: 'tp', label: 'how.d.prognoz' },
+      { y: 56, kind: 'tp', label: 'how.d.garant' },
+      { y: 90, kind: 'entry', label: 'how.d.level1' },
+      { y: 104, kind: 'moved', label: 'how.d.oldHigh' },
+      { y: 121, kind: 'moved', label: 'how.d.golden' },
+      { y: 156, kind: 'stop', label: 'how.d.level0' },
     ],
   },
 };

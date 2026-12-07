@@ -7,11 +7,14 @@ export const AI_STRATEGY = 'AI';
 /** Long-term AI plans (swing: pending entry, three targets, reviewed every 4 hours); a separate module. */
 export const AI_LONG_STRATEGY = 'AI_LONG';
 
+/** «Fibo QM» (QM + Fibo + OB + IMB + liquidity, 30m) from the Brokers Killers video lesson; a separate module. */
+export const FIBO_QM_STRATEGY = 'FIBO_QM';
+
 export function parseStrategy(value: unknown): string | undefined {
-  return value === SCALPING_STRATEGY || value === LONG_TERM_STRATEGY || value === AI_STRATEGY || value === AI_LONG_STRATEGY ? value : undefined;
+  return value === SCALPING_STRATEGY || value === LONG_TERM_STRATEGY || value === AI_STRATEGY || value === AI_LONG_STRATEGY || value === FIBO_QM_STRATEGY ? value : undefined;
 }
 
-export const ALL_STRATEGIES = [SCALPING_STRATEGY, LONG_TERM_STRATEGY, AI_STRATEGY, AI_LONG_STRATEGY];
+export const ALL_STRATEGIES = [SCALPING_STRATEGY, LONG_TERM_STRATEGY, AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY];
 
 /**
  * `strategies=A,B` (comma list; unknown ids make the whole value invalid → `null`). Without it the
