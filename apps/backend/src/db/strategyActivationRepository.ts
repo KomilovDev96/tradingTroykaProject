@@ -1,8 +1,8 @@
 import { prisma } from './prisma';
 import { selectRecipients } from './strategyActivation';
-import { AI_LONG_STRATEGY, AI_STRATEGY, FIBO_QM_STRATEGY } from '../strategies';
+import { AI_LONG_STRATEGY, AI_STRATEGY } from '../strategies';
 
-export const STRATEGY_IDS = ['TROYKA', 'TROYKA_H1', AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY] as const;
+export const STRATEGY_IDS = ['TROYKA', 'TROYKA_H1', AI_STRATEGY, AI_LONG_STRATEGY] as const;
 const SUPERADMIN_ONLY = new Set<string>([AI_STRATEGY, AI_LONG_STRATEGY]);
 
 /** strategy → enabled for one account; every known strategy is present and false unless switched on. */

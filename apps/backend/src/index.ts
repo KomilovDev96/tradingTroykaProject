@@ -6,7 +6,6 @@ import { hashPassword } from './auth/password';
 import { createTradesForSignal, getOpenTrades, type TradeDTO } from './db/tradeRepository';
 import { EngineRunner } from './engine/runner';
 import { LongTermRunner } from './engine/longTermRunner';
-import { FiboQmRunner } from './engine/fiboQmRunner';
 import { startCalendar } from './marketdata/calendar';
 import { startNews } from './marketdata/news';
 import { loadTelegram, startTelegramNotifier } from './notify/telegram';
@@ -15,7 +14,7 @@ import { computeContext, formatContext } from './ai/marketContext';
 import { loadAiConfig } from './ai/aiConfig';
 import { AiRunner } from './engine/aiRunner';
 import { AiLongRunner } from './engine/aiLongRunner';
-import { AI_LONG_STRATEGY, AI_STRATEGY, FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY } from './strategies';
+import { AI_LONG_STRATEGY, AI_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY } from './strategies';
 import { fetchCandles, streamPrices } from './marketdata/derivClient';
 import { createApp } from './server';
 
@@ -24,10 +23,6 @@ const HISTORY_COUNT = 200;
 const RECONCILE_INTERVAL_MS = 4 * 60 * 1000;
 const TIMEFRAME = '5m';
 const H1_SECONDS = 3600;
-const M30_SECONDS = 1800;
-/** 30m history for Fibo QM: 300 bars ≈ 6 trading days of context for swings and the old high. */
-const M30_HISTORY_COUNT = 300;
-const M30_RECONCILE_INTERVAL_MS = 5 * 60 * 1000;
 const DAY_SECONDS = 86400;
 /** Deriv counts calendar days/hours (weekends included): ~11 trading days of H1, 16 days → ≥8 completed daily bars. */
 const H1_HISTORY_COUNT = 400;
@@ -64,16 +59,6 @@ async function main() {
   longTermRunner.candleStore.seedFromHistory(h1History);
   longTermRunner.setDailyCandles(dailyHistory);
 
-  const fiboQmRunner = new FiboQmRunner({ userId, symbol: env.instrument, strategy: FIBO_QM_STRATEGY, timeframe: '30m' }, (output) => {
-    hub?.broadcast({ type: 'update-fibo-qm', output, candles: fiboQmRunner.candleStore.getCandles() });
-    if (output.events.length > 0) hub?.broadcast({ type: 'trades-changed' });
-  });
-  // Deriv being unreachable for this extra history must not stop the other strategies: Fibo QM then starts empty.
-  fiboQmRunner.candleStore.seedFromHistory(await fetchCandles(env.instrument, M30_SECONDS, M30_HISTORY_COUNT).catch((err) => {
-    console.error('[fibo-qm] 30m history load failed:', err instanceof Error ? err.message : err);
-    return [];
-  }));
-
   const aiRunner = new AiRunner(
     { userId, symbol: env.instrument, strategy: AI_STRATEGY, timeframe: '5m' },
     { m5: () => runner.candleStore.getCandles(), h1: () => longTermRunner.candleStore.getCandles(), daily: () => longTermRunner.getDailyCandles() },
@@ -108,12 +93,6 @@ async function main() {
   if (openLongTerm) {
     console.log(`[troyka] Restoring open long-term ${openLongTerm.direction} trade from ${new Date(openLongTerm.confirmationTime).toISOString()}`);
     longTermRunner.hydrateFromOpenTrade(openLongTerm);
-  }
-
-  const [openFiboQm] = (await getOpenTrades(env.instrument, undefined, FIBO_QM_STRATEGY)).filter((t) => t.accountId !== null);
-  if (openFiboQm) {
-    console.log(`[fibo-qm] Restoring open ${openFiboQm.direction} trade from ${new Date(openFiboQm.confirmationTime).toISOString()}`);
-    fiboQmRunner.hydrateFromOpenTrade(openFiboQm);
   }
 
   const [openAi] = (await getOpenTrades(env.instrument, undefined, AI_STRATEGY)).filter((t) => t.accountId !== null);
@@ -177,7 +156,6 @@ async function main() {
   };
   await joinSuperAdmins(openTrade);
   await joinSuperAdmins(openLongTerm);
-  await joinSuperAdmins(openFiboQm);
 
   /** Writes the news briefing from the current headlines, calendar and a short market snapshot. */
   const writeBriefing = () => {
@@ -190,7 +168,7 @@ ${formatContext(computeContext({ price, now: Date.now(), m5: runner.candleStore.
     return refreshBriefing(snapshot, env.instrument, price);
   };
 
-  const app = createApp(runner, longTermRunner, aiRunner, aiLongRunner, writeBriefing, fiboQmRunner);
+  const app = createApp(runner, longTermRunner, aiRunner, aiLongRunner, writeBriefing);
   hub = app.hub;
 
   app.httpServer.listen(env.port, () => {
@@ -216,14 +194,6 @@ ${formatContext(computeContext({ price, now: Date.now(), m5: runner.candleStore.
 
   setInterval(async () => {
     try {
-      fiboQmRunner.candleStore.reconcile(await fetchCandles(env.instrument, M30_SECONDS, 6));
-    } catch (err) {
-      console.error('[fibo-qm] 30m candle reconciliation failed:', err);
-    }
-  }, M30_RECONCILE_INTERVAL_MS);
-
-  setInterval(async () => {
-    try {
       longTermRunner.setDailyCandles(await fetchCandles(env.instrument, DAY_SECONDS, DAILY_HISTORY_COUNT));
     } catch (err) {
       console.error('[troyka] Daily candle refresh failed:', err);
@@ -244,7 +214,6 @@ ${formatContext(computeContext({ price, now: Date.now(), m5: runner.candleStore.
     (tick) => {
       void runner.tick(tick.price, tick.time);
       void longTermRunner.tick(tick.price, tick.time);
-      void fiboQmRunner.tick(tick.price, tick.time);
       void aiRunner.tick(tick.price, tick.time);
       void aiLongRunner.tick(tick.price, tick.time);
     },

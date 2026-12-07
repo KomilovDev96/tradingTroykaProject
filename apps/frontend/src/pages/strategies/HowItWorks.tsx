@@ -9,7 +9,6 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   TROYKA_H1: { prefix: 'how.h1', steps: 4, stop: 3, take: 2, none: 5 },
   AI: { prefix: 'how.ai', steps: 4, stop: 3, take: 2, none: 7 },
   AI_LONG: { prefix: 'how.aiLong', steps: 5, stop: 4, take: 3, none: 7 },
-  FIBO_QM: { prefix: 'how.fibo', steps: 6, stop: 3, take: 3, none: 5 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>
@@ -72,19 +71,6 @@ const DIAGRAMS: Record<StrategyId, Diagram> = {
       { y: 76, kind: 'tp', label: 'how.d.tp1' },
       { y: 110, kind: 'entry', label: 'how.d.limit' },
       { y: 150, kind: 'stop', label: 'how.d.stop' },
-    ],
-  },
-  // BUY lesson geometry: old high, one signal candle breaking it, entries in the 0.5–0.618 zone, then 1.618 / 2.618.
-  FIBO_QM: {
-    candles: [[150, 128], [128, 96]],
-    path: '96,90 118,100 140,86 170,60 196,40 222,18',
-    levels: [
-      { y: 18, kind: 'tp', label: 'how.d.prognoz' },
-      { y: 46, kind: 'tp', label: 'how.d.garant' },
-      { y: 90, kind: 'moved', label: 'how.d.golden' },
-      { y: 96, kind: 'entry', label: 'how.d.zone1' },
-      { y: 112, kind: 'moved', label: 'how.d.oldHigh' },
-      { y: 156, kind: 'stop', label: 'how.d.stop' },
     ],
   },
 };

@@ -5,7 +5,6 @@ import { WebSocketServer } from 'ws';
 import { env } from './env';
 import type { EngineRunner } from './engine/runner';
 import type { LongTermRunner } from './engine/longTermRunner';
-import type { FiboQmRunner } from './engine/fiboQmRunner';
 import type { AiRunner } from './engine/aiRunner';
 import type { AiLongRunner } from './engine/aiLongRunner';
 import { parseAuthorInput } from './db/authorValidation';
@@ -20,7 +19,7 @@ import { eventsAround } from './marketdata/calendar';
 import { clearTelegramToken, describeTelegram, listChats, saveTelegram, sendBriefingNow, sendHeadlinesNow, sendTest } from './notify/telegram';
 import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
-import { AI_LONG_STRATEGY, AI_STRATEGY, FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, parseStrategies, parseStrategy } from './strategies';
+import { AI_LONG_STRATEGY, AI_STRATEGY, LONG_TERM_STRATEGY, parseStrategies, parseStrategy } from './strategies';
 import { getAllClosedTrades, getClosedTradesInRange, getOpenTrades, listTrades, type TradeDTO, type TradeFilters } from './db/tradeRepository';
 import { computeByDayOfWeek, computeByDirection, computePnlCurve, computeStopLossStats, computeSummary } from './stats/computeStats';
 import { Hub } from './ws/hub';
@@ -79,7 +78,7 @@ function route(handler: (req: Request, res: Response) => Promise<unknown>) {
   };
 }
 
-export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, aiRunner: AiRunner, aiLongRunner: AiLongRunner, writeBriefing: () => Promise<Briefing>, fiboQmRunner: FiboQmRunner) {
+export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, aiRunner: AiRunner, aiLongRunner: AiLongRunner, writeBriefing: () => Promise<Briefing>) {
   const app = express();
   // Behind Caddy in production: trust the private-network proxy so req.ip is the real client.
   app.set('trust proxy', 'loopback, uniquelocal');
@@ -260,7 +259,6 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
     output: runner.getLatest(),
     candles: runner.candleStore.getCandles(),
     longTerm: { output: longTermRunner.getLatest(), candles: longTermRunner.candleStore.getCandles() },
-    fiboQm: { output: fiboQmRunner.getLatest(), candles: fiboQmRunner.candleStore.getCandles() },
   });
 
   app.get('/api/snapshot', (_req, res) => {
@@ -270,8 +268,8 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
   /** «Закрыть позицию»: closes only the caller's own position — of the scalping or, with `strategy`, the long-term Troika. */
   app.post('/api/close-position', route(async (req, res) => {
     const strategy = req.body?.strategy;
-    const target = strategy === FIBO_QM_STRATEGY ? fiboQmRunner : strategy === AI_LONG_STRATEGY ? aiLongRunner : strategy === AI_STRATEGY ? aiRunner : strategy === LONG_TERM_STRATEGY ? longTermRunner : runner;
-    const price = target === aiRunner || target === aiLongRunner ? (target as AiRunner | AiLongRunner).getStatus().price : ((target as EngineRunner | LongTermRunner | FiboQmRunner).getLatest()?.currentPrice ?? null);
+    const target = strategy === AI_LONG_STRATEGY ? aiLongRunner : strategy === AI_STRATEGY ? aiRunner : strategy === LONG_TERM_STRATEGY ? longTermRunner : runner;
+    const price = target === aiRunner || target === aiLongRunner ? (target as AiRunner | AiLongRunner).getStatus().price : ((target as EngineRunner | LongTermRunner).getLatest()?.currentPrice ?? null);
     if (price === null) {
       res.status(409).json({ error: 'NO_DATA' });
       return;
