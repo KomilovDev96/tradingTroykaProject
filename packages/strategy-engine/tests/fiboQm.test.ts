@@ -196,6 +196,15 @@ describe('Fibo QM readiness', () => {
     expect(at([...BUY, c(16, 119, 126, 118, 125)])?.done).toEqual([true, true, true, true, true, true]);
   });
 
+  it('is the exact mirror at every step', () => {
+    for (let n = 6; n <= BUY.length; n++) {
+      const up = at(BUY.slice(0, n));
+      const down = at(flip(BUY.slice(0, n)));
+      expect(down?.done).toEqual(up?.done);
+      if (up) expect(down).toMatchObject({ direction: up.direction === 'BUY' ? 'SELL' : 'BUY', level: 300 - up.level });
+    }
+  });
+
   it('mirrors for SELL', () => {
     expect(at(flip(HISTORY))).toEqual({ direction: 'SELL', done: [true, true, true, false, false, false], level: 180 });
   });

@@ -437,7 +437,7 @@ export function FiboQmAnalysisTab() {
               <Card size="small" title={t('fibo.a.zonesTitle')}>
                 <Space orientation="vertical" size="small" style={{ width: '100%' }}>
                   {s.hammer && (
-                    <Typography.Text type="secondary">{t('fibo.a.hammer')}: {formatDateTime(s.hammer.time, timezone)}</Typography.Text>
+                    <Typography.Text type="secondary">{t(buy ? 'fibo.a.hammer' : 'fibo.a.star')}: {formatDateTime(s.hammer.time, timezone)}</Typography.Text>
                   )}
                   <div>
                     <Typography.Text strong style={{ color: IMB_COLOR }}>{t('fibo.a.imb')}</Typography.Text>
@@ -474,7 +474,7 @@ function FiboQmReadiness({ progress }: { progress: FiboQmProgress | null }) {
   const steps = [
     t(buy ? 'fibo.p.downtrend' : 'fibo.p.uptrend'),
     t(buy ? 'fibo.p.newLow' : 'fibo.p.newHigh'),
-    t('fibo.p.hammer'),
+    t(buy ? 'fibo.p.hammer' : 'fibo.p.star'),
     t(buy ? 'fibo.p.breakHigh' : 'fibo.p.breakLow'),
     t('fibo.p.zones'),
     t('fibo.p.entry'),

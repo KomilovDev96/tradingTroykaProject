@@ -89,9 +89,19 @@ const DIAGRAMS: Record<StrategyId, Diagram> = {
   },
 };
 
-function ExampleDiagram({ strategy }: { strategy: StrategyId }) {
+/** Fibo QM trades both ways: its sell example is the buy one turned upside down. */
+function upsideDown(d: (typeof DIAGRAMS)[StrategyId]): (typeof DIAGRAMS)[StrategyId] {
+  const flip = (y: number) => 174 - y;
+  return {
+    candles: d.candles.map(([o, c]) => [flip(o), flip(c)] as (typeof d.candles)[number]),
+    path: d.path.split(' ').map((p) => p.split(',')).map(([x, y]) => `${x},${flip(Number(y))}`).join(' '),
+    levels: d.levels.map((l) => ({ ...l, y: flip(l.y), label: l.label === 'how.d.oldHigh' ? 'how.d.oldLow' : l.label })),
+  };
+}
+
+function ExampleDiagram({ strategy, side }: { strategy: StrategyId; side?: 'BUY' | 'SELL' }) {
   const t = useT();
-  const d = DIAGRAMS[strategy];
+  const d = side === 'SELL' ? upsideDown(DIAGRAMS[strategy]) : DIAGRAMS[strategy];
   const [startX, startY] = d.path.split(' ')[0].split(',');
   return (
     <figure className="how-figure">
@@ -117,7 +127,10 @@ function ExampleDiagram({ strategy }: { strategy: StrategyId }) {
         <polyline className="how-path" points={d.path} />
         <circle className="how-dot" cx={startX} cy={startY} r={4} />
       </svg>
-      <figcaption>{t('how.exampleNote')}</figcaption>
+      <figcaption>
+        {side && <strong>{t(side === 'BUY' ? 'strat.e.buy' : 'strat.e.sell')}. </strong>}
+        {t('how.exampleNote')}
+      </figcaption>
     </figure>
   );
 }
@@ -163,7 +176,14 @@ export function HowItWorks({ strategy }: { strategy: StrategyId }) {
 
       <section className="how-card">
         <h3 className="how-h">{t('how.example')}</h3>
-        <ExampleDiagram strategy={strategy} />
+        {strategy === 'FIBO_QM' ? (
+          <>
+            <ExampleDiagram strategy={strategy} side="BUY" />
+            <ExampleDiagram strategy={strategy} side="SELL" />
+          </>
+        ) : (
+          <ExampleDiagram strategy={strategy} />
+        )}
       </section>
 
       <section className="how-card">

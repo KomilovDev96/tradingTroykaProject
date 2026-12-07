@@ -337,11 +337,11 @@ function structureOf(highs: FiboQmSwing[], lows: FiboQmSwing[]): FiboQmStructure
 }
 
 /** BUY-space: the best not-yet-broken swing high and how far its downtrend has developed. */
-function formingBuy(candles: Candle[]): { done: boolean[]; level: number } | null {
+function formingBuy(candles: Candle[]): { done: boolean[]; level: number; index: number } | null {
   const last = candles.length - 1;
   const highs = swingPoints(candles, last, 'high');
   const lows = swingPoints(candles, last, 'low');
-  let best: { done: boolean[]; level: number; score: number } | null = null;
+  let best: { done: boolean[]; level: number; index: number; score: number } | null = null;
   for (let h = highs.length - 1; h >= 1; h--) {
     const old = highs[h];
     if (last - old.index > FIBO_QM_MAX_OLD_LEVEL_AGE) break;
@@ -358,9 +358,9 @@ function formingBuy(candles: Candle[]): { done: boolean[]; level: number } | nul
     const hammer = lowerLow && candles.slice(bottomIndex, bottomIndex + FIBO_QM_HAMMER_WINDOW + 1).some(isHammer);
     const done = [trend, lowerLow, hammer, false, false, false];
     const score = done.filter(Boolean).length;
-    if (score > 0 && (!best || score > best.score)) best = { done, level: old.price, score };
+    if (score > 0 && (!best || score > best.score)) best = { done, level: old.price, index: old.index, score };
   }
-  return best && { done: best.done, level: best.level };
+  return best && { done: best.done, level: best.level, index: best.index };
 }
 
 function progressOf(closed: Candle[], setup: FiboQmSetup | null, live: boolean, entered: boolean): FiboQmProgress | null {
@@ -374,7 +374,9 @@ function progressOf(closed: Candle[], setup: FiboQmSetup | null, live: boolean, 
   const sell = formingBuy(mirror(closed));
   const count = (f: { done: boolean[] } | null) => (f ? f.done.filter(Boolean).length : 0);
   if (!buy && !sell) return null;
-  return count(sell) > count(buy)
+  // Equally ready on both sides: the newer level wins, so neither direction is preferred.
+  const sellFirst = count(sell) > count(buy) || (!!sell && !!buy && count(sell) === count(buy) && sell.index > buy.index);
+  return sellFirst
     ? { direction: 'SELL', done: sell!.done, level: -sell!.level }
     : { direction: 'BUY', done: buy!.done, level: buy!.level };
 }
