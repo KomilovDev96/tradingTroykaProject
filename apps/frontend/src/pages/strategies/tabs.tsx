@@ -514,7 +514,9 @@ export function FiboQmEntriesTab() {
   const imb = setup?.entries.imb ?? null;
   const ob = setup?.entries.ob ?? null;
   const entry = mine?.entryPrice ?? fib?.l1 ?? null;
-  const stop = mine?.stopLoss ?? fib?.l0 ?? null;
+  // After TP1 the stop of the open half is the entry itself.
+  const atBreakeven = mine ? mine.targetsHit >= 1 : !!tp1Time;
+  const stop = mine?.stopLoss ?? (atBreakeven ? entry : (fib?.l0 ?? null));
   const tp1 = mine?.takeProfit1 ?? fib?.tp1 ?? null;
   const tp2 = mine?.takeProfit2 ?? fib?.tp2 ?? null;
   const rows = [
@@ -525,7 +527,7 @@ export function FiboQmEntriesTab() {
     { label: t('fibo.e.ob'), price: ob ? (buy ? ob.top : ob.bottom) : null, color: OB_COLOR, done: touched?.[4] },
   ];
   const exits = [
-    { label: t('fibo.e.stop'), price: stop, color: RED },
+    { label: t(atBreakeven ? 'fibo.e.stopBe' : 'fibo.e.stop'), price: stop, color: RED },
     { label: t('fibo.e.tp1'), price: tp1, color: '#2ea043', done: mine ? mine.targetsHit >= 1 : undefined },
     { label: t('fibo.e.tp2'), price: tp2, color: '#00e676' },
   ];
@@ -536,7 +538,7 @@ export function FiboQmEntriesTab() {
   const pnl = open && o ? fiboQmPnl(open, o.currentPrice) : null;
   const booked = half && open ? fiboQmPnl(open, open.takeProfit1) / 2 : null;
   const signed = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
-  const risk = entry !== null && stop !== null ? Math.abs(entry - stop) : 0;
+  const risk = entry !== null && fib ? Math.abs(entry - fib.l0) : 0; // the initial risk, level 0
   const rr = risk > 0 && entry !== null && tp1 !== null && tp2 !== null ? (Math.abs(tp1 - entry) + Math.abs(tp2 - entry)) / 2 / risk : null;
   const dir = mine?.direction ?? setup?.direction ?? null;
   return (
@@ -554,7 +556,7 @@ export function FiboQmEntriesTab() {
       <Col xs={24} lg={10}>
         <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           {!mine && <FiboQmReadiness progress={o?.analysis.progress ?? null} />}
-          {exit && !mine && <Alert type={exit.reason === 'TAKE_PROFIT' ? 'success' : tp1Time ? 'warning' : 'error'} showIcon title={t(exit.reason === 'TAKE_PROFIT' ? 'fibo.e.doneTp' : tp1Time ? 'fibo.e.doneHalfStop' : 'fibo.e.doneStop')} />}
+          {exit && !mine && <Alert type={exit.reason === 'TAKE_PROFIT' ? 'success' : exit.reason === 'BREAKEVEN' ? 'warning' : 'error'} showIcon title={t(exit.reason === 'TAKE_PROFIT' ? 'fibo.e.doneTp' : exit.reason === 'BREAKEVEN' ? 'fibo.e.doneBe' : 'fibo.e.doneStop')} />}
           {!exit && !mine && tp1Time && <Alert type="success" showIcon title={t('fibo.e.halfDone')} />}
           <Card size="small" title={t('fibo.e.entriesTitle')} extra={<Tag color={dir === 'BUY' ? 'success' : dir === 'SELL' ? 'error' : 'default'}>{dir ? (dir === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')) : t('strat.e.wait')}</Tag>}>
             {!fib ? (

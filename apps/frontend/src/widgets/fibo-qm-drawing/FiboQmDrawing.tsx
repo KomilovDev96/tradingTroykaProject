@@ -14,7 +14,7 @@ interface Props {
   entryTimes?: (number | null)[] | null;
   /** Candle that reached TP1, where half of the position closes. */
   tp1Time?: number | null;
-  exit?: { time: number; price: number; reason: 'TAKE_PROFIT' | 'STOP_LOSS' } | null;
+  exit?: { time: number; price: number; reason: 'TAKE_PROFIT' | 'STOP_LOSS' | 'BREAKEVEN' } | null;
 }
 
 const HEIGHT = 440;
@@ -212,6 +212,11 @@ export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time
             })}
             {tp1Time !== null && indexOf(tp1Time) >= 0 && (
               <g>
+                {/* The stop after TP1: along the entry price until the position ends. */}
+                <line x1={xt(tp1Time)} x2={exit ? Math.max(xt(exit.time), xt(tp1Time) + 24) : plot} y1={y(setup.entries.main)} y2={y(setup.entries.main)} stroke={DOWN} strokeWidth={2.5} strokeDasharray="7 4" />
+                <text x={xt(tp1Time) + 6} y={y(setup.entries.main) + (buy ? 14 : -7)} fill={DOWN} fontSize={11} fontWeight={700}>
+                  {t('fibo.d.beStop')}
+                </text>
                 <circle cx={xt(tp1Time)} cy={y(setup.takeProfit1)} r={8} fill={UP} />
                 <text x={xt(tp1Time)} y={y(setup.takeProfit1) + (buy ? -13 : 21)} textAnchor="middle" fill={UP} fontSize={12} fontWeight={800}>
                   TP1 · 50%
@@ -225,7 +230,7 @@ export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time
                   {exit.reason === 'TAKE_PROFIT' ? '✓' : '✕'}
                 </text>
                 <text x={xt(exit.time)} y={y(exit.price) + (exit.reason === 'TAKE_PROFIT' === buy ? -16 : 26)} textAnchor="middle" fill={exit.reason === 'TAKE_PROFIT' ? UP : DOWN} fontSize={12} fontWeight={800}>
-                  {t(exit.reason === 'TAKE_PROFIT' ? 'fibo.d.exitTp' : 'fibo.d.exitStop')}
+                  {t(exit.reason === 'TAKE_PROFIT' ? 'fibo.d.exitTp' : exit.reason === 'BREAKEVEN' ? 'fibo.d.exitBe' : 'fibo.d.exitStop')}
                 </text>
               </g>
             )}

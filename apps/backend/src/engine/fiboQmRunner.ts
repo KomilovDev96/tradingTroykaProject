@@ -18,6 +18,7 @@ import {
   countOpenTradesForSignal,
   createTradesForSignal,
   markTargetsHit,
+  moveStopLoss,
   type TradeDTO,
 } from '../db/tradeRepository';
 import { CandleStore } from '../marketdata/candleStore';
@@ -33,13 +34,13 @@ interface PendingClose {
 
 /**
  * «Fibo QM» (30m candles) — same lifecycle as LongTermRunner: one shared signal, one Trade row per
- * account that switched the strategy ON. TP1 books half (targetsHit = 1, filled at the TP1 level), SL/TP2
+ * account that switched the strategy ON. TP1 books half (targetsHit = 1, filled at the TP1 level) and moves the stop to the entry; SL/TP2
  * close the rest for everyone, a manual close only the caller's. pnlPoints weighs the two halves 50/50.
  * Postgres is the source of truth; ticks and closes run strictly one at a time.
  *
  * Trade columns reuse (no schema change): movementStartTime = signal candle open, movementStartPrice =
  * the broken old high/low, high/lowDemand = the two Fibo anchors, rangePoints = Fibo range,
- * dailySpeed = Fibo range, breakevenStep = distance to TP1 (stored only, the stop never moves), takeProfit1/2 = 1.618 / 2.618, targetsHit = half already closed
+ * dailySpeed = Fibo range, breakevenStep = distance to TP1 (after it stopLoss = entryPrice, stage = 1), takeProfit1/2 = 1.618 / 2.618, targetsHit = half already closed
  * (takeProfit3 = TP2). A setup still waiting for its entry lives in memory and is rebuilt from the candles after a restart.
  */
 export class FiboQmRunner {
@@ -66,7 +67,8 @@ export class FiboQmRunner {
       signalId: `${trade.movementStartTime}-${trade.direction}`,
       direction: trade.direction,
       entryPrice: trade.entryPrice,
-      stopLoss: trade.stopLoss,
+      // After TP1 the stop is the entry, even for a row written before that rule.
+      stopLoss: trade.targetsHit >= 1 ? trade.entryPrice : trade.stopLoss,
       takeProfit1: trade.takeProfit1,
       takeProfit2: trade.takeProfit2,
       signalTime: trade.movementStartTime,
@@ -112,6 +114,7 @@ export class FiboQmRunner {
           }
         } else if (event.type === 'TARGET_HIT' && this.openTradeSignalId) {
           await markTargetsHit(this.openTradeSignalId, event.target);
+          await moveStopLoss(this.openTradeSignalId, event.stopLoss, 1);
         } else if (event.type === 'POSITION_CLOSED' && event.reason !== 'MANUAL' && this.openTradeSignalId) {
           this.pendingCloses.push({
             signalId: this.openTradeSignalId,

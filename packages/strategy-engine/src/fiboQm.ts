@@ -10,8 +10,9 @@
  *     candle from the minimum zone; 5) the order block in the same zone: from the upper shadow to the
  *     lower edge of the body of the signal candle there (the hammer).
  *     Without BOTH the IMB and the OB there is no entry at all.
- *  5. Stop Loss = level 0. TP1 = 1.618 (guaranteed target, the position closes there), TP2 = 2.618.
- * No breakeven, no stop buffer, no other management.
+ *  5. Stop Loss = level 0. TP1 = 1.618 closes half, TP2 = 2.618 closes the rest.
+ *  6. After TP1 the stop of the remaining half moves to breakeven (the entry price, level 1).
+ * No stop buffer, no other management.
  *
  * How the code reads the words the rules leave open:
  *  - swing high/low = fractal pivot of FIBO_QM_SWING_STRENGTH candles on each side;
@@ -147,13 +148,13 @@ export interface FiboQmAnalysis {
   entryTimes: (number | null)[] | null;
   /** Candle that reached TP1 after the main entry (half closed there). */
   tp1Time: number | null;
-  /** Where the position ended: TP2 or the stop. */
-  exit: { time: number; price: number; reason: 'TAKE_PROFIT' | 'STOP_LOSS' } | null;
+  /** Where the position ended: TP2, the stop before TP1, or breakeven after it. */
+  exit: { time: number; price: number; reason: 'TAKE_PROFIT' | 'STOP_LOSS' | 'BREAKEVEN' } | null;
 }
 
 export type FiboQmEvent =
   | { type: 'SIGNAL_CONFIRMED'; signalId: string; position: FiboQmPosition }
-  | { type: 'TARGET_HIT'; signalId: string; target: 1 }
+  | { type: 'TARGET_HIT'; signalId: string; target: 1; stopLoss: number }
   | {
       type: 'POSITION_CLOSED';
       signalId: string;
@@ -402,12 +403,18 @@ export function analyzeFiboQm(candles: Candle[], currentTime: number): FiboQmAna
     const main = mainIndex >= 0 && !invalidated ? after[mainIndex].time : null;
     entryTimes = [main, firstRetrace(setup.entries.fib50), firstRetrace(setup.entries.fib618), firstRetrace(edge(setup.entries.imb)), firstRetrace(edge(setup.entries.ob))];
     if (main !== null) {
-      // A candle that spans both levels counts as the stop: the order inside it is unknown.
+      // Before TP1 a candle that spans both level 0 and a target counts as the stop: the order inside it is unknown.
+      // In the TP1 candle itself, a wick back to the entry may have come before TP1, so breakeven counts only if
+      // that candle CLOSED back at the entry (certainly after TP1). From the next candle on, any touch counts.
+      const breakeven = setup.entries.main;
       for (const c of after.slice(mainIndex)) {
-        if (retraced(c, setup.stopLoss)) exit = { time: c.time, price: setup.stopLoss, reason: 'STOP_LOSS' };
+        const half: boolean = tp1Time !== null;
+        if (!half && retraced(c, setup.stopLoss)) exit = { time: c.time, price: setup.stopLoss, reason: 'STOP_LOSS' };
+        else if (half && retraced(c, breakeven)) exit = { time: c.time, price: breakeven, reason: 'BREAKEVEN' };
         else {
-          if (tp1Time === null && broke(c, setup.takeProfit1)) tp1Time = c.time;
+          if (!half && broke(c, setup.takeProfit1)) tp1Time = c.time;
           if (broke(c, setup.takeProfit2)) exit = { time: c.time, price: setup.takeProfit2, reason: 'TAKE_PROFIT' };
+          else if (tp1Time === c.time && (buy ? c.close <= breakeven : c.close >= breakeven)) exit = { time: c.time, price: breakeven, reason: 'BREAKEVEN' };
         }
         if (exit) break;
       }
@@ -486,15 +493,15 @@ export function stepFiboQm(state: FiboQmState, input: FiboQmInput): { state: Fib
   let { phase, pending, activePosition, lastClosedCandleTime } = state;
   let closedThisTick = false;
 
-  // Level 0 is the stop (it never moves). TP1 books half of the position, TP2 closes the rest.
+  // The stop starts at level 0. TP1 books half and pulls the stop to the entry; TP2 or that stop closes the rest.
   const manage = () => {
     if (!activePosition) return;
     const buy = activePosition.direction === 'BUY';
     const reached = (level: number) => (buy ? currentPrice >= level : currentPrice <= level);
     const stopped = buy ? currentPrice <= activePosition.stopLoss : currentPrice >= activePosition.stopLoss;
     if (!stopped && activePosition.targetsHit === 0 && reached(activePosition.takeProfit1)) {
-      activePosition = { ...activePosition, targetsHit: 1 };
-      events.push({ type: 'TARGET_HIT', signalId: activePosition.signalId, target: 1 });
+      activePosition = { ...activePosition, targetsHit: 1, stopLoss: activePosition.entryPrice };
+      events.push({ type: 'TARGET_HIT', signalId: activePosition.signalId, target: 1, stopLoss: activePosition.stopLoss });
     }
     const reason = stopped ? 'STOP_LOSS' : activePosition.targetsHit >= 1 && reached(activePosition.takeProfit2) ? 'TAKE_PROFIT' : null;
     if (!reason) return;
