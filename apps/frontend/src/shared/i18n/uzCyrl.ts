@@ -775,6 +775,7 @@ export const uzCyrl: Dictionary = {
   'home.slideOf': "{n}-слайд, жами {total}",
   'home.bannerAlt': "VantoraFX баннери",
   'home.defaultBannerAlt': "VantoraFX — AI асосидаги савдо сигналлари",
+  'home.defaultBannerAlt2': "VantoraFX — AI асосидаги савдо сигналлари: кириш нуқталари, стоп-лосс, тейк-профит",
   'home.prev': "Олдинги слайд",
   'home.next': "Кейинги слайд",
   'home.myStrategies': "Сизнинг стратегиялар",

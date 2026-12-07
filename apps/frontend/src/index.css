@@ -1382,16 +1382,25 @@ html, body {
 .banner-carousel--skeleton {
   aspect-ratio: 3 / 1;
 }
+/* Cross-fade: all slides sit in one grid cell on top of each other (so the frame never changes height), the current one is opaque. */
 .banner-track {
-  display: flex;
-  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.banner-track--still {
-  transition: none;
+  display: grid;
 }
 .banner-cell {
-  flex: 0 0 100%;
+  grid-area: 1 / 1;
   min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.7s ease-in-out, visibility 0s linear 0.7s;
+}
+.banner-cell--on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.7s ease-in-out, visibility 0s;
+}
+.banner-track--still .banner-cell,
+.banner-track--still .banner-cell--on {
+  transition: none;
 }
 .banner-slide {
   position: relative;
@@ -1416,6 +1425,7 @@ html, body {
   object-fit: contain;
   user-select: none;
 }
+.banner-slide--fill .banner-slide__img { object-fit: cover; object-position: center; }
 .banner-slide--text::before {
   content: '';
   position: absolute;
@@ -1544,6 +1554,7 @@ html, body {
   .banner-carousel--skeleton,
   .banner-slide { aspect-ratio: 8 / 5; }
   .banner-slide:not(.banner-slide--text) .banner-slide__img { object-fit: cover; object-position: left center; }
+  .banner-slide--fill .banner-slide__img { object-position: left center; }
   .banner-slide--text::before {
     background: linear-gradient(0deg, rgba(5, 11, 26, 0.92) 0%, rgba(5, 11, 26, 0.55) 55%, rgba(5, 11, 26, 0.05) 100%);
   }

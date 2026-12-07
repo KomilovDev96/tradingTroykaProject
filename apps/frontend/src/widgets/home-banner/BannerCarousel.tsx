@@ -10,6 +10,10 @@ export interface SlideData {
   buttonLabel: string;
   linkUrl: string;
   image: string;
+  /** Per-slide text alternative for picture-only slides (falls back to the generic banner alt). */
+  alt?: string;
+  /** Fill the frame (object-fit: cover, centered) instead of showing the picture whole; for artwork made for this frame. */
+  fill?: boolean;
 }
 
 const AUTOPLAY_MS = 6000;
@@ -37,11 +41,11 @@ export function BannerSlide({ slide, active = true, preview = false, alt }: { sl
   const link = parseBannerLink(slide.linkUrl);
   const hasText = Boolean(slide.title || slide.text || (slide.buttonLabel && link));
   const tab = active && !preview ? 0 : -1;
-  const className = `banner-slide${hasText ? ' banner-slide--text' : ''}${link && !preview ? ' banner-slide--link' : ''}`;
+  const className = `banner-slide${hasText ? ' banner-slide--text' : ''}${link && !preview ? ' banner-slide--link' : ''}${slide.fill ? ' banner-slide--fill' : ''}`;
   // The title is already on the slide as a heading; a picture-only slide needs a text alternative instead.
   const content = (
     <>
-      <img className="banner-slide__img" src={slide.image} alt={slide.title ? '' : (alt ?? t('home.bannerAlt'))} draggable={false} />
+      <img className="banner-slide__img" src={slide.image} alt={slide.title ? '' : (alt ?? slide.alt ?? t('home.bannerAlt'))} draggable={false} />
       {hasText && (
         <div className="banner-slide__body">
           {slide.title && <h2 className="banner-slide__title">{slide.title}</h2>}
@@ -65,16 +69,19 @@ export function BannerSlide({ slide, active = true, preview = false, alt }: { sl
   );
 }
 
-/** Built-in slide shown on the home page while the admin has no active banners (picture only, whole slide links to the strategies). */
-export const DEFAULT_BANNER: SlideData = { title: '', text: '', buttonLabel: '', linkUrl: '/strategies', image: '/banners/hero-vantora-wide.webp' };
+/**
+ * Built-in slides shown on the home page while the admin has no active banners: two pictures made for the 3:1 frame
+ * (the text is part of the pictures); the whole slide links to the strategies. `fill` = cover, so both fill one frame.
+ */
+const DEFAULT_SLIDES: { id: string; image: string; altKey: 'home.defaultBannerAlt' | 'home.defaultBannerAlt2' }[] = [
+  { id: 'default-hero', image: '/banners/hero-vantora-wide.webp', altKey: 'home.defaultBannerAlt' },
+  { id: 'default-bull', image: '/banners/hero-bull.webp', altKey: 'home.defaultBannerAlt2' },
+];
 
 export function DefaultBanner() {
   const t = useT();
-  return (
-    <section className="banner-carousel" aria-label={t('home.carouselLabel')}>
-      <BannerSlide slide={DEFAULT_BANNER} alt={t('home.defaultBannerAlt')} />
-    </section>
-  );
+  const slides = DEFAULT_SLIDES.map((s) => ({ id: s.id, title: '', text: '', buttonLabel: '', linkUrl: '/strategies', image: s.image, alt: t(s.altKey), fill: true }));
+  return <BannerCarousel slides={slides} />;
 }
 
 /** Same-size placeholder while the banner list loads, so the page does not jump. */
@@ -128,9 +135,9 @@ export function BannerCarousel({ slides }: { slides: (SlideData & { id: string }
         if (e.key === 'ArrowRight') go(current + 1);
       }}
     >
-      <div className={`banner-track${reduced ? ' banner-track--still' : ''}`} style={{ transform: `translateX(-${current * 100}%)` }} aria-live={hold ? 'polite' : 'off'}>
+      <div className={`banner-track${reduced ? ' banner-track--still' : ''}`} aria-live={hold ? 'polite' : 'off'}>
         {slides.map((s, i) => (
-          <div key={s.id} className="banner-cell" role="group" aria-roledescription="slide" aria-label={t('home.slideOf', { n: i + 1, total: count })} aria-hidden={i !== current}>
+          <div key={s.id} className={`banner-cell${i === current ? ' banner-cell--on' : ''}`} role="group" aria-roledescription="slide" aria-label={t('home.slideOf', { n: i + 1, total: count })} aria-hidden={i !== current}>
             <BannerSlide slide={s} active={i === current} />
           </div>
         ))}
