@@ -17,7 +17,8 @@ import type { AiAnalysis } from '../../entities/ai/api/ai';
 import { BriefingCard } from '../../widgets/ai-briefing/BriefingCard';
 import { MarketHeader } from '../../widgets/market-header/MarketHeader';
 import { OpenTrades } from '../../widgets/open-trades/OpenTrades';
-import { TradingChart, type ChartLevel } from '../../widgets/trading-chart/TradingChart';
+import type { ChartLevel } from '../../widgets/trading-chart/TradingChart';
+import { StrategyChart } from '../../widgets/strategy-chart/StrategyChart';
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT, type TranslationKey } from '../../shared/i18n';
 import { formatTime } from '../../shared/lib/time';
@@ -196,7 +197,6 @@ export function AiLongPage() {
   const toggle = useAiLongToggle();
   const analyzeNow = useAiLongAnalyzeNow();
   const cancelPlan = useAiLongCancelPlan();
-  const candles = useMarketStore((s) => s.longTermCandles);
   const timezone = useMarketStore((s) => s.timezone);
   const [now, setNow] = useState(() => Date.now());
 
@@ -292,7 +292,7 @@ export function AiLongPage() {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={14}>
-          <TradingChart candles={candles} levels={levels} />
+          <StrategyChart native="H4" levels={levels} />
         </Col>
         <Col xs={24} xl={10}>
           <Card title={t('aiLong.planTitle')}>

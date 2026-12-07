@@ -1716,3 +1716,11 @@ html, body {
 }
 .banner-row__main { display: flex; align-items: center; gap: 14px; flex: 1 1 260px; min-width: 0; }
 .banner-row__actions { flex: 0 0 auto; }
+
+/* Strategy page tabs: on a phone the three names share the width and wrap instead of hiding behind «…». */
+@media (max-width: 575px) {
+  .strategy-tabs .ant-tabs-nav-list { width: 100%; }
+  .strategy-tabs .ant-tabs-nav .ant-tabs-tab { flex: 1 1 0; justify-content: center; margin: 0; padding-inline: 4px; font-size: 14px; }
+  .strategy-tabs .ant-tabs-tab-btn { white-space: normal; text-align: center; line-height: 1.25; }
+  .strategy-tabs .ant-tabs-nav-operations { display: none; }
+}

@@ -10,7 +10,11 @@ import { useT } from '../../shared/i18n';
 import { formatDateTime } from '../../shared/lib/time';
 import { FiboQmDrawing } from '../../widgets/fibo-qm-drawing/FiboQmDrawing';
 import { BriefingCard } from '../../widgets/ai-briefing/BriefingCard';
-import { TradingChart, type ChartLevel } from '../../widgets/trading-chart/TradingChart';
+import type { ChartLevel } from '../../widgets/trading-chart/TradingChart';
+import { ChartPositionOverlay } from '../../widgets/trading-chart/ChartPositionOverlay';
+import { StrategyChart } from '../../widgets/strategy-chart/StrategyChart';
+import { OpenTrades } from '../../widgets/open-trades/OpenTrades';
+import { TradingDesk } from './desk';
 import { fmt } from './format';
 import { PlanLadder, RecentTrades, StatRow, WhenCard } from './parts';
 
@@ -18,14 +22,6 @@ const GREEN = '#3ddc97';
 const RED = '#ff5d6c';
 const BLUE = '#5b9bff';
 const AMBER = '#ff9f43';
-
-export function Chart({ candles, levels, title }: { candles: ReturnType<typeof useMarketStore.getState>['candles']; levels: ChartLevel[]; title: string }) {
-  return (
-    <Card title={title} size="small">
-      <TradingChart candles={candles} levels={levels} />
-    </Card>
-  );
-}
 
 export function Waiting() {
   const t = useT();
@@ -63,7 +59,7 @@ export function TroykaAnalysis() {
         ]}
       />
       <Alert type="info" showIcon title={t('strat.a.levelsHint')} />
-      <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
+      <StrategyChart native="M5" liveCandles={candles} levels={levels} />
     </Space>
   );
 }
@@ -86,40 +82,43 @@ export function TroykaEntries() {
   const stop = mine?.stopLoss ?? o?.potentialStopLoss ?? null;
   const pnl = mine && o ? (mine.direction === 'BUY' ? o.currentPrice - mine.entryPrice : mine.entryPrice - o.currentPrice) : null;
   return (
-    <Row gutter={[16, 16]}>
-      <Col xs={24} lg={14}>
-        <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
-      </Col>
-      <Col xs={24} lg={10}>
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          <Card size="small" title={t('strat.e.status')} extra={<Tag color={mine ? (mine.direction === 'BUY' ? 'success' : 'error') : 'default'}>{mine ? (mine.direction === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')) : t('strat.e.wait')}</Tag>}>
-            {entry === null && stop === null ? (
-              <NoPosition />
-            ) : (
-              <>
-                <PlanLadder
-                  entry={entry}
-                  rows={[
-                    { label: t('strat.e.entry'), price: entry, color: BLUE },
-                    { label: mine ? t('strat.e.stop') : t('strat.e.potentialStop'), price: stop, color: RED },
-                  ]}
-                />
-                <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
-                  {t('strat.e.takeProfit')}: {t('strat.e.noTake')}
-                </Typography.Paragraph>
-                {pnl !== null && (
-                  <Typography.Text strong style={{ color: pnl >= 0 ? GREEN : RED }}>
-                    {t('strat.e.pnl')}: {pnl >= 0 ? '+' : ''}{pnl.toFixed(2)}
-                  </Typography.Text>
-                )}
-              </>
-            )}
-          </Card>
-          <WhenCard keys={['strat.e.scalp.when1', 'strat.e.scalp.when2', 'strat.e.scalp.when3']} />
-          <RecentTrades strategy={SCALPING} />
-        </Space>
-      </Col>
-    </Row>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={14}>
+          <StrategyChart native="M5" liveCandles={candles} levels={levels} overlay={<ChartPositionOverlay strategy={SCALPING} />} />
+        </Col>
+        <Col xs={24} lg={10}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+            <Card size="small" title={t('strat.e.status')} extra={<Tag color={mine ? (mine.direction === 'BUY' ? 'success' : 'error') : 'default'}>{mine ? (mine.direction === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')) : t('strat.e.wait')}</Tag>}>
+              {entry === null && stop === null ? (
+                <NoPosition />
+              ) : (
+                <>
+                  <PlanLadder
+                    entry={entry}
+                    rows={[
+                      { label: t('strat.e.entry'), price: entry, color: BLUE },
+                      { label: mine ? t('strat.e.stop') : t('strat.e.potentialStop'), price: stop, color: RED },
+                    ]}
+                  />
+                  <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0' }}>
+                    {t('strat.e.takeProfit')}: {t('strat.e.noTake')}
+                  </Typography.Paragraph>
+                  {pnl !== null && (
+                    <Typography.Text strong style={{ color: pnl >= 0 ? GREEN : RED }}>
+                      {t('strat.e.pnl')}: {pnl >= 0 ? '+' : ''}{pnl.toFixed(2)}
+                    </Typography.Text>
+                  )}
+                </>
+              )}
+            </Card>
+            <WhenCard keys={['strat.e.scalp.when1', 'strat.e.scalp.when2', 'strat.e.scalp.when3']} />
+            <RecentTrades strategy={SCALPING} />
+          </Space>
+        </Col>
+      </Row>
+      <TradingDesk strategy={SCALPING} />
+    </Space>
   );
 }
 
@@ -152,7 +151,7 @@ export function H1Analysis() {
         ]}
       />
       {!sp && <Alert type="warning" showIcon title={t('strat.a.noSpeed')} />}
-      <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
+      <StrategyChart native="H1" liveCandles={candles} levels={levels} />
     </Space>
   );
 }
@@ -174,25 +173,28 @@ export function H1Entries() {
   const levels: ChartLevel[] = rows.map((r) => ({ price: r.price, color: r.color, title: r.label, lineStyle: 0 }));
   const pnl = mine && o ? (mine.direction === 'BUY' ? o.currentPrice - mine.entryPrice : mine.entryPrice - o.currentPrice) : null;
   return (
-    <Row gutter={[16, 16]}>
-      <Col xs={24} lg={14}>
-        <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
-      </Col>
-      <Col xs={24} lg={10}>
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          <Card size="small" title={t('strat.e.status')} extra={<Tag color={mine ? (mine.direction === 'BUY' ? 'success' : 'error') : 'default'}>{mine ? (mine.direction === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')) : t('strat.e.wait')}</Tag>}>
-            {!mine && o?.potentialStopLoss == null ? <NoPosition /> : <PlanLadder entry={mine?.entryPrice ?? null} rows={rows} />}
-            {pnl !== null && (
-              <Typography.Text strong style={{ color: pnl >= 0 ? GREEN : RED }}>
-                {t('strat.e.pnl')}: {pnl >= 0 ? '+' : ''}{pnl.toFixed(2)}
-              </Typography.Text>
-            )}
-          </Card>
-          <WhenCard keys={['strat.e.h1.when1', 'strat.e.h1.when2', 'strat.e.h1.when3']} />
-          <RecentTrades strategy={LONG_TERM} />
-        </Space>
-      </Col>
-    </Row>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={14}>
+          <StrategyChart native="H1" liveCandles={candles} levels={levels} overlay={<ChartPositionOverlay strategy={LONG_TERM} />} />
+        </Col>
+        <Col xs={24} lg={10}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+            <Card size="small" title={t('strat.e.status')} extra={<Tag color={mine ? (mine.direction === 'BUY' ? 'success' : 'error') : 'default'}>{mine ? (mine.direction === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')) : t('strat.e.wait')}</Tag>}>
+              {!mine && o?.potentialStopLoss == null ? <NoPosition /> : <PlanLadder entry={mine?.entryPrice ?? null} rows={rows} />}
+              {pnl !== null && (
+                <Typography.Text strong style={{ color: pnl >= 0 ? GREEN : RED }}>
+                  {t('strat.e.pnl')}: {pnl >= 0 ? '+' : ''}{pnl.toFixed(2)}
+                </Typography.Text>
+              )}
+            </Card>
+            <WhenCard keys={['strat.e.h1.when1', 'strat.e.h1.when2', 'strat.e.h1.when3']} />
+            <RecentTrades strategy={LONG_TERM} />
+          </Space>
+        </Col>
+      </Row>
+      <TradingDesk strategy={LONG_TERM} />
+    </Space>
   );
 }
 
@@ -219,7 +221,7 @@ export function AiAnalysisTab() {
         {last ? <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{last.analysis}</Typography.Paragraph> : <Typography.Text type="secondary">{t('strat.a.noVerdict')}</Typography.Text>}
       </Card>
       <BriefingCard showLists={false} />
-      <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
+      <StrategyChart native="M5" liveCandles={candles} levels={levels} />
     </Space>
   );
 }
@@ -245,39 +247,42 @@ export function AiEntriesTab() {
     { price: take, color: '#00e676', title: t('strat.e.takeProfit'), lineStyle: 0 },
   ];
   return (
-    <Row gutter={[16, 16]}>
-      <Col xs={24} lg={14}>
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          <GuardAlert guard={data?.guard ?? null} />
-          <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
-        </Space>
-      </Col>
-      <Col xs={24} lg={10}>
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          <Card size="small" title={t('strat.e.status')} extra={<Tag color={dir === 'BUY' ? 'success' : dir === 'SELL' ? 'error' : 'default'}>{dir ? (dir === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')) : t('strat.e.wait')}</Tag>}>
-            {entry === null ? (
-              <NoPosition />
-            ) : (
-              <PlanLadder
-                entry={entry}
-                rows={[
-                  { label: t('strat.e.entry'), price: entry, color: BLUE },
-                  { label: t('strat.e.stop'), price: stop, color: RED },
-                  { label: t('strat.e.takeProfit'), price: take, color: '#00e676' },
-                ]}
-              />
-            )}
-            {p && (
-              <Typography.Text strong style={{ color: p.pnlPoints >= 0 ? GREEN : RED }}>
-                {t('strat.e.pnl')}: {p.pnlPoints >= 0 ? '+' : ''}{p.pnlPoints.toFixed(2)}
-              </Typography.Text>
-            )}
-          </Card>
-          <WhenCard keys={['strat.e.ai.when1', 'strat.e.ai.when2', 'strat.e.ai.when3']} />
-          <RecentTrades strategy={AI} />
-        </Space>
-      </Col>
-    </Row>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={14}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+            <GuardAlert guard={data?.guard ?? null} />
+            <StrategyChart native="M5" liveCandles={candles} levels={levels} />
+          </Space>
+        </Col>
+        <Col xs={24} lg={10}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+            <Card size="small" title={t('strat.e.status')} extra={<Tag color={dir === 'BUY' ? 'success' : dir === 'SELL' ? 'error' : 'default'}>{dir ? (dir === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')) : t('strat.e.wait')}</Tag>}>
+              {entry === null ? (
+                <NoPosition />
+              ) : (
+                <PlanLadder
+                  entry={entry}
+                  rows={[
+                    { label: t('strat.e.entry'), price: entry, color: BLUE },
+                    { label: t('strat.e.stop'), price: stop, color: RED },
+                    { label: t('strat.e.takeProfit'), price: take, color: '#00e676' },
+                  ]}
+                />
+              )}
+              {p && (
+                <Typography.Text strong style={{ color: p.pnlPoints >= 0 ? GREEN : RED }}>
+                  {t('strat.e.pnl')}: {p.pnlPoints >= 0 ? '+' : ''}{p.pnlPoints.toFixed(2)}
+                </Typography.Text>
+              )}
+            </Card>
+            <WhenCard keys={['strat.e.ai.when1', 'strat.e.ai.when2', 'strat.e.ai.when3']} />
+            <RecentTrades strategy={AI} />
+          </Space>
+        </Col>
+      </Row>
+      <OpenTrades strategy={AI} />
+    </Space>
   );
 }
 
@@ -286,7 +291,6 @@ export function AiEntriesTab() {
 export function AiLongAnalysisTab() {
   const t = useT();
   const { data } = useAiLongStatus();
-  const candles = useMarketStore((s) => s.longTermCandles);
   const plan = data?.plan ?? null;
   const last = data?.last ?? null;
   const levels: ChartLevel[] = [{ price: plan?.invalidation ?? null, color: AMBER, title: t('strat.e.invalidation') }];
@@ -296,7 +300,7 @@ export function AiLongAnalysisTab() {
         {last ? <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{last.analysis}</Typography.Paragraph> : <Typography.Text type="secondary">{t('strat.a.noVerdict')}</Typography.Text>}
       </Card>
       <BriefingCard showLists={false} />
-      <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
+      <StrategyChart native="H4" levels={levels} />
     </Space>
   );
 }
@@ -304,7 +308,6 @@ export function AiLongAnalysisTab() {
 export function AiLongEntriesTab() {
   const t = useT();
   const { data } = useAiLongStatus();
-  const candles = useMarketStore((s) => s.longTermCandles);
   const plan = data?.plan ?? null;
   const levels: ChartLevel[] = plan
     ? [
@@ -317,45 +320,48 @@ export function AiLongEntriesTab() {
       ]
     : [];
   return (
-    <Row gutter={[16, 16]}>
-      <Col xs={24} lg={14}>
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          <GuardAlert guard={data?.guard ?? null} />
-          <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
-        </Space>
-      </Col>
-      <Col xs={24} lg={10}>
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          <Card
-            size="small"
-            title={t('strat.e.plan')}
-            extra={plan && <Tag color={plan.direction === 'BUY' ? 'success' : 'error'}>{`${plan.direction === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')} · ${t(plan.status === 'PENDING' ? 'strat.e.pending' : 'strat.e.open')}`}</Tag>}
-          >
-            {!plan ? (
-              <NoPosition />
-            ) : (
-              <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-                <PlanLadder
-                  entry={plan.entry}
-                  rows={[
-                    { label: t('strat.e.entry'), price: plan.entry, color: BLUE },
-                    { label: t('strat.e.stop'), price: plan.currentStop, color: RED },
-                    { label: 'TP1', price: plan.takeProfit1, color: '#2ea043', done: plan.targetsHit >= 1 },
-                    { label: 'TP2', price: plan.takeProfit2, color: '#2ea043', done: plan.targetsHit >= 2 },
-                    { label: 'TP3', price: plan.takeProfit3, color: '#00e676', done: plan.targetsHit >= 3 },
-                    { label: t('strat.e.invalidation'), price: plan.invalidation, color: AMBER },
-                  ]}
-                />
-                <Typography.Text strong>{t('strat.e.thesis')}</Typography.Text>
-                <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{plan.thesis}</Typography.Paragraph>
-              </Space>
-            )}
-          </Card>
-          <WhenCard keys={['strat.e.aiLong.when1', 'strat.e.aiLong.when2', 'strat.e.aiLong.when3']} />
-          <RecentTrades strategy={AI_LONG} />
-        </Space>
-      </Col>
-    </Row>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={14}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+            <GuardAlert guard={data?.guard ?? null} />
+            <StrategyChart native="H4" levels={levels} />
+          </Space>
+        </Col>
+        <Col xs={24} lg={10}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+            <Card
+              size="small"
+              title={t('strat.e.plan')}
+              extra={plan && <Tag color={plan.direction === 'BUY' ? 'success' : 'error'}>{`${plan.direction === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')} · ${t(plan.status === 'PENDING' ? 'strat.e.pending' : 'strat.e.open')}`}</Tag>}
+            >
+              {!plan ? (
+                <NoPosition />
+              ) : (
+                <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+                  <PlanLadder
+                    entry={plan.entry}
+                    rows={[
+                      { label: t('strat.e.entry'), price: plan.entry, color: BLUE },
+                      { label: t('strat.e.stop'), price: plan.currentStop, color: RED },
+                      { label: 'TP1', price: plan.takeProfit1, color: '#2ea043', done: plan.targetsHit >= 1 },
+                      { label: 'TP2', price: plan.takeProfit2, color: '#2ea043', done: plan.targetsHit >= 2 },
+                      { label: 'TP3', price: plan.takeProfit3, color: '#00e676', done: plan.targetsHit >= 3 },
+                      { label: t('strat.e.invalidation'), price: plan.invalidation, color: AMBER },
+                    ]}
+                  />
+                  <Typography.Text strong>{t('strat.e.thesis')}</Typography.Text>
+                  <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{plan.thesis}</Typography.Paragraph>
+                </Space>
+              )}
+            </Card>
+            <WhenCard keys={['strat.e.aiLong.when1', 'strat.e.aiLong.when2', 'strat.e.aiLong.when3']} />
+            <RecentTrades strategy={AI_LONG} />
+          </Space>
+        </Col>
+      </Row>
+      <OpenTrades strategy={AI_LONG} />
+    </Space>
   );
 }
 
@@ -448,12 +454,12 @@ export function FiboQmAnalysisTab() {
         </>
       )}
       {s ? (
-        <Card size="small" title={t('fibo.d.analysisTitle')}>
+        <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('fibo.d.analysisTitle')} drawing={<>
           <FiboQmDrawing candles={candles} setup={s} mode="analysis" />
           <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.d.analysisLegend')}</Typography.Paragraph>
-        </Card>
+        </>} />
       ) : (
-        <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
+        <StrategyChart native="M30" liveCandles={candles} levels={levels} />
       )}
     </Space>
   );
@@ -545,12 +551,12 @@ export function FiboQmEntriesTab() {
     <Row gutter={[16, 16]}>
       <Col xs={24} lg={14}>
         {setup ? (
-          <Card size="small" title={t('fibo.d.entriesTitle')}>
+          <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('fibo.d.entriesTitle')} drawing={<>
             <FiboQmDrawing candles={candles} setup={setup} mode="entries" entryTimes={current ? (o?.analysis.entryTimes ?? null) : null} tp1Time={tp1Time} exit={exit} />
             <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.d.entriesLegend')}</Typography.Paragraph>
-          </Card>
+          </>} />
         ) : (
-          <Chart candles={candles} levels={levels} title={t('strat.a.chartTitle')} />
+          <StrategyChart native="M30" liveCandles={candles} levels={levels} />
         )}
       </Col>
       <Col xs={24} lg={10}>

@@ -23,8 +23,6 @@ export interface CatalogStrategy {
   tagKey: TranslationKey;
   /** AI modules are for the super admin only until they are opened to users. */
   adminOnly: boolean;
-  /** The page with the full dashboard for this strategy. */
-  path: string;
   whenKeys: [TranslationKey, TranslationKey, TranslationKey];
 }
 
@@ -42,7 +40,6 @@ export const CATALOG: CatalogStrategy[] = [
     descKey: 'strat.scalp.desc',
     tagKey: 'strat.tag.scalp',
     adminOnly: false,
-    path: '/scalping',
     whenKeys: ['strat.e.scalp.when1', 'strat.e.scalp.when2', 'strat.e.scalp.when3'],
   },
   {
@@ -52,7 +49,6 @@ export const CATALOG: CatalogStrategy[] = [
     descKey: 'strat.h1.desc',
     tagKey: 'strat.tag.h1',
     adminOnly: false,
-    path: '/long-term',
     whenKeys: ['strat.e.h1.when1', 'strat.e.h1.when2', 'strat.e.h1.when3'],
   },
   {
@@ -62,7 +58,6 @@ export const CATALOG: CatalogStrategy[] = [
     descKey: 'strat.ai.desc',
     tagKey: 'strat.tag.ai',
     adminOnly: true,
-    path: '/ai',
     whenKeys: ['strat.e.ai.when1', 'strat.e.ai.when2', 'strat.e.ai.when3'],
   },
   {
@@ -72,7 +67,6 @@ export const CATALOG: CatalogStrategy[] = [
     descKey: 'strat.aiLong.desc',
     tagKey: 'strat.tag.aiLong',
     adminOnly: true,
-    path: '/ai-long',
     whenKeys: ['strat.e.aiLong.when1', 'strat.e.aiLong.when2', 'strat.e.aiLong.when3'],
   },
   {
@@ -82,7 +76,6 @@ export const CATALOG: CatalogStrategy[] = [
     descKey: 'strat.fibo.desc',
     tagKey: 'strat.tag.fiboQm',
     adminOnly: false,
-    path: '/strategies/FIBO_QM?tab=entries',
     whenKeys: ['strat.e.fibo.when1', 'strat.e.fibo.when2', 'strat.e.fibo.when3'],
   },
 ];

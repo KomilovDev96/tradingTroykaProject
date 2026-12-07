@@ -1,0 +1,55 @@
+import { useState, type ReactNode } from 'react';
+import { Alert, Card, Segmented, Spin, Typography } from 'antd';
+import { useQuery } from '@tanstack/react-query';
+import { getJson } from '../../shared/api/httpClient';
+import type { Candle } from '../../entities/strategy/model/types';
+import { useT } from '../../shared/i18n';
+import { TradingChart, type ChartLevel } from '../trading-chart/TradingChart';
+
+/** What `/api/candles` serves. */
+export const TIMEFRAMES = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1'] as const;
+export type Timeframe = (typeof TIMEFRAMES)[number];
+
+interface Props {
+  /** The timeframe the strategy calculates on — the default view. */
+  native: Timeframe;
+  /** The live candles of the native timeframe, when the socket feeds them; otherwise they are fetched. */
+  liveCandles?: Candle[];
+  levels: ChartLevel[];
+  title?: string;
+  overlay?: ReactNode;
+  /** A candle-anchored drawing: replaces the chart, and only on the native timeframe. */
+  drawing?: ReactNode;
+}
+
+/** A strategy's chart with a timeframe switch. Switching changes the picture only, never the calculation. */
+export function StrategyChart({ native, liveCandles, levels, title, overlay, drawing }: Props) {
+  const t = useT();
+  const [tf, setTf] = useState<Timeframe>(native);
+  const live = tf === native && !!liveCandles;
+  const fetched = useQuery({
+    queryKey: ['candles', tf],
+    queryFn: () => getJson<Candle[]>('/api/candles', { tf }),
+    enabled: !live,
+    refetchInterval: 10_000,
+  });
+  const candles = live ? liveCandles! : (fetched.data ?? []);
+
+  return (
+    <Card size="small" title={title ?? t('chart.title')} extra={<Typography.Text type="secondary">{tf}</Typography.Text>}>
+      <div style={{ overflowX: 'auto', marginBottom: 8 }}>
+        <Segmented<Timeframe> size="small" value={tf} onChange={setTf} options={TIMEFRAMES.map((value) => ({ value, label: value }))} />
+      </div>
+      {tf !== native && <Alert type="warning" showIcon style={{ marginBottom: 8 }} title={t('chart.otherTimeframe', { tf, native })} />}
+      {!live && fetched.isError && <Alert type="error" showIcon style={{ marginBottom: 8 }} title={t('chart.noCandles', { tf })} />}
+      {drawing && tf === native ? (
+        drawing
+      ) : (
+        <Spin spinning={!live && fetched.isLoading}>
+          {/* Remounted per timeframe so the visible range starts fresh. */}
+          <TradingChart key={tf} candles={candles} levels={levels} overlay={overlay} />
+        </Spin>
+      )}
+    </Card>
+  );
+}

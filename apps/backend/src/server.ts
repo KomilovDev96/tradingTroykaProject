@@ -26,6 +26,7 @@ import { computeByDayOfWeek, computeByDirection, computePnlCurve, computeStopLos
 import { Hub } from './ws/hub';
 import { hashPassword, verifyPassword } from './auth/password';
 import { AttemptLimiter } from './auth/rateLimit';
+import { CHART_TIMEFRAMES, chartCandles } from './marketdata/candleCache';
 import { authenticate, clearSessionCookie, readCookie, requireAuth, SESSION_COOKIE, setSessionCookie } from './auth/session';
 import { validateInitData, type TelegramUser } from './auth/telegramInitData';
 import { checkPassword, normalizeLogin, normalizePhone, validateRegistration } from './auth/validation';
@@ -266,6 +267,18 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
   app.get('/api/snapshot', (_req, res) => {
     res.json(snapshot());
   });
+
+  /** Candles for viewing a strategy chart on another timeframe; signals never read these. */
+  app.get('/api/candles', route(async (req, res) => {
+    const tf = String(req.query.tf ?? '');
+    if (!Object.hasOwn(CHART_TIMEFRAMES, tf)) return void res.status(400).json({ error: 'INVALID_TIMEFRAME' });
+    const candles = await chartCandles(env.instrument, tf).catch((err) => {
+      console.error(`[chart] ${tf} candles failed:`, err instanceof Error ? err.message : err);
+      return null;
+    });
+    if (!candles) return void res.status(502).json({ error: 'NO_DATA' });
+    res.json(candles);
+  }));
 
   /** «Закрыть позицию»: closes only the caller's own position — of the scalping or, with `strategy`, the long-term Troika. */
   app.post('/api/close-position', route(async (req, res) => {

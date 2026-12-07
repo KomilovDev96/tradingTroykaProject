@@ -5,7 +5,8 @@ import { useOpenTradesQuery, usePnlCurveQuery, useSummaryStatsQuery } from '../.
 import { resolvePeriod } from '../../shared/lib/period';
 import { useT } from '../../shared/i18n';
 import { MarketHeader } from '../../widgets/market-header/MarketHeader';
-import { TradingChart, type ChartLevel } from '../../widgets/trading-chart/TradingChart';
+import type { ChartLevel } from '../../widgets/trading-chart/TradingChart';
+import { StrategyChart } from '../../widgets/strategy-chart/StrategyChart';
 import { ChartPositionOverlay } from '../../widgets/trading-chart/ChartPositionOverlay';
 import { LongTermSignalPanel } from '../../widgets/long-term-signal/LongTermSignalPanel';
 import { SpeedometerCard } from '../../widgets/speedometer/SpeedometerCard';
@@ -57,7 +58,7 @@ export function LongTermPage() {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={17}>
-          <TradingChart candles={candles} levels={levels} overlay={<ChartPositionOverlay strategy={LONG_TERM} />} />
+          <StrategyChart native="H1" liveCandles={candles} levels={levels} overlay={<ChartPositionOverlay strategy={LONG_TERM} />} />
         </Col>
         <Col xs={24} xl={7}>
           <LongTermSignalPanel />

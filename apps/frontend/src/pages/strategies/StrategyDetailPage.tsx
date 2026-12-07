@@ -1,4 +1,4 @@
-import { Alert, Avatar, Button, Space, Tabs, Tag, Typography } from 'antd';
+import { Alert, Avatar, Space, Tabs, Tag, Typography } from 'antd';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMeQuery } from '../../entities/session/api/session';
 import { useAuthorBook } from '../../entities/author/api/authors';
@@ -58,11 +58,6 @@ export function StrategyDetailPage() {
         </div>
         <Space wrap>
           <Tag color={strategyColor(strategy.id)}>{t(strategy.tagKey)}</Tag>
-          {!locked && (
-            <Link to={strategy.path}>
-              <Button size="small">{t('strat.e.go')}</Button>
-            </Link>
-          )}
         </Space>
       </div>
 
@@ -75,6 +70,7 @@ export function StrategyDetailPage() {
           activeKey={activeTab}
           onChange={(key) => setParams(key === 'analysis' ? {} : { tab: key }, { replace: true })}
           size="large"
+          className="strategy-tabs"
           items={[
             { key: 'analysis', label: t('strat.tab.analysis'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.analysis.hint')}</Typography.Paragraph><Analysis /></> },
             { key: 'entries', label: t('strat.tab.entries'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.entries.hint')}</Typography.Paragraph><Entries /></> },

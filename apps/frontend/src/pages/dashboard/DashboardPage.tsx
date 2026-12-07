@@ -4,7 +4,7 @@ import { SCALPING } from '../../entities/strategy/model/types';
 import { useOpenTradesQuery, useSummaryStatsQuery, usePnlCurveQuery } from '../../entities/trade/api/queries';
 import { resolvePeriod } from '../../shared/lib/period';
 import { MarketHeader } from '../../widgets/market-header/MarketHeader';
-import { TradingChart } from '../../widgets/trading-chart/TradingChart';
+import { StrategyChart } from '../../widgets/strategy-chart/StrategyChart';
 import { ChartPositionOverlay } from '../../widgets/trading-chart/ChartPositionOverlay';
 import { StrategyPanel } from '../../widgets/strategy-panel/StrategyPanel';
 import { SignalPanel } from '../../widgets/signal-panel/SignalPanel';
@@ -38,8 +38,9 @@ export function DashboardPage() {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={17}>
-          <TradingChart
-            candles={candles}
+          <StrategyChart
+            native="M5"
+            liveCandles={candles}
             levels={[
               { price: output?.highDemand ?? null, color: '#5b9bff', title: t('chart.highDemand') },
               { price: output?.lowDemand ?? null, color: '#5b9bff', title: t('chart.lowDemand') },

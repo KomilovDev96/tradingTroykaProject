@@ -2,7 +2,8 @@ import { Alert, App, Button, Card, Col, Descriptions, Progress, Row, Segmented, 
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMarketStore } from '../../entities/market/model/store';
-import { TradingChart, type ChartLevel } from '../../widgets/trading-chart/TradingChart';
+import type { ChartLevel } from '../../widgets/trading-chart/TradingChart';
+import { StrategyChart } from '../../widgets/strategy-chart/StrategyChart';
 import { OpenTrades } from '../../widgets/open-trades/OpenTrades';
 import { AI } from '../../entities/strategy/model/types';
 import { useTradesQuery } from '../../entities/trade/api/queries';
@@ -234,7 +235,7 @@ export function AiPage() {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={17}>
-          <TradingChart candles={candles} levels={levels} overlay={pos ? <PositionOverlay /> : undefined} />
+          <StrategyChart native="M5" liveCandles={candles} levels={levels} overlay={pos ? <PositionOverlay /> : undefined} />
         </Col>
         <Col xs={24} xl={7}>
           <Card title={t('ai.signalTitle')} loading={false}>
