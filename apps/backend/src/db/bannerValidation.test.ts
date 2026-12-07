@@ -46,7 +46,7 @@ assert.equal(parseBannerInput({ image: IMG, buttonLabel: 'x'.repeat(31), linkUrl
 assert.equal(parseBannerInput({ image: IMG, linkUrl: 'javascript:alert(1)' }, false), null);
 assert.equal(parseBannerInput({ image: IMG, buttonLabel: 'Go' }, false), null); // label without link
 assert.equal(parseBannerInput({ image: IMG, linkUrl: '/strategies' }, false)?.linkUrl, '/strategies'); // link alone: whole banner clickable
-assert.ok(parseBannerInput({ image: '/banners/hero-vantora.webp', linkUrl: '/strategies' }, false));
+assert.ok(parseBannerInput({ image: '/banners/hero-vantora-wide.webp', linkUrl: '/strategies' }, false));
 assert.equal(parseBannerInput({ image: IMG, startsAt: '2026-12-10T00:00:00Z', endsAt: '2026-12-01T00:00:00Z' }, false), null);
 assert.equal(parseBannerInput({ image: IMG, startsAt: 'garbage' }, false), null);
 assert.equal(parseBannerInput({ image: IMG, active: 'yes' }, false), null);

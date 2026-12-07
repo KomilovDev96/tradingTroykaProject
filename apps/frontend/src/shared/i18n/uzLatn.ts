@@ -803,7 +803,7 @@ export const uzLatn: Dictionary = {
   'banners.untitled': "Sarlavhasiz",
   'banners.preview': "Banner bosh sahifada shunday koʻrinadi",
   'banners.upload': "Rasm yuklash",
-  'banners.imageHint': "JPEG, PNG yoki WebP; 2:1 maʼqul (masalan 1774×887). Rasm kesilmasdan toʻliq koʻrsatiladi; 1600 px dan kengi kichraytiriladi.",
+  'banners.imageHint': "JPEG, PNG yoki WebP; 3:1 tavsiya etiladi (masalan 2000×667). Rasm kesilmasdan toʻliq koʻrsatiladi; 2000 px dan kengi kichraytiriladi.",
   'banners.imageRequired': "Banner rasmini yuklang",
   'banners.imageTooBig': "Rasm siqilgandan keyin ham juda katta (eng koʻpi taxminan 450 KB). Soddaroq yoki kichikroq fayl tanlang.",
   'banners.imageBad': "Rasmni oʻqib boʻlmadi. JPEG, PNG yoki WebP fayl kerak.",

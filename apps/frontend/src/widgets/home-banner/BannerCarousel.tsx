@@ -66,7 +66,7 @@ export function BannerSlide({ slide, active = true, preview = false, alt }: { sl
 }
 
 /** Built-in slide shown on the home page while the admin has no active banners (picture only, whole slide links to the strategies). */
-export const DEFAULT_BANNER: SlideData = { title: '', text: '', buttonLabel: '', linkUrl: '/strategies', image: '/banners/hero-vantora.webp' };
+export const DEFAULT_BANNER: SlideData = { title: '', text: '', buttonLabel: '', linkUrl: '/strategies', image: '/banners/hero-vantora-wide.webp' };
 
 export function DefaultBanner() {
   const t = useT();

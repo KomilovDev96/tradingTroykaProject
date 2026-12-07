@@ -1,6 +1,6 @@
 // Opt-in example banner for demos. NOT run automatically (never at server start or in migrations).
 // Run: npm run seed:banners --workspace=@troyka/backend
-// Inserts the VantoraFX hero banner (frontend/public/banners/hero-vantora.webp), only when the Banner table is empty.
+// Inserts the VantoraFX hero banner (frontend/public/banners/hero-vantora-wide.webp), only when the Banner table is empty.
 // The picture already contains all the text, so title/text/button are empty (no overlay); the whole banner links to
 // the Strategies page. The super admin can edit, replace the picture or delete it like any other banner.
 // (The older SVG examples default-candles.svg / default-globe.svg stay in public/banners but are no longer seeded:
@@ -8,7 +8,7 @@
 import { prisma } from './prisma';
 
 const EXAMPLES = [
-  { title: '', text: '', buttonLabel: '', linkUrl: '/strategies', image: '/banners/hero-vantora.webp' },
+  { title: '', text: '', buttonLabel: '', linkUrl: '/strategies', image: '/banners/hero-vantora-wide.webp' },
 ];
 
 const existing = await prisma.banner.count();

@@ -1,6 +1,6 @@
 import { BANNER_LIMITS } from '../../entities/banner/api/banners';
 
-const MAX_WIDTH = 1600;
+const MAX_WIDTH = 2000;
 const MAX_SOURCE_BYTES = 12 * 1024 * 1024;
 const PASS_THROUGH = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
@@ -23,9 +23,9 @@ function readAsDataUrl(file: File): Promise<string> {
 
 /**
  * Prepares a banner picture, always keeping its aspect ratio (it is shown whole, never cropped).
- * 1. A PNG/JPEG/WebP that is at most 1600px wide and already fits the server cap is sent as it is (no re-encoding, so
+ * 1. A PNG/JPEG/WebP that is at most 2000px wide and already fits the server cap is sent as it is (no re-encoding, so
  *    dark gradients keep their quality).
- * 2. Otherwise it is scaled down to at most 1600px wide and encoded as WebP (falls back to JPEG where the browser
+ * 2. Otherwise it is scaled down to at most 2000px wide and encoded as WebP (falls back to JPEG where the browser
  *    cannot encode WebP), retrying with lower quality / smaller width; 'big' if nothing fits the cap.
  */
 export async function bannerImageFromFile(file: File): Promise<string> {
