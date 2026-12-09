@@ -5,8 +5,11 @@ import { useAiStatus } from '../../entities/ai/api/ai';
 import { useAiLongStatus } from '../../entities/ai-long/api/aiLong';
 import { useMarketStore } from '../../entities/market/model/store';
 import { AI, AI_LONG, FIBO_QM, LONG_TERM, SCALPING } from '../../entities/strategy/model/types';
-import { useOpenTradesQuery } from '../../entities/trade/api/queries';
+import { useOpenTradesQuery, useTradesQuery } from '../../entities/trade/api/queries';
+import { useStrategyActivation } from '../../entities/strategy/api/activation';
 import { useT } from '../../shared/i18n';
+import type { TradeDTO } from '../../entities/trade/model/types';
+import type { FiboQmSetup } from '../../entities/strategy/model/types';
 import { formatDateTime } from '../../shared/lib/time';
 import { FiboQmDrawing } from '../../widgets/fibo-qm-drawing/FiboQmDrawing';
 import { BriefingCard } from '../../widgets/ai-briefing/BriefingCard';
@@ -16,7 +19,7 @@ import { StrategyChart } from '../../widgets/strategy-chart/StrategyChart';
 import { OpenTrades } from '../../widgets/open-trades/OpenTrades';
 import { TradingDesk } from './desk';
 import { fmt } from './format';
-import { PlanLadder, RecentTrades, StatRow, WhenCard } from './parts';
+import { PlanLadder, type PlanRow, RecentTrades, StatRow, WhenCard } from './parts';
 
 const GREEN = '#3ddc97';
 const RED = '#ff5d6c';
@@ -506,6 +509,8 @@ export function FiboQmEntriesTab() {
   const o = useMarketStore((s) => s.fiboQmOutput);
   const candles = useMarketStore((s) => s.fiboQmCandles);
   const mine = useOpenTradesQuery(FIBO_QM).data?.[0] ?? null;
+  const closedTrades = useTradesQuery({ strategy: FIBO_QM, closedOnly: true }).data;
+  const timezone = useMarketStore((s) => s.timezone);
   const latest = o?.analysis.setup && !o.analysis.invalidated ? o.analysis.setup : null;
   // An open trade shows its own setup; otherwise the one waiting for entry, else the newest live one.
   const candidate = o?.pending ?? latest;
@@ -525,7 +530,7 @@ export function FiboQmEntriesTab() {
   const stop = mine?.stopLoss ?? (atBreakeven ? entry : (fib?.l0 ?? null));
   const tp1 = mine?.takeProfit1 ?? fib?.tp1 ?? null;
   const tp2 = mine?.takeProfit2 ?? fib?.tp2 ?? null;
-  const rows = [
+  const rows: PlanRow[] = [
     { label: t('fibo.e.main'), price: entry, color: BLUE, done: touched?.[0] },
     { label: t('fibo.e.fib50'), price: fib?.l50 ?? null, color: GOLD, done: touched?.[1] },
     { label: t('fibo.e.fib618'), price: fib?.l618 ?? null, color: GOLD, done: touched?.[2] },
@@ -543,16 +548,21 @@ export function FiboQmEntriesTab() {
   const open = mine && tp1 !== null ? { direction: mine.direction, entryPrice: mine.entryPrice, takeProfit1: tp1, targetsHit: mine.targetsHit } : null;
   const pnl = open && o ? fiboQmPnl(open, o.currentPrice) : null;
   const booked = half && open ? fiboQmPnl(open, open.takeProfit1) / 2 : null;
-  const signed = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
   const risk = entry !== null && fib ? Math.abs(entry - fib.l0) : 0; // the initial risk, level 0
   const rr = risk > 0 && entry !== null && tp1 !== null && tp2 !== null ? (Math.abs(tp1 - entry) + Math.abs(tp2 - entry)) / 2 / risk : null;
   const dir = mine?.direction ?? setup?.direction ?? null;
+  // What happened to THIS setup for THIS account: an open trade, a closed one, or nothing (it was over, or started, before the strategy was on).
+  const closed = !mine && setup ? (closedTrades?.find((x) => x.movementStartTime === setup.signalCandle.time) ?? null) : null;
+  const enteredInHistory = !mine && !closed && current && touched?.[0] === true;
+  const state: 'OPEN' | 'CLOSED' | 'MISSED' | 'PENDING' | 'NONE' = mine ? 'OPEN' : closed ? 'CLOSED' : enteredInHistory ? 'MISSED' : setup ? 'PENDING' : 'NONE';
+  const history = state === 'MISSED' ? t('fibo.q.touched') : undefined;
+  if (history) for (const r of rows) r.doneLabel = history;
   return (
     <Row gutter={[16, 16]}>
       <Col xs={24} lg={14}>
         {setup ? (
           <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('fibo.d.entriesTitle')} drawing={<>
-            <FiboQmDrawing candles={candles} setup={setup} mode="entries" entryTimes={current ? (o?.analysis.entryTimes ?? null) : null} tp1Time={tp1Time} exit={exit} />
+            <FiboQmDrawing candles={candles} setup={setup} mode="entries" entryTimes={current ? (o?.analysis.entryTimes ?? null) : null} tp1Time={tp1Time} exit={exit} currentPrice={o?.currentPrice ?? null} />
             <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.d.entriesLegend')}</Typography.Paragraph>
           </>} />
         ) : (
@@ -561,8 +571,24 @@ export function FiboQmEntriesTab() {
       </Col>
       <Col xs={24} lg={10}>
         <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          {!mine && <FiboQmReadiness progress={o?.analysis.progress ?? null} />}
-          {exit && !mine && <Alert type={exit.reason === 'TAKE_PROFIT' ? 'success' : exit.reason === 'BREAKEVEN' ? 'warning' : 'error'} showIcon title={t(exit.reason === 'TAKE_PROFIT' ? 'fibo.e.doneTp' : exit.reason === 'BREAKEVEN' ? 'fibo.e.doneBe' : 'fibo.e.doneStop')} />}
+          <FiboQmPositionCard
+            state={state}
+            mine={mine}
+            closed={closed}
+            setup={setup}
+            now={o?.currentPrice ?? null}
+            pnl={pnl}
+            booked={booked}
+            half={half}
+            stop={stop}
+            tp1={tp1}
+            tp2={tp2}
+            exit={exit}
+            enteredAt={o?.analysis.entryTimes?.[0] ?? null}
+            timezone={timezone}
+          />
+          {(state === 'PENDING' || state === 'NONE') && <FiboQmReadiness progress={o?.analysis.progress ?? null} />}
+          {exit && !mine && state !== 'MISSED' && <Alert type={exit.reason === 'TAKE_PROFIT' ? 'success' : exit.reason === 'BREAKEVEN' ? 'warning' : 'error'} showIcon title={t(exit.reason === 'TAKE_PROFIT' ? 'fibo.e.doneTp' : exit.reason === 'BREAKEVEN' ? 'fibo.e.doneBe' : 'fibo.e.doneStop')} />}
           {!exit && !mine && tp1Time && <Alert type="success" showIcon title={t('fibo.e.halfDone')} />}
           <Card size="small" title={t('fibo.e.entriesTitle')} extra={<Tag color={dir === 'BUY' ? 'success' : dir === 'SELL' ? 'error' : 'default'}>{dir ? (dir === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')) : t('strat.e.wait')}</Tag>}>
             {!fib ? (
@@ -584,18 +610,7 @@ export function FiboQmEntriesTab() {
                   {t('fibo.e.rr')}: 1 : {rr.toFixed(2)}
                 </Typography.Paragraph>
               )}
-              {pnl !== null && (
-                <Typography.Text strong style={{ color: pnl >= 0 ? GREEN : RED }}>
-                  {t('strat.e.pnl')}: {signed(pnl)}
-                </Typography.Text>
-              )}
-              {booked !== null && pnl !== null && (
-                <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0', fontSize: 12 }}>
-                  {t('fibo.e.booked')}: {signed(booked)} · {t('fibo.e.rest')}: {signed(pnl - booked)}
-                </Typography.Paragraph>
-              )}
               <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.e.planNote')}</Typography.Paragraph>
-              <ClosePositionButton strategy={FIBO_QM} block />
             </Card>
           )}
           <WhenCard keys={['strat.e.fibo.when1', 'strat.e.fibo.when2', 'strat.e.fibo.when3']} />
@@ -603,5 +618,95 @@ export function FiboQmEntriesTab() {
         </Space>
       </Col>
     </Row>
+  );
+}
+
+type PositionState = 'OPEN' | 'CLOSED' | 'MISSED' | 'PENDING' | 'NONE';
+
+/** The one place that says where the Fibo QM position stands, whatever the chart shows. «Закрыть позицию» is always here. */
+function FiboQmPositionCard(p: {
+  state: PositionState;
+  mine: TradeDTO | null;
+  closed: TradeDTO | null;
+  setup: FiboQmSetup | null;
+  now: number | null;
+  pnl: number | null;
+  booked: number | null;
+  half: boolean;
+  stop: number | null;
+  tp1: number | null;
+  tp2: number | null;
+  exit: { reason: 'TAKE_PROFIT' | 'STOP_LOSS' | 'BREAKEVEN' } | null;
+  enteredAt: number | null;
+  timezone: string;
+}) {
+  const t = useT();
+  const act = useStrategyActivation(FIBO_QM);
+  const signed = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
+  const nowText = p.now === null ? '—' : p.now.toFixed(2);
+  const reason = (r: 'TAKE_PROFIT' | 'STOP_LOSS' | 'BREAKEVEN') => t(r === 'TAKE_PROFIT' ? 'fibo.q.rTp' : r === 'BREAKEVEN' ? 'fibo.q.rBe' : 'fibo.q.rSl');
+  const tag =
+    p.state === 'OPEN' ? <Tag color="processing">{t('fibo.q.open')}</Tag> : p.state === 'CLOSED' ? <Tag>{t('fibo.q.closedTitle')}</Tag> : null;
+
+  let body: React.ReactNode;
+  if (p.state === 'OPEN' && p.mine) {
+    const m = p.mine;
+    body = (
+      <Space orientation="vertical" size={4} style={{ width: '100%' }}>
+        <Typography.Text>
+          <Tag color={m.direction === 'BUY' ? 'success' : 'error'}>{m.direction === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')}</Tag>
+          {t('fibo.q.entryAt', { price: m.entryPrice.toFixed(2), time: formatDateTime(m.confirmationTime, p.timezone) })}
+        </Typography.Text>
+        <Typography.Text>{t('fibo.q.now')}: <b>{nowText}</b></Typography.Text>
+        <Typography.Text>{t(p.half ? 'fibo.q.stopBe' : 'fibo.q.stop')}: <b>{p.stop?.toFixed(2) ?? '—'}</b> · TP1 <b>{p.tp1?.toFixed(2) ?? '—'}</b> · TP2 <b>{p.tp2?.toFixed(2) ?? '—'}</b></Typography.Text>
+        <Typography.Text type="secondary">{t(p.half ? 'fibo.q.half' : 'fibo.q.full')}</Typography.Text>
+        {p.pnl !== null && (
+          <Typography.Text strong style={{ color: p.pnl >= 0 ? GREEN : RED, fontSize: 18 }}>
+            {t('fibo.q.pnl')}: {signed(p.pnl)}
+          </Typography.Text>
+        )}
+        {p.booked !== null && p.pnl !== null && (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {t('fibo.e.booked')}: {signed(p.booked)} · {t('fibo.e.rest')}: {signed(p.pnl - p.booked)}
+          </Typography.Text>
+        )}
+      </Space>
+    );
+  } else if (p.state === 'CLOSED' && p.closed) {
+    const c = p.closed;
+    const r = c.result === 'STOP_LOSS' ? 'STOP_LOSS' : c.result === 'MANUAL_CLOSE' ? null : p.exit?.reason ?? 'TAKE_PROFIT';
+    body = (
+      <Alert
+        type={(c.pnlPoints ?? 0) >= 0 ? 'success' : 'error'}
+        showIcon
+        title={t('fibo.q.closedBy', { reason: r ? reason(r) : t('fibo.q.rMan'), pnl: signed(c.pnlPoints ?? 0) })}
+      />
+    );
+  } else if (p.state === 'MISSED') {
+    body = (
+      <Space orientation="vertical" size={6} style={{ width: '100%' }}>
+        <Alert
+          type="warning"
+          showIcon
+          title={t('fibo.q.missed', { time: p.enteredAt ? formatDateTime(p.enteredAt, p.timezone) : '—', now: nowText })}
+        />
+        {p.exit && <Typography.Text type="secondary">{t('fibo.q.missedOver', { reason: reason(p.exit.reason) })}</Typography.Text>}
+        {act.enabled === false && <Typography.Text type="secondary">{t('act.off.text')}</Typography.Text>}
+      </Space>
+    );
+  } else if (p.state === 'PENDING' && p.setup) {
+    body = <Typography.Text>{t('fibo.q.waiting', { price: p.setup.entries.main.toFixed(2), now: nowText })}</Typography.Text>;
+  } else {
+    body = <Typography.Text type="secondary">{t('fibo.q.none')}</Typography.Text>;
+  }
+
+  return (
+    <Card size="small" title={t('fibo.q.title')} extra={tag}>
+      <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+        {body}
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('fibo.q.live')}</Typography.Text>
+        <ClosePositionButton strategy={FIBO_QM} block />
+      </Space>
+    </Card>
   );
 }

@@ -15,6 +15,8 @@ interface Props {
   /** Candle that reached TP1, where half of the position closes. */
   tp1Time?: number | null;
   exit?: { time: number; price: number; reason: 'TAKE_PROFIT' | 'STOP_LOSS' | 'BREAKEVEN' } | null;
+  /** Live price: drawn as a line across the chart while the position is not over. */
+  currentPrice?: number | null;
 }
 
 const HEIGHT = 440;
@@ -42,7 +44,7 @@ function useWidth() {
   return [ref, width] as const;
 }
 
-export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time = null, exit = null }: Props) {
+export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time = null, exit = null, currentPrice = null }: Props) {
   const t = useT();
   const [ref, width] = useWidth();
   const buy = setup.direction === 'BUY';
@@ -58,7 +60,7 @@ export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time
   if (outdated || signal < 0 || view.length === 0) return <div ref={ref} />;
 
   const l = setup.levels;
-  const prices = [...view.flatMap((c) => [c.high, c.low]), l.l0, l.tp1, l.tp2];
+  const prices = [...view.flatMap((c) => [c.high, c.low]), l.l0, l.tp1, l.tp2, ...(currentPrice !== null ? [currentPrice] : [])];
   const min = Math.min(...prices);
   const max = Math.max(...prices);
   const pad = (max - min) * 0.06 || 1;
@@ -158,12 +160,12 @@ export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time
           );
         })}
 
-        {levelLine(l.tp2, '2.618', UP, true)}
-        {levelLine(l.tp1, '1.618', UP)}
-        {levelLine(l.l1, '1', BLUE)}
+        {levelLine(l.tp2, mode === 'entries' ? 'TP2 2.618' : '2.618', UP, true)}
+        {levelLine(l.tp1, mode === 'entries' ? 'TP1 1.618' : '1.618', UP)}
+        {levelLine(l.l1, mode === 'entries' ? `${t('fibo.d.entry')} 1` : '1', BLUE)}
         {levelLine(l.l618, '0.618', GOLD, true)}
         {levelLine(l.l50, '0.5', GOLD, true)}
-        {levelLine(l.l0, '0', DOWN)}
+        {levelLine(l.l0, mode === 'entries' ? `${t('fibo.d.stop')} 0` : '0', DOWN)}
         {/* The grid's other lines, for reading only — the rules don't use them. */}
         {[0.236, 0.382, 0.786].map((k) => {
           const price = l.l0 + k * (l.l1 - l.l0);
@@ -207,6 +209,11 @@ export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time
                   <text x={cx} y={y(price) + 3.8} textAnchor="middle" fill={hit ? '#0b1020' : color} fontSize={11} fontWeight={800}>
                     {i + 1}
                   </text>
+                  {hit && i === 0 && (
+                    <text x={cx} y={y(price) + (buy ? 24 : -14)} textAnchor="middle" fill={BLUE} fontSize={12} fontWeight={800}>
+                      {t('fibo.d.entry')} {price.toFixed(2)}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -234,6 +241,15 @@ export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time
                 </text>
               </g>
             )}
+          </g>
+        )}
+        {currentPrice !== null && !exit && (
+          <g>
+            <line x1={0} x2={plot} y1={y(currentPrice)} y2={y(currentPrice)} stroke="currentColor" strokeWidth={1.2} strokeDasharray="2 3" opacity={0.9} />
+            <rect x={plot + 2} y={y(currentPrice) - 9} width={AXIS - 4} height={18} rx={3} fill="currentColor" opacity={0.16} />
+            <text x={plot + 6} y={y(currentPrice) + 4} fill="currentColor" fontSize={11} fontWeight={800}>
+              {t('fibo.d.price')} {currentPrice.toFixed(2)}
+            </text>
           </g>
         )}
       </svg>

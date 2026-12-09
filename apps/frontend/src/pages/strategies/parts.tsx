@@ -37,6 +37,8 @@ export interface PlanRow {
   color: string;
   /** Reached / already passed. */
   done?: boolean;
+  /** Text of the «reached» tag when it should differ (a touch in history that was not a trade). */
+  doneLabel?: string;
 }
 
 /** Entry, stop-loss and take-profits as one readable ladder with the distance from the entry. */
@@ -55,7 +57,7 @@ export function PlanLadder({ entry, rows }: { entry: number | null; rows: PlanRo
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
               <span style={{ width: 10, height: 10, borderRadius: 5, background: r.color, flexShrink: 0 }} />
               <Typography.Text strong>{r.label}</Typography.Text>
-              {r.done && <Tag color="success" style={{ margin: 0 }}>{t('strat.reached')}</Tag>}
+              {r.done && <Tag color="success" style={{ margin: 0 }}>{r.doneLabel ?? t('strat.reached')}</Tag>}
             </span>
             <span style={{ textAlign: 'right' }}>
               <Typography.Text strong style={{ color: r.color, fontVariantNumeric: 'tabular-nums' }}>
