@@ -50,6 +50,7 @@ export interface AiLongStatus {
   plan: (AiLongPlan & { pnlPoints: number | null }) | null;
   last: AiAnalysis | null;
   lastError: string | null;
+  market: { open: boolean; reason: string | null; reopensAt: number | null };
   guard: { reason: string; until: number | null } | null;
   usage: { requests: number; inputTokens: number; outputTokens: number; since: number; costUsd: number; priceKnown: boolean };
 }

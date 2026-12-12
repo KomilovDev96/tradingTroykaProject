@@ -4,6 +4,8 @@ import { askClaude, costUsd, modelPrice, type ClaudeUsage } from '../ai/claudeCl
 import { atr, ema, round, rsi } from '../ai/indicators';
 import { computeContext, formatContext } from '../ai/marketContext';
 import { formatBriefing } from '../ai/briefing';
+import { marketState, MAX_PRICE_AGE_MS, type MarketState } from '../ai/marketHours';
+import { DIRECTION_RULES, SWING_PLAYBOOKS } from '../ai/strategyLibrary';
 import { listRecipientIds } from '../db/strategyActivationRepository';
 import { aiUsageTotals, listAiAnalyses, readSetting, saveAiAnalysis, writeSetting, type AiAnalysisRecord } from '../db/aiRepository';
 import {
@@ -43,7 +45,6 @@ const DAILY_COUNT = 200;
 const DATA_REFRESH_MS = 20 * 60_000;
 const CHECK_INTERVAL_MS = 15_000;
 const RETRY_AFTER_ERROR_MS = 10 * 60_000;
-const MAX_PRICE_AGE_MS = 60_000;
 const HISTORY_LIMIT = 20;
 /** A plan is a long answer; the gateway can need a couple of minutes for it. */
 const LONG_REQUEST_TIMEOUT_MS = 150_000;
@@ -68,9 +69,11 @@ const SYSTEM_PROMPT = `You are a disciplined swing/position trading analyst for 
 You plan trades that last from several hours to several days; an open plan is reviewed every 4 hours.
 You get daily, H4 and H1 candles, indicators, key levels computed from real data (previous day/week, Asian range, swings, round numbers), the session, the economic calendar for the next 72 hours and your own previous plans with how they ended.
 Think in this order: (1) higher-timeframe trend and where price sits inside the daily range; (2) key levels and who is trapped; (3) macro and news — gold falls when the US dollar and US real yields rise and rises when they fall, in risk-off phases and on geopolitical stress; scheduled events (CPI, NFP, FOMC, Fed speeches) bring volatility: do not plan an entry just before one unless the plan is built around it, and judge the reaction of price rather than the number; (4) trade only when there is a clear level to enter from, the stop is behind structure and the last target is at least ${MIN_TP3_RR}R away. WAIT is a valid and often correct answer.
+${DIRECTION_RULES}
+${SWING_PLAYBOOKS}
 The entry is a LIMIT price at a level (a pullback), normally better than the current price; use the current price only if price is already at the level.
 Reply with ONE JSON object and nothing else: no text, analysis or markdown before or after it — put all reasoning into the "thesis" field (keep it concise).
-A) No active plan: {"action":"PLAN","decision":"BUY"|"SELL"|"WAIT","bias":"bullish|bearish|neutral","setup":"short name, e.g. pullback | range-edge | breakout-retest | reversal","confidence":1-5,"thesis":"4-6 sentences in Russian: what the market is doing, why gold specifically, which levels and news matter, why this entry, stop and targets","risks":"1-2 sentences in Russian","entry":number,"stopLoss":number,"takeProfit1":number,"takeProfit2":number,"takeProfit3":number,"invalidation":number,"validHours":${MIN_VALID_HOURS}-${MAX_VALID_HOURS},"holding":"expected holding time, e.g. 1-3 days"}. For WAIT give only action, decision, bias and thesis (why not now and what you are waiting for).
+A) No active plan: {"action":"PLAN","decision":"BUY"|"SELL"|"WAIT","bias":"bullish|bearish|neutral","setup":"one of the method names above","confidence":1-5,"buyScore":1-5,"sellScore":1-5,"thesis":"4-6 sentences in Russian: what the market is doing, why gold specifically, which levels and news matter, why this entry, stop and targets","risks":"1-2 sentences in Russian","entry":number,"stopLoss":number,"takeProfit1":number,"takeProfit2":number,"takeProfit3":number,"invalidation":number,"validHours":${MIN_VALID_HOURS}-${MAX_VALID_HOURS},"holding":"expected holding time, e.g. 1-3 days"}. For WAIT give only action, decision, bias and thesis (why not now and what you are waiting for).
 B) Pending plan (entry not filled yet): {"action":"KEEP"|"CANCEL"|"REPLACE","thesis":"why, in Russian"} — REPLACE also carries the full plan fields of A.
 C) Open position: {"action":"HOLD"|"TIGHTEN"|"EXIT","thesis":"why, in Russian","stopLoss":number} — stopLoss only for TIGHTEN. Be patient: do not exit on noise; EXIT only when the reason for the trade is gone (structure broken, the news changed the picture). TIGHTEN only moves the stop in the trade's favour, behind new structure.
 Rules: BUY: stopLoss < entry < takeProfit1 < takeProfit2 < takeProfit3. SELL: the reverse. Stop distance at least ${MIN_STOP_POINTS} points. Take profit 1 at least ${MIN_TP1_RR}R, take profit 3 at least ${MIN_TP3_RR}R. invalidation is the price that kills the idea (between entry and stop).
@@ -88,6 +91,8 @@ export interface AiLongStatus {
   plan: (AiLongPlanDTO & { pnlPoints: number | null }) | null;
   last: AiAnalysisRecord | null;
   lastError: string | null;
+  /** Whether the market trades now; while it is shut no review is requested. */
+  market: MarketState;
   guard: { reason: string; until: number | null } | null;
   usage: { requests: number; inputTokens: number; outputTokens: number; since: number; costUsd: number; priceKnown: boolean };
 }
@@ -246,6 +251,7 @@ export class AiLongRunner {
       plan: plan ? { ...plan, pnlPoints: pnl } : null,
       last: this.history[0] ?? null,
       lastError: this.lastError,
+      market: marketState(Date.now(), this.price?.time ?? null),
       guard: this.guard,
       usage: { ...this.usage, priceKnown: modelPrice() !== null },
     };

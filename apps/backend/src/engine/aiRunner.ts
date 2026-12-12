@@ -18,6 +18,8 @@ import {
 } from '../db/tradeRepository';
 import { env } from '../env';
 import { computeContext, formatContext } from '../ai/marketContext';
+import { marketState, MAX_PRICE_AGE_MS, REOPEN_AFTER_CLOSED_MS, type MarketState } from '../ai/marketHours';
+import { DIRECTION_RULES, SCALP_PLAYBOOKS } from '../ai/strategyLibrary';
 import { formatBriefing, noTradeReason } from '../ai/briefing';
 import { formatEvents, newsBlackout } from '../marketdata/calendar';
 import type { EngineRunnerConfig } from './runner';
@@ -28,8 +30,6 @@ const MAX_STOP_POINTS = 15;
 const MIN_REWARD_RISK = 1;
 /** The model answers in seconds: the live price may have moved away from the entry it saw. */
 const MAX_ENTRY_DRIFT_POINTS = 2;
-/** Price must be at least this fresh (ms) to analyse or enter: stops us on closed markets. */
-const MAX_PRICE_AGE_MS = 60_000;
 /** At +1R the stop goes to breakeven, afterwards it trails 1R behind the best price. */
 const BREAKEVEN_AT_R = 1;
 const HISTORY_LIMIT = 20;
@@ -49,13 +49,15 @@ const DAILY_LOSS_LIMIT_POINTS = -30;
 const SYSTEM_PROMPT = `You are a disciplined intraday scalping analyst for spot gold (XAUUSD). 1 point = $1.
 You get recent 5-minute candles, hourly candles, indicators, the session, key levels computed from real data (previous day/week, Asian range, swings, round numbers) and the economic calendar. First analyse the market (trend, momentum, levels, volatility, news), then decide.
 Use the given levels for entries and stops; do not invent levels. Be careful in thin liquidity and when the daily range is already spent (above ~100% of the daily ATR) — prefer SKIP or a smaller target then. Gold falls when the dollar and US real yields rise and rises on risk-off/geopolitics: after a news release judge the reaction of price, not the number itself.
-This is scalping: you are expected to look for a trade setup in almost every request. Trade with the trend, or fade the edge of a range at a real level (support/resistance, range high/low, EMA, previous swing) with a tight stop behind it.
+This is scalping: you are expected to look for a trade setup in almost every request.
+${DIRECTION_RULES}
+${SCALP_PLAYBOOKS}
 Answer SKIP only when there is genuinely no usable level, the market is dead, or the move has already run away from every level. Do not skip just because the H1 trend and the M5 move disagree, or because the market is ranging: a range gives two clear trades at its edges.
 If you skipped several times in a row with the same reasoning, re-check whether a range-edge or pullback entry now exists before skipping again.
 Reply with ONE JSON object and nothing else:
-{"decision":"BUY"|"SELL"|"SKIP","setup":"short setup name, e.g. range-edge | pullback | breakout | reversal | news-reaction","confidence":1-5,"analysis":"2-4 sentences in Russian","entry":number,"stopLoss":number,"takeProfit":number}
+{"decision":"BUY"|"SELL"|"SKIP","setup":"one of the method names above","confidence":1-5,"buyScore":1-5,"sellScore":1-5,"analysis":"2-4 sentences in Russian: the best long idea, the best short idea and why one wins","entry":number,"stopLoss":number,"takeProfit":number}
 Rules: for BUY stopLoss < entry < takeProfit; for SELL takeProfit < entry < stopLoss. Stop distance ${MIN_STOP_POINTS}-${MAX_STOP_POINTS} points,
-reward/risk at least ${MIN_REWARD_RISK}. Put the stop behind a real level, not an arbitrary number. entry is the current price (or very close). For SKIP omit entry/stopLoss/takeProfit (setup/confidence may be omitted too).
+reward/risk at least ${MIN_REWARD_RISK}. Put the stop behind a real level, not an arbitrary number. entry is the current price (or very close). For SKIP omit entry/stopLoss/takeProfit (setup/confidence may be omitted too) but keep buyScore and sellScore.
 You also get your own previous answers and the outcomes of your recent trades. Use them: stay consistent unless the market gave a new reason to change your view, and be more selective after a series of stopped-out trades.`;
 
 export type AiAnalysis = AiAnalysisRecord;
@@ -86,6 +88,8 @@ export interface AiStatus {
   last: AiAnalysis | null;
   history: AiAnalysis[];
   lastError: string | null;
+  /** Whether the market trades now; while it is shut the AI sends no requests and opens nothing. */
+  market: MarketState;
   /** Why new entries are blocked right now (news, loss streak, daily loss), or null. */
   guard: { reason: string; until: number | null } | null;
   usage: { requests: number; inputTokens: number; outputTokens: number; since: number; costUsd: number; priceKnown: boolean; inputPerMTok: number | null; outputPerMTok: number | null };
@@ -139,6 +143,11 @@ export class AiRunner {
   private usage = { requests: 0, inputTokens: 0, outputTokens: 0, since: Date.now(), costUsd: 0 };
   private rateLimit: RateLimitInfo | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  /** When we first noticed the market was shut (null while it trades). */
+  private closedSince: number | null = null;
+  /** Set when the market reopens after a real break: the next check asks the model at once instead of waiting for a candle. */
+  private forceAnalysis = false;
+  private reopenedAt: number | null = null;
 
   constructor(
     private readonly config: EngineRunnerConfig,
@@ -224,6 +233,7 @@ export class AiRunner {
       last: this.history.find((h) => h.decision !== 'NOTE') ?? null,
       history: this.history,
       lastError: this.lastError,
+      market: marketState(Date.now(), this.price?.time ?? null),
       guard: this.guard,
       usage: { ...this.usage, priceKnown: modelPrice() !== null, inputPerMTok: modelPrice()?.inputPerMTok ?? null, outputPerMTok: modelPrice()?.outputPerMTok ?? null },
       rateLimit: this.rateLimit,
@@ -376,9 +386,33 @@ export class AiRunner {
 
   private async analyzeIfDue() {
     if (!this.enabled || this.analyzing || this.position) return;
+    // Market shut (weekend, break): no requests, no entries. When it reopens the AI looks at it again by itself.
+    const market = marketState(Date.now(), this.price?.time ?? null);
+    if (!market.open) {
+      if (this.closedSince === null) {
+        this.closedSince = Date.now();
+        console.log(`[ai] Market closed (${market.reason}) — paused`);
+        this.onChange();
+      }
+      return;
+    }
+    if (this.closedSince !== null) {
+      const closedFor = Date.now() - this.closedSince;
+      this.closedSince = null;
+      this.lastError = null;
+      if (closedFor >= REOPEN_AFTER_CLOSED_MS) {
+        this.forceAnalysis = true;
+        this.reopenedAt = Date.now();
+        this.nextAnalysisAt = Date.now();
+      }
+      console.log(`[ai] Market open again after ${Math.round(closedFor / 60_000)} min${this.forceAnalysis ? ' — analysing now' : ''}`);
+      this.onChange();
+    }
     if (this.nextAnalysisAt !== null && Date.now() < this.nextAnalysisAt) return;
-    const trigger = this.analysisTrigger(Date.now());
+    const m5 = this.market.m5();
+    const trigger = this.forceAnalysis && m5.length >= 3 ? { kind: 'candle' as const, closedCandle: Math.max(this.lastAnalyzedCandle, m5[m5.length - 2].time) } : this.analysisTrigger(Date.now());
     if (!trigger) return;
+    this.forceAnalysis = false;
     const blocked = await this.checkGuard(Date.now());
     if (blocked) {
       this.guard = blocked;
@@ -412,6 +446,16 @@ export class AiRunner {
         `Your previous answers (newest first):\n${answers
           .map((a) => `${new Date(a.time).toISOString().slice(5, 16)} ${a.decision}${a.rejected ? ` (not traded: ${a.rejected})` : ''} — ${a.analysis.replace(/\s+/g, ' ').slice(0, 180)}`)
           .join('\n')}`,
+      );
+    }
+    const answered = this.history.filter((a) => a.decision !== 'NOTE');
+    if (answered.length >= 5) {
+      const buys = answered.filter((a) => a.decision === 'BUY').length;
+      const sells = answered.filter((a) => a.decision === 'SELL').length;
+      sections.push(
+        `Direction of your last ${answered.length} answers: ${buys} BUY, ${sells} SELL, ${answered.length - buys - sells} SKIP.${
+          sells === 0 && buys >= 5 ? ' You have not taken a single SELL. That is a habit, not a market view: give the short side an honest look (resistance, lower highs, rejection at the top of the range, exhaustion) before choosing BUY again.' : ''
+        }`,
       );
     }
     const lessons = await listAiLessons(AI_SCALP, 3).catch(() => []);
@@ -455,6 +499,8 @@ export class AiRunner {
       h1: { ema20: round(ema(closes1, 20)), ema50: round(ema(closes1, 50)), rsi14: round(rsi(closes1), 1), atr14: round(atr(h1)) },
       last24hHigh: day.length ? round(Math.max(...day.map((c) => c.high))) : null,
       last24hLow: day.length ? round(Math.min(...day.map((c) => c.low))) : null,
+      /** Where price sits inside the last 24h range: near 100 = top (shorts get interesting), near 0 = bottom (longs). */
+      positionIn24hRangePct: day.length && Math.max(...day.map((c) => c.high)) > Math.min(...day.map((c) => c.low)) ? Math.round(((price - Math.min(...day.map((c) => c.low))) / (Math.max(...day.map((c) => c.high)) - Math.min(...day.map((c) => c.low)))) * 100) : null,
     };
     const now = Date.now();
     const context = computeContext({ price, now, m5, h1, daily: this.market.daily() });
@@ -464,10 +510,23 @@ export class AiRunner {
       formatContext(context),
       formatEvents(now),
       formatBriefing(now),
+      ...this.reopenNote(m5, now),
       `Indicators: ${JSON.stringify(indicators)}`,
       `Last 24 hourly candles:\n${h1.slice(-24).map(fmt).join('\n')}`,
       `Last ${recent.length} five-minute candles (the last one is still forming):\n${recent.map(fmt).join('\n')}`,
     ].join('\n\n');
+  }
+
+  /** After a weekend or break the model is told about the gap, since the first candles are thin and the spread is wide. */
+  private reopenNote(m5: Candle[], now: number): string[] {
+    if (this.reopenedAt === null || now - this.reopenedAt > 60 * 60_000) return [];
+    for (let i = m5.length - 1; i > 0; i--) {
+      if (m5[i].time - m5[i - 1].time > 30 * 60_000) {
+        const before = m5[i - 1].close;
+        return [`The market has just reopened after a break (${new Date(m5[i - 1].time).toISOString().slice(0, 16)} → ${new Date(m5[i].time).toISOString().slice(0, 16)} UTC). The last price before it was ${before.toFixed(2)}, now ${m5[i].open.toFixed(2)} (gap ${(m5[i].open - before).toFixed(2)} points). The first candles after a gap are thin and the spread is wide: judge whether the gap is being filled or extended before you trade, and use the new levels.`];
+      }
+    }
+    return [`The market has just reopened after a break. The first candles are thin and the spread is wide: look at the whole picture again before you trade.`];
   }
 
   /** Keeps the answer in memory right away and in Postgres (a failed write is logged, never blocks trading). */
@@ -499,7 +558,11 @@ export class AiRunner {
 
     const parsed = parseReply(reply.text);
     const decision = parsed?.decision === 'BUY' || parsed?.decision === 'SELL' ? parsed.decision : 'SKIP';
-    const analysis = typeof parsed?.analysis === 'string' ? parsed.analysis.slice(0, 1200) : parsed ? '' : 'Ответ модели не удалось разобрать';
+    const buyScore = asNumber(parsed?.buyScore);
+    const sellScore = asNumber(parsed?.sellScore);
+    const clampScore = (v: number) => Math.min(5, Math.max(1, Math.round(v)));
+    const scores = buyScore !== null && sellScore !== null ? `\n[BUY ${clampScore(buyScore)}/5 · SELL ${clampScore(sellScore)}/5]` : '';
+    const analysis = typeof parsed?.analysis === 'string' ? (parsed.analysis.slice(0, 1200) + scores).trim() : parsed ? scores.trim() : 'Ответ модели не удалось разобрать';
     const setup = typeof parsed?.setup === 'string' && parsed.setup.trim() ? parsed.setup.trim().toLowerCase().slice(0, 40) : null;
     const rawConfidence = asNumber(parsed?.confidence);
     const confidence = rawConfidence === null ? null : Math.min(5, Math.max(1, Math.round(rawConfidence)));

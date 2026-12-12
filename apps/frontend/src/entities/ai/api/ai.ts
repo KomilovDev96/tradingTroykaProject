@@ -42,6 +42,8 @@ export interface AiStatus {
   last: AiAnalysis | null;
   history: AiAnalysis[];
   lastError: string | null;
+  /** Whether the market trades now; while it is shut the AI is paused. */
+  market: { open: boolean; reason: string | null; reopensAt: number | null };
   /** Why new entries are blocked right now (news, loss streak, daily loss limit). */
   guard: { reason: string; until: number | null } | null;
   usage: { requests: number; inputTokens: number; outputTokens: number; since: number; costUsd: number; priceKnown: boolean; inputPerMTok: number | null; outputPerMTok: number | null };

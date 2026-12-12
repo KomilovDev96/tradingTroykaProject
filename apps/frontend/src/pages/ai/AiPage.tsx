@@ -16,6 +16,7 @@ import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT } from '../../shared/i18n';
 import { StrategyActivationBanner } from '../../widgets/strategy-activation/StrategyActivation';
 import { ItemList } from '../../shared/ui/ItemList';
+import { MarketClosedAlert } from '../../widgets/market-closed/MarketClosedAlert';
 
 const fmt = (value: number | null | undefined) => (value === null || value === undefined ? '—' : value.toFixed(2));
 const fmtInt = (value: number) => value.toLocaleString('ru-RU');
@@ -47,7 +48,7 @@ function AnalysisBlock({ item }: { item: AiAnalysis }) {
           {fmtInt(item.inputTokens)} + {fmtInt(item.outputTokens)} {t('ai.tokens')}{item.costUsd !== null ? ` · $${item.costUsd.toFixed(4)}` : ''}
         </Typography.Text>
       </Space>
-      {item.analysis && <Typography.Paragraph style={{ marginBottom: 0 }}>{item.analysis}</Typography.Paragraph>}
+      {item.analysis && <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: 'pre-line' }}>{item.analysis}</Typography.Paragraph>}
       {item.decision !== 'SKIP' && (
         <Space wrap size={16}>
           <span>{t('ai.entry')}: <b>{fmt(item.entry)}</b></span>
@@ -222,7 +223,8 @@ export function AiPage() {
           {!status.configured && <Alert type="warning" showIcon title={t('ai.noKey')} />}
           <Typography.Text type="secondary">{t('ai.description')}</Typography.Text>
           <Typography.Text strong>{stateText}</Typography.Text>
-          {status.lastError && <Alert type="warning" showIcon title={status.lastError} />}
+          <MarketClosedAlert market={status.market} enabled={status.enabled} />
+          {status.lastError && status.market.open && <Alert type="warning" showIcon title={status.lastError} />}
           {status.enabled && status.guard && <Alert type="info" showIcon title={status.guard.reason} />}
         </Space>
       </Card>

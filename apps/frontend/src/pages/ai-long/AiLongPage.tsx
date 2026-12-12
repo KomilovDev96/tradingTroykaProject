@@ -21,6 +21,7 @@ import type { ChartLevel } from '../../widgets/trading-chart/TradingChart';
 import { StrategyChart } from '../../widgets/strategy-chart/StrategyChart';
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT, type TranslationKey } from '../../shared/i18n';
+import { MarketClosedAlert } from '../../widgets/market-closed/MarketClosedAlert';
 import { formatTime } from '../../shared/lib/time';
 import { StrategyActivationBanner } from '../../widgets/strategy-activation/StrategyActivation';
 import { ItemList } from '../../shared/ui/ItemList';
@@ -263,7 +264,8 @@ export function AiLongPage() {
           {!status.configured && <Alert type="warning" showIcon title={t('aiLong.noKey')} />}
           <Typography.Text type="secondary">{t('aiLong.description')}</Typography.Text>
           <Typography.Text strong>{stateText}</Typography.Text>
-          {status.lastError && <Alert type="warning" showIcon title={status.lastError} />}
+          <MarketClosedAlert market={status.market} enabled={status.enabled} />
+          {status.lastError && status.market.open && <Alert type="warning" showIcon title={status.lastError} />}
           {status.enabled && status.guard && <Alert type="info" showIcon title={status.guard.reason} />}
           <Space wrap>
             <Button onClick={handleAnalyze} loading={analyzeNow.isPending || status.analyzing} disabled={!status.enabled}>
