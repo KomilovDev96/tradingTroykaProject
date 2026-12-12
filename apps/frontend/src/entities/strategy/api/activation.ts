@@ -3,6 +3,11 @@ import { App } from 'antd';
 import { getJson, sendJson } from '../../../shared/api/httpClient';
 import { translateError, useT } from '../../../shared/i18n';
 import type { ApiError } from '../../../shared/api/httpClient';
+import { useMarketStore } from '../../market/model/store';
+import { GOLD } from '../../../shared/lib/instrument';
+
+/** The map key of a switch: gold keeps the plain strategy id, every other pair has `STRATEGY@SYMBOL`. */
+export const activationKey = (strategy: string, symbol: string) => (symbol === GOLD ? strategy : `${strategy}@${symbol}`);
 
 type ActivationMap = Record<string, boolean>;
 const KEY = ['strategy-activation'] as const;
@@ -16,8 +21,14 @@ export function useActivationQuery() {
   });
 }
 
-/** `enabled` is undefined until the first answer: UI shows neither state meanwhile, so it never flashes the wrong one. */
-export function useStrategyActivation(strategy: string) {
+/**
+ * `enabled` is undefined until the first answer: UI shows neither state meanwhile, so it never flashes the wrong one.
+ * The switch is per pair: `symbol` defaults to the pair on screen; the AI modules always mean gold.
+ */
+export function useStrategyActivation(strategy: string, symbol?: string) {
+  const selected = useMarketStore((s) => s.symbol);
+  const pair = strategy === 'AI' || strategy === 'AI_LONG' ? GOLD : (symbol ?? selected);
+  const key = activationKey(strategy, pair);
   const t = useT();
   const { message } = App.useApp();
   const qc = useQueryClient();
@@ -25,12 +36,12 @@ export function useStrategyActivation(strategy: string) {
 
   const mutation = useMutation({
     mutationFn: async (enabled: boolean) =>
-      (await sendJson<{ activation: ActivationMap }>('PUT', `/api/strategies/${strategy}/activation`, { enabled })).activation,
+      (await sendJson<{ activation: ActivationMap }>('PUT', `/api/strategies/${strategy}/activation`, { enabled, symbol: pair === GOLD ? undefined : pair })).activation,
     // Optimistic: flip at once, roll back if the server refuses.
     onMutate: async (enabled) => {
       await qc.cancelQueries({ queryKey: KEY });
       const previous = qc.getQueryData<ActivationMap>(KEY);
-      qc.setQueryData<ActivationMap>(KEY, { ...(previous ?? {}), [strategy]: enabled });
+      qc.setQueryData<ActivationMap>(KEY, { ...(previous ?? {}), [key]: enabled });
       return { previous };
     },
     onError: (err, _enabled, ctx) => {
@@ -42,8 +53,9 @@ export function useStrategyActivation(strategy: string) {
   });
 
   return {
+    pair,
     loading: query.isLoading,
-    enabled: query.data ? query.data[strategy] === true : undefined,
+    enabled: query.data ? query.data[key] === true : undefined,
     pending: mutation.isPending,
     set: (enabled: boolean) => mutation.mutate(enabled),
   };

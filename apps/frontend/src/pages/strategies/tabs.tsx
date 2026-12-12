@@ -89,7 +89,7 @@ export function TroykaEntries() {
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={14}>
-          <StrategyChart native="M5" liveCandles={candles} levels={levels} overlay={<ChartPositionOverlay strategy={SCALPING} />} />
+          <StrategyChart native="M5" strategy={SCALPING} liveCandles={candles} levels={levels} overlay={<ChartPositionOverlay strategy={SCALPING} />} />
         </Col>
         <Col xs={24} lg={10}>
           <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -180,7 +180,7 @@ export function H1Entries() {
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={14}>
-          <StrategyChart native="H1" liveCandles={candles} levels={levels} overlay={<ChartPositionOverlay strategy={LONG_TERM} />} />
+          <StrategyChart native="H1" strategy={LONG_TERM} liveCandles={candles} levels={levels} overlay={<ChartPositionOverlay strategy={LONG_TERM} />} />
         </Col>
         <Col xs={24} lg={10}>
           <Space orientation="vertical" size="middle" style={{ width: '100%' }}>

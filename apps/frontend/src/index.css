@@ -1903,3 +1903,6 @@ html, body {
 .mc-card__grip:active { cursor: grabbing; }
 .mc-slot--drag { opacity: 0.45; }
 .mc-slot--over .mc-card { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.mc-card__market { margin-bottom: 8px; }
+.mc-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mc-root--full { position: fixed; inset: 0; z-index: 1000; overflow: auto; background: var(--bg); padding: 12px 16px; max-width: none; margin: 0; }

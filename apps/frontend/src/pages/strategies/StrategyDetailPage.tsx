@@ -50,7 +50,7 @@ export function StrategyDetailPage() {
             {author.name.trim().slice(0, 2).toUpperCase()}
           </Avatar>
         )}
-        <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ minWidth: 0, flex: '1 1 240px' }}>
           {author && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               {t('strat.by')}: {author.name}

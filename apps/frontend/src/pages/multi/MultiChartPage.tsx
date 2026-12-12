@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Empty, Space, Typography } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { FullscreenExitOutlined, FullscreenOutlined, PlusOutlined } from '@ant-design/icons';
 import { useInstrumentsQuery } from '../../entities/instrument/api/instruments';
 import { SCALPING } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
@@ -44,6 +44,25 @@ export function MultiChartPage() {
 
   const live = (instruments ?? []).filter((x) => x.enabled && x.live);
   // A new chart prefers a pair that is not on the wall yet, but any pair may repeat (e.g. gold on two timeframes).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  // Real browser full screen where it exists; the fixed-position class is the fallback (iPhone Safari has no such API).
+  const toggleFull = () => {
+    const next = !full;
+    setFull(next);
+    if (next) void rootRef.current?.requestFullscreen?.().catch(() => undefined);
+    else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  };
+  useEffect(() => {
+    const onChange = () => { if (!document.fullscreenElement) setFull(false); };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const drop = (targetId: string) => {
@@ -65,9 +84,19 @@ export function MultiChartPage() {
   };
 
   return (
-    <div className="page">
-      <PageTitle>{t('nav.multi')}</PageTitle>
-      <Typography.Paragraph type="secondary">{t('multi.hint')}</Typography.Paragraph>
+    <div className={`page mc-root${full ? ' mc-root--full' : ''}`} ref={rootRef}>
+      <div className="mc-bar">
+        <PageTitle>{t('nav.multi')}</PageTitle>
+        <Space wrap>
+          <Button type="primary" icon={<PlusOutlined />} disabled={cards.length >= MAX} onClick={add}>
+            {t('multi.add')} ({cards.length}/{MAX})
+          </Button>
+          <Button icon={full ? <FullscreenExitOutlined /> : <FullscreenOutlined />} onClick={toggleFull}>
+            {full ? t('multi.exitFull') : t('multi.full')}
+          </Button>
+        </Space>
+      </div>
+      {!full && <Typography.Paragraph type="secondary">{t('multi.hint')}</Typography.Paragraph>}
       <div className="mc-wall">
         {cards.map((c) => (
           <div
@@ -88,11 +117,6 @@ export function MultiChartPage() {
         ))}
       </div>
       {cards.length === 0 && <Empty description={t('multi.empty')} />}
-      <Space style={{ marginTop: 16 }} wrap>
-        <Button type="primary" icon={<PlusOutlined />} disabled={cards.length >= MAX} onClick={add}>
-          {t('multi.add')} ({cards.length}/{MAX})
-        </Button>
-      </Space>
     </div>
   );
 }

@@ -1,4 +1,5 @@
-import { Button, Switch } from 'antd';
+import { Button, Switch, Tag } from 'antd';
+import { GOLD, instrumentName } from '../../shared/lib/instrument';
 import { useStrategyActivation } from '../../entities/strategy/api/activation';
 import { useT } from '../../shared/i18n';
 
@@ -14,12 +15,13 @@ export function ActivationStatus({ enabled }: { enabled: boolean }) {
 }
 
 /** Compact: status + labelled switch (44px touch target). For strategy cards and the detail page header. */
-export function StrategySwitch({ strategy, disabled }: { strategy: string; disabled?: boolean }) {
+export function StrategySwitch({ strategy, disabled, symbol }: { strategy: string; disabled?: boolean; symbol?: string }) {
   const t = useT();
-  const a = useStrategyActivation(strategy);
+  const a = useStrategyActivation(strategy, symbol);
   return (
     <div className="act-switch">
       {a.enabled !== undefined && <ActivationStatus enabled={a.enabled} />}
+      {a.pair !== GOLD && <Tag style={{ margin: 0 }}>{instrumentName(a.pair)}</Tag>}
       <label className="act-switch__hit">
         <span className="act-switch__label">{t('act.switchLabel')}</span>
         <Switch

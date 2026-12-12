@@ -1,3 +1,4 @@
+import { marketState } from './ai/marketHours';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createServer } from 'node:http';
@@ -50,7 +51,7 @@ import {
   type AccountDTO,
 } from './db/accountRepository';
 import { createAdminRouter } from './admin/routes';
-import { getActivationMap, setActivation } from './db/strategyActivationRepository';
+import { activationKey, getActivationMap, setActivation } from './db/strategyActivationRepository';
 
 function parseTradeFilters(query: Record<string, unknown>): TradeFilters {
   return {
@@ -278,12 +279,16 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     res.json(snapshot(typeof req.query.symbol === 'string' ? req.query.symbol : undefined));
   });
 
+  /** Open or closed, judged by the price feed (crypto never closes); `reopensAt` is known for the weekend gap. */
+  const marketStatus = (market: { instrument: { alwaysOpen: boolean }; lastTickAt: number | null }) =>
+    market.instrument.alwaysOpen ? { open: true, reopensAt: null } : (({ open, reopensAt }) => ({ open, reopensAt }))(marketState(Date.now(), market.lastTickAt));
+
   /** One pair for the multi-chart wall: the engine output and the native candles of one strategy, nothing else. */
   app.get('/api/pair-view', route(async (req, res) => {
     const market = marketOf(req.query.symbol);
     const strategy = String(req.query.strategy ?? 'TROYKA');
     const runner = strategy === 'TROYKA_H1' ? market.longTermRunner : strategy === 'FIBO_QM' ? market.fiboQmRunner : market.runner;
-    res.json({ symbol: market.instrument.id, output: runner.getLatest(), candles: runner.candleStore.getCandles() });
+    res.json({ symbol: market.instrument.id, output: runner.getLatest(), candles: runner.candleStore.getCandles(), market: marketStatus(market) });
   }));
 
   /** Candles for viewing a strategy chart on another timeframe; signals never read these. */
@@ -660,7 +665,13 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
       res.status(403).json({ error: 'FORBIDDEN' });
       return;
     }
-    await setActivation(accountOf(res).id, id, enabled);
+    // A pair other than the main one has its own switch (`symbol`); the AI modules trade gold only.
+    const symbol = typeof req.body?.symbol === 'string' ? req.body.symbol : undefined;
+    if (symbol !== undefined && (!INSTRUMENTS.some((x) => x.id === symbol) || ((id === AI_STRATEGY || id === AI_LONG_STRATEGY) && symbol !== env.instrument))) {
+      res.status(400).json({ error: 'INVALID_REQUEST' });
+      return;
+    }
+    await setActivation(accountOf(res).id, activationKey(id, symbol), enabled);
     res.json({ activation: await getActivationMap(accountOf(res).id) });
   }));
 

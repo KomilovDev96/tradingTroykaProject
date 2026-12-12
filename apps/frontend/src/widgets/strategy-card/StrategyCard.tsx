@@ -1,3 +1,4 @@
+import { GOLD } from '../../shared/lib/instrument';
 import { Button, Card, Tag, Typography } from 'antd';
 import { Link } from 'react-router-dom';
 import type { CatalogStrategy } from '../../entities/strategy/model/catalog';
@@ -29,7 +30,7 @@ export function StrategyCard({ strategy: s, locked, primary }: { strategy: Catal
         {t(s.descKey)}
       </Typography.Paragraph>
       <HowItWorksCompact strategy={s.id} link={!locked} />
-      <StrategySwitch strategy={s.id} disabled={locked} />
+      <StrategySwitch strategy={s.id} symbol={GOLD} disabled={locked} />
       <Link to={`/strategies/${s.id}`} tabIndex={locked ? -1 : undefined}>
         <Button type="primary" block disabled={locked}>
           {t('strat.open')}

@@ -34,6 +34,8 @@ export interface Market {
   fiboQmRunner: FiboQmRunner;
   /** Positions that were still open when the market started (restored from Postgres). */
   restored: TradeDTO[];
+  /** Wall-clock time of the last price tick (null until the first one). Tells an open market from a closed one. */
+  lastTickAt: number | null;
   stop: () => void;
 }
 
@@ -177,6 +179,7 @@ export class MarketRegistry {
     const stopStream = streamPrices(
       symbol,
       (tick) => {
+        market.lastTickAt = Date.now();
         void runner.tick(tick.price, tick.time);
         void longTermRunner.tick(tick.price, tick.time);
         void fiboQmRunner.tick(tick.price, tick.time);
@@ -191,6 +194,7 @@ export class MarketRegistry {
       longTermRunner,
       fiboQmRunner,
       restored,
+      lastTickAt: Date.now(),
       stop: () => {
         for (const timer of timers) clearInterval(timer);
         stopStream();

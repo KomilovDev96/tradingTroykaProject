@@ -1,13 +1,20 @@
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Segmented, Select, Space, Spin, Tag, Typography } from 'antd';
 import { CloseOutlined, HolderOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useInstrumentsQuery } from '../../entities/instrument/api/instruments';
-import { useOpenTradesQuery } from '../../entities/trade/api/queries';
+import { useOpenTradesQuery, useTradesQuery } from '../../entities/trade/api/queries';
 import { FIBO_QM, LONG_TERM, SCALPING, strategyNameKey, type Candle, type StrategyId } from '../../entities/strategy/model/types';
 import { getJson } from '../../shared/api/httpClient';
+import { useMarketStore } from '../../entities/market/model/store';
+import { formatTime } from '../../shared/lib/time';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { pointsText, priceText } from '../../shared/lib/instrument';
+import { markersFrom, tradeMarkers } from '../trading-chart/tradeMarkers';
 import { TradingChart, type ChartLevel } from '../trading-chart/TradingChart';
+
+/** Dropdowns open inside the wall, so they stay visible in full screen (only that subtree is shown then). */
+const popupHost = (node: HTMLElement) => (node.closest('.mc-root') as HTMLElement | null) ?? document.body;
 
 export const TIMEFRAMES = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1'] as const;
 export type Tf = (typeof TIMEFRAMES)[number];
@@ -27,7 +34,34 @@ export const SIZE_HEIGHT: Record<Size, number> = { s: 260, m: 340, l: 480 };
 /** How many grid columns a card takes (the wall is a 4-column grid on wide screens). */
 export const SIZE_SPAN: Record<Size, number> = { s: 1, m: 2, l: 4 };
 
-type PairView = { output: { currentPrice: number; phase: string } | null };
+type PairView = { output: { currentPrice: number; phase: string } | null; market: { open: boolean; reopensAt: number | null } };
+
+/** «Рынок открыт» / «Рынок закрыт · откроется 01:00, через 5 ч 20 мин» — the countdown ticks on its own. */
+function MarketStatus({ market }: { market: PairView['market'] }) {
+  const t = useT();
+  const timezone = useMarketStore((s) => s.timezone);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  if (market.open) return <Tag color="success" style={{ margin: 0 }}>{t('multi.market.open')}</Tag>;
+  const left = market.reopensAt !== null ? Math.max(0, market.reopensAt - now) : null;
+  const hours = left === null ? 0 : Math.floor(left / 3_600_000);
+  const minutes = left === null ? 0 : Math.floor((left % 3_600_000) / 60_000);
+  return (
+    <Space size={6} wrap>
+      <Tag color="error" style={{ margin: 0 }}>{t('multi.market.closed')}</Tag>
+      {market.reopensAt !== null && left !== null ? (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {t('multi.market.opens', { time: formatTime(market.reopensAt, timezone, 'DD.MM HH:mm'), left: t('multi.market.left', { h: hours, m: minutes }) })}
+        </Typography.Text>
+      ) : (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('multi.market.noQuotes')}</Typography.Text>
+      )}
+    </Space>
+  );
+}
 
 interface Props {
   card: ChartCardState;
@@ -52,12 +86,13 @@ export function MultiChartCard({ card, onChange, onRemove, onDragStart, onDragEn
   const view = useQuery({
     queryKey: ['pair-view', card.symbol, strategy],
     queryFn: () => getJson<PairView>('/api/pair-view', { symbol: card.symbol, strategy: strategy ?? SCALPING }),
-    enabled: strategy !== null,
     refetchInterval: 4000,
   });
   const position = useOpenTradesQuery(strategy ?? SCALPING, card.symbol).data?.[0];
   const shownPosition = strategy ? position : undefined;
 
+  const trades = useTradesQuery({ strategy: strategy ?? undefined, symbol: card.symbol, from: markersFrom() }, strategy !== null);
+  const markers = useMemo(() => tradeMarkers(trades.data ?? []), [trades.data]);
   const candles = candlesQuery.data ?? [];
   const price = view.data?.output?.currentPrice ?? candles.at(-1)?.close ?? null;
   const pnl = shownPosition && price !== null ? (shownPosition.direction === 'BUY' ? price - shownPosition.entryPrice : shownPosition.entryPrice - price) : null;
@@ -80,6 +115,7 @@ export function MultiChartCard({ card, onChange, onRemove, onDragStart, onDragEn
           onChange={(symbol) => onChange({ ...card, symbol })}
           className="mc-card__pair"
           popupMatchSelectWidth={false}
+          getPopupContainer={popupHost}
           options={instruments.map((x) => ({ value: x.id, label: x.name, disabled: !x.live }))}
         />
         <b className="mc-card__price">{price !== null ? priceText(price, card.symbol) : '—'}</b>
@@ -93,6 +129,7 @@ export function MultiChartCard({ card, onChange, onRemove, onDragStart, onDragEn
           value={card.tf}
           onChange={(tf) => onChange({ ...card, tf })}
           popupMatchSelectWidth={false}
+          getPopupContainer={popupHost}
           options={TIMEFRAMES.map((x) => ({ value: x, label: x }))}
           style={{ width: 76 }}
         />
@@ -101,6 +138,7 @@ export function MultiChartCard({ card, onChange, onRemove, onDragStart, onDragEn
           value={card.strategy}
           onChange={(next) => onChange({ ...card, strategy: next })}
           popupMatchSelectWidth={false}
+          getPopupContainer={popupHost}
           style={{ minWidth: 150 }}
           options={[
             { value: 'NONE', label: t('multi.strategy.none') },
@@ -128,11 +166,13 @@ export function MultiChartCard({ card, onChange, onRemove, onDragStart, onDragEn
         )}
       </div>
 
+      {view.data && <div className="mc-card__market"><MarketStatus market={view.data.market} /></div>}
+
       {candlesQuery.isError ? (
         <Alert type="error" showIcon title={t('chart.noCandles', { tf: card.tf })} />
       ) : (
         <Spin spinning={candlesQuery.isLoading}>
-          <TradingChart key={`${card.symbol}-${card.tf}-${card.size}`} symbol={card.symbol} height={SIZE_HEIGHT[card.size]} candles={candles} levels={levels} />
+          <TradingChart key={`${card.symbol}-${card.tf}-${card.size}`} markers={markers} symbol={card.symbol} height={SIZE_HEIGHT[card.size]} candles={candles} levels={levels} />
         </Spin>
       )}
       <Typography.Text type="secondary" className="mc-card__foot">{card.tf}</Typography.Text>

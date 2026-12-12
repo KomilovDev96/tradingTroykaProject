@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getJson, sendJson } from '../../../shared/api/httpClient';
 import { registerInstruments } from '../../../shared/lib/instrument';
 
-export type InstrumentKind = 'metal' | 'forex' | 'crypto';
+export type InstrumentKind = 'metal' | 'forex' | 'crypto' | 'index';
 
 export interface InstrumentDTO {
   /** Deriv symbol, e.g. cryBTCUSD. */

@@ -34,8 +34,9 @@ export function useOpenTradesQuery(strategy?: StrategyId, onSymbol?: string) {
   });
 }
 
-export function useTradesQuery(filters: TradeFilters) {
+export function useTradesQuery(filters: TradeFilters, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['trades', filters],
     queryFn: () =>
       getJson<TradeDTO[]>('/api/trades', {

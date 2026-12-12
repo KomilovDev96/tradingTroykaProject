@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Alert, Card, Segmented, Spin, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { getJson } from '../../shared/api/httpClient';
-import type { Candle } from '../../entities/strategy/model/types';
+import type { Candle, StrategyId } from '../../entities/strategy/model/types';
+import { useTradesQuery } from '../../entities/trade/api/queries';
+import { markersFrom, tradeMarkers } from '../trading-chart/tradeMarkers';
 import { useMarketStore } from '../../entities/market/model/store';
 import { useT } from '../../shared/i18n';
 import { TradingChart, type ChartLevel } from '../trading-chart/TradingChart';
@@ -21,13 +23,17 @@ interface Props {
   overlay?: ReactNode;
   /** A candle-anchored drawing: replaces the chart, and only on the native timeframe. */
   drawing?: ReactNode;
+  /** Show this strategy's trades (entry arrow, exit dot) on the pair on screen. */
+  strategy?: StrategyId;
 }
 
 /** A strategy's chart with a timeframe switch. Switching changes the picture only, never the calculation. */
-export function StrategyChart({ native, liveCandles, levels, title, overlay, drawing }: Props) {
+export function StrategyChart({ native, liveCandles, levels, title, overlay, drawing, strategy }: Props) {
   const t = useT();
   const [tf, setTf] = useState<Timeframe>(native);
   const symbol = useMarketStore((s) => s.symbol);
+  const trades = useTradesQuery({ strategy, symbol, from: markersFrom() }, strategy !== undefined);
+  const markers = useMemo(() => tradeMarkers(trades.data ?? []), [trades.data]);
   const live = tf === native && !!liveCandles;
   const fetched = useQuery({
     queryKey: ['candles', tf, symbol],
@@ -49,7 +55,7 @@ export function StrategyChart({ native, liveCandles, levels, title, overlay, dra
       ) : (
         <Spin spinning={!live && fetched.isLoading}>
           {/* Remounted per timeframe so the visible range starts fresh. */}
-          <TradingChart key={tf} candles={candles} levels={levels} overlay={overlay} />
+          <TradingChart key={tf} candles={candles} levels={levels} overlay={overlay} markers={markers} />
         </Spin>
       )}
     </Card>

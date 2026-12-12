@@ -4,6 +4,9 @@ import {
   CandlestickSeries,
   ColorType,
   createChart,
+  createSeriesMarkers,
+  type ISeriesMarkersPluginApi,
+  type Time,
   type AutoscaleInfo,
   type Logical,
   type IChartApi,
@@ -26,6 +29,15 @@ export interface ChartLevel {
 }
 
 /** Maps candle numbers and prices to pixels of the chart pane, for drawings on top of the candles. */
+/** A trade mark on the chart: `time` is in ms and is snapped to the candle it falls in. */
+export interface ChartMarker {
+  time: number;
+  position: 'aboveBar' | 'belowBar';
+  shape: 'arrowUp' | 'arrowDown' | 'circle';
+  color: string;
+  text: string;
+}
+
 export interface Projector {
   x: (index: number) => number;
   y: (price: number) => number;
@@ -38,6 +50,8 @@ export interface Projector {
 interface TradingChartProps {
   /** Pair to format prices for; defaults to the pair on screen. */
   symbol?: string;
+  /** Entry and exit marks of trades. */
+  markers?: ChartMarker[];
   /** Fixed height in pixels (the multi-chart wall); by default the chart sizes itself. */
   height?: number;
   candles: Candle[];
@@ -72,6 +86,7 @@ export function TradingChart(props: TradingChartProps) {
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const priceLinesRef = useRef<IPriceLine[]>([]);
+  const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const includeRef = useRef<number[]>([]);
   const focusedRef = useRef<number | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -106,12 +121,14 @@ export function TradingChart(props: TradingChartProps) {
 
     chartRef.current = chart;
     seriesRef.current = series;
+    markersRef.current = createSeriesMarkers(series, []);
 
     return () => {
       chart.remove();
       focusedRef.current = null; // a new chart needs the initial range again
       chartRef.current = null;
       seriesRef.current = null;
+      markersRef.current = null;
     };
   }, []);
 
@@ -150,6 +167,30 @@ export function TradingChart(props: TradingChartProps) {
       })),
     );
   }, [props.candles]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Marks sit on the candle that contains the time; a mark outside the loaded candles is skipped.
+  useEffect(() => {
+    const plugin = markersRef.current;
+    if (!plugin) return;
+    const times = props.candles.map((c) => Math.floor(c.time / 1000));
+    const first = times[0];
+    const marks = (props.markers ?? [])
+      .map((m) => {
+        const sec = Math.floor(m.time / 1000);
+        if (first === undefined || sec < first) return null;
+        let lo = 0;
+        let hi = times.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (times[mid] <= sec) lo = mid;
+          else hi = mid - 1;
+        }
+        return { time: times[lo] as UTCTimestamp, position: m.position, shape: m.shape, color: m.color, text: m.text };
+      })
+      .filter((m): m is NonNullable<typeof m> => m !== null)
+      .sort((a, b) => a.time - b.time);
+    plugin.setMarkers(marks);
+  }, [props.markers, props.candles]);
 
   const focusRef = useRef(props.focus);
   useEffect(() => {

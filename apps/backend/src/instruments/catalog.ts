@@ -2,7 +2,7 @@
  * The instruments the platform can trade. Every id is a Deriv symbol that was checked against the live feed
  * (candles and ticks answer); the rest are the facts the strategies need to scale themselves to a pair.
  */
-export type InstrumentKind = 'metal' | 'forex' | 'crypto';
+export type InstrumentKind = 'metal' | 'forex' | 'crypto' | 'index';
 
 export interface Instrument {
   /** Deriv symbol, also what `Trade.symbol` stores. */
@@ -38,6 +38,8 @@ export const INSTRUMENTS: readonly Instrument[] = [
   { id: 'frxUSDCAD', name: 'USD/CAD', kind: 'forex', pointSize: 0.0001, decimals: 5, alwaysOpen: false, ruleUnit: 7.4e-05 },
   { id: 'frxUSDCHF', name: 'USD/CHF', kind: 'forex', pointSize: 0.0001, decimals: 5, alwaysOpen: false, ruleUnit: 6.2e-05 },
   { id: 'frxXAGUSD', name: 'XAG/USD', kind: 'metal', pointSize: 0.01, decimals: 4, alwaysOpen: false, ruleUnit: 0.0212 },
+  // Deriv's USD Basket: the dollar against a basket of majors (a dollar index; not ICE's DXY). Average 5-minute range is 0.057 of gold's.
+  { id: 'WLDUSD', name: 'USD Index', kind: 'index', pointSize: 0.1, decimals: 3, alwaysOpen: false, ruleUnit: 0.057 },
 ];
 
 export const findInstrument = (id: string) => INSTRUMENTS.find((x) => x.id === id);

@@ -166,7 +166,7 @@ export class LongTermRunner {
       lowerLevel: position.entryPrice - 3 * position.dailySpeed,
     };
     const session = await createTradingSession(this.config.symbol, this.config.strategy, range);
-    const accountIds = await listRecipientIds(this.config.strategy);
+    const accountIds = await listRecipientIds(this.config.strategy, this.config.symbol);
     await createTradesForSignal(
       {
         userId: this.config.userId,
