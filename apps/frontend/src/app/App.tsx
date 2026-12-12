@@ -20,6 +20,8 @@ import { AuthorPage } from '../pages/author/AuthorPage';
 import { StrategiesPage } from '../pages/strategies/StrategiesPage';
 import { StrategyDetailPage } from '../pages/strategies/StrategyDetailPage';
 import { AdminPage } from '../pages/admin/AdminPage';
+import { MiniHome } from '../pages/mini-home/MiniHome';
+import { isMiniApp } from '../shared/telegram/miniApp';
 import { HomePage } from '../pages/home/HomePage';
 
 const queryClient: QueryClient = new QueryClient({
@@ -43,7 +45,7 @@ export default function App() {
             <Route path="/login" element={<RequireAuth guestOnly><LoginPage /></RequireAuth>} />
             <Route path="/register" element={<RequireAuth guestOnly><RegisterPage /></RequireAuth>} />
             <Route element={<RequireAuth><Layout /></RequireAuth>}>
-              <Route index element={<HomePage />} />
+              <Route index element={isMiniApp() ? <MiniHome /> : <HomePage />} />
               <Route path="/scalping" element={<DashboardPage />} />
               <Route path="/strategies" element={<StrategiesPage />} />
               <Route path="/authors/:id" element={<AuthorPage />} />

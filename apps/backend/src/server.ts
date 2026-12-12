@@ -355,6 +355,21 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     res.json({ ok: true });
   }));
 
+  /** The market list for the Mini App home: every running pair with its price, 24h change, a small H1 line and open/closed. */
+  app.get('/api/watchlist', route(async (_req, res) => {
+    const enabled = new Set(await listEnabledInstrumentIds());
+    const rows = registry.symbols().filter((id) => enabled.has(id)).map((id) => {
+      const market = registry.get(id)!;
+      const closes = market.longTermRunner.candleStore.getCandles().map((c) => c.close);
+      const price = market.runner.getLatest()?.currentPrice ?? closes.at(-1) ?? null;
+      const spark = closes.slice(-48);
+      const base = closes.length > 24 ? closes[closes.length - 25] : closes[0];
+      const changePct = price !== null && base ? ((price - base) / base) * 100 : null;
+      return { symbol: id, name: market.instrument.name, decimals: market.instrument.decimals, price, changePct, spark, market: marketStatus(market) };
+    });
+    res.json({ items: rows });
+  }));
+
   // ---- Instruments (pairs): everyone sees the switched-on ones, only the super admin sees and switches the rest ----
   app.get('/api/instruments', route(async (_req, res) => {
     const enabled = new Set(await listEnabledInstrumentIds());

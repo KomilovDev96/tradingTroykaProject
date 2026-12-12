@@ -16,7 +16,7 @@ const DICTIONARIES: Record<Language, Dictionary> = { ru, 'uz-Cyrl': uzCyrl, 'uz-
 export const LANGUAGE_OPTIONS: { value: Language; label: string }[] = [
   { value: 'ru', label: 'Русский' },
   { value: 'uz-Cyrl', label: 'Ўзбекча' },
-  { value: 'uz-Latn', label: 'Oʻzbekcha' },
+  { value: 'uz-Latn', label: 'Özbekça' },
 ];
 
 /** antd ships only a Latin-script Uzbek locale; it covers both Uzbek options (pagination, pickers). */
@@ -31,7 +31,7 @@ function readStoredLanguage(): Language {
   } catch {
     // storage blocked (private mode etc.) — fall back to the default
   }
-  return 'ru';
+  return 'uz-Latn';
 }
 
 interface LanguageState {
