@@ -10,6 +10,9 @@ import { useAuthorGroups } from './useAuthorGroups';
 
 const initials = (name: string) => name.trim().slice(0, 2).toUpperCase();
 
+/** An author may have up to ten strategies: only the first row is shown until «Show all» is pressed. */
+const PREVIEW = 4;
+
 type ViewMode = 'list' | 'cards';
 const VIEW_KEY = 'strategies.view';
 const readView = (): ViewMode => {
@@ -20,7 +23,7 @@ const readView = (): ViewMode => {
   }
 };
 
-/** The showcase: authors (collapsed rows or a card grid), with search and an author filter. Strategies live inside an author. */
+/** The showcase: authors (rows with their strategies, or a card grid), with search and an author filter. Strategies live inside an author. */
 export function StrategiesPage() {
   const t = useT();
   const isAdmin = useMeQuery().data?.role === 'SUPERADMIN';
@@ -29,6 +32,7 @@ export function StrategiesPage() {
   const [filter, setFilter] = useState<string>('all');
   const [view, setView] = useState<ViewMode>(readView);
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const changeView = (v: ViewMode) => {
     setView(v);
@@ -49,8 +53,8 @@ export function StrategiesPage() {
     }))
     .filter((g) => g.list.length > 0);
 
-  // Collapsed by default; searching or filtering opens the matches (a manual toggle still wins).
-  const isOpen = (id: string) => (id in toggled ? toggled[id] : searching);
+  // Open by default so the strategy cards are visible at once; a manual toggle wins.
+  const isOpen = (id: string) => (id in toggled ? toggled[id] : true);
   const toggle = (id: string) => setToggled((m) => ({ ...m, [id]: !isOpen(id) }));
 
   return (
@@ -169,7 +173,7 @@ export function StrategiesPage() {
           const open = isOpen(author.id);
           const total = allGroups.find((g) => g.author.id === author.id)?.list.length ?? list.length;
           return (
-            <section key={author.id} className={`author-section${open ? ' author-section--open' : ''}`}>
+            <section key={author.id} className={`author-section${open ? ' author-section--open' : ''}`} style={{ '--author': author.color } as React.CSSProperties}>
               <div className="author-headrow">
                 <button
                   type="button"
@@ -178,10 +182,11 @@ export function StrategiesPage() {
                   aria-label={`${author.name}: ${t('strat.toggleAuthor')}`}
                   onClick={() => toggle(author.id)}
                 >
-                  <Avatar size={40} src={author.avatar ?? undefined} style={{ background: author.color, fontWeight: 700, flexShrink: 0 }}>
+                  <Avatar size={72} src={author.avatar ?? undefined} className="author-head__avatar" style={{ background: author.color, fontWeight: 700, fontSize: 24, flexShrink: 0 }}>
                     {initials(author.name)}
                   </Avatar>
                   <span className="author-head__text">
+                    <span className="author-head__kicker">{t('strat.by')}</span>
                     <span className="author-head__name display-font">{author.name}</span>
                     <span className="author-head__bio">{author.bio}</span>
                   </span>
@@ -190,6 +195,7 @@ export function StrategiesPage() {
                     ›
                   </span>
                 </button>
+                <SocialLinks socials={author.socials} size="sm" />
                 {author.id && (
                   <Link to={`/authors/${author.id}`} className="author-profile-link" aria-label={`${t('author.openProfile')}: ${author.name}`}>
                     <UserOutlined aria-hidden />
@@ -200,10 +206,17 @@ export function StrategiesPage() {
               <div className="author-body">
                 <div className="author-body__inner">
                   <div className="strat-grid">
-                    {list.map((s, si) => (
+                    {(searching || expanded[author.id] ? list : list.slice(0, PREVIEW)).map((s, si) => (
                       <StrategyCard key={s.id} strategy={s} locked={s.adminOnly && !isAdmin} primary={gi === 0 && si === 0 && !searching} />
                     ))}
                   </div>
+                  {!searching && list.length > PREVIEW && (
+                    <div className="strat-more">
+                      <Button aria-expanded={Boolean(expanded[author.id])} onClick={() => setExpanded((m) => ({ ...m, [author.id]: !m[author.id] }))}>
+                        {expanded[author.id] ? t('strat.showLess') : t('strat.showAll', { n: list.length })}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
             </section>

@@ -18,7 +18,7 @@ export interface SlideData {
   bg?: string;
 }
 
-const AUTOPLAY_MS = 6000;
+const AUTOPLAY_MS = 3000;
 const SWIPE_PX = 40;
 
 function usePrefersReducedMotion(): boolean {

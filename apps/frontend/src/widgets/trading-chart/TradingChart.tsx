@@ -1,9 +1,11 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Grid } from 'antd';
 import {
   CandlestickSeries,
   ColorType,
   createChart,
+  type AutoscaleInfo,
+  type Logical,
   type IChartApi,
   type ISeriesApi,
   type IPriceLine,
@@ -22,12 +24,39 @@ export interface ChartLevel {
   lineStyle?: number;
 }
 
+/** Maps candle numbers and prices to pixels of the chart pane, for drawings on top of the candles. */
+export interface Projector {
+  x: (index: number) => number;
+  y: (price: number) => number;
+  width: number;
+  height: number;
+  /** Distance between two neighbouring candles. */
+  step: number;
+}
+
 interface TradingChartProps {
   candles: Candle[];
   /** Horizontal price lines; null prices are skipped. */
   levels: ChartLevel[];
   /** Rendered on top of the chart's top-left corner, e.g. the open position with its close button. */
   overlay?: ReactNode;
+  /** SVG content drawn over the candles; it moves with them on zoom and scroll. */
+  drawing?: (projector: Projector) => ReactNode;
+  /** Prices the automatic price scale must keep in view (e.g. targets the price has not reached). */
+  include?: number[];
+  /** Initial visible range in candle numbers, applied once per `key`. */
+  focus?: { key: number; from: number; to: number };
+}
+
+/** The chart's current linear mapping: pixel of candle 0, pixels per candle, pixel of `price`, pixels per price unit. */
+interface View {
+  width: number;
+  height: number;
+  x0: number;
+  step: number;
+  y0: number;
+  price: number;
+  perUnit: number;
 }
 
 export function TradingChart(props: TradingChartProps) {
@@ -38,6 +67,9 @@ export function TradingChart(props: TradingChartProps) {
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const priceLinesRef = useRef<IPriceLine[]>([]);
+  const includeRef = useRef<number[]>([]);
+  const focusedRef = useRef<number | null>(null);
+  const [view, setView] = useState<View | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -56,6 +88,15 @@ export function TradingChart(props: TradingChartProps) {
       borderVisible: false,
       wickUpColor: palette.up,
       wickDownColor: palette.down,
+      autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
+        const info = original();
+        const extra = includeRef.current;
+        if (!info?.priceRange || extra.length === 0) return info;
+        return {
+          ...info,
+          priceRange: { minValue: Math.min(info.priceRange.minValue, ...extra), maxValue: Math.max(info.priceRange.maxValue, ...extra) },
+        };
+      },
     });
 
     chartRef.current = chart;
@@ -63,6 +104,7 @@ export function TradingChart(props: TradingChartProps) {
 
     return () => {
       chart.remove();
+      focusedRef.current = null; // a new chart needs the initial range again
       chartRef.current = null;
       seriesRef.current = null;
     };
@@ -85,6 +127,7 @@ export function TradingChart(props: TradingChartProps) {
   useEffect(() => {
     const series = seriesRef.current;
     if (!series) return;
+    includeRef.current = props.include ?? [];
     series.setData(
       props.candles.map((c) => ({
         time: Math.floor(c.time / 1000) as UTCTimestamp,
@@ -94,7 +137,57 @@ export function TradingChart(props: TradingChartProps) {
         close: c.close,
       })),
     );
-  }, [props.candles]);
+  }, [props.candles]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const focusRef = useRef(props.focus);
+  useEffect(() => {
+    focusRef.current = props.focus;
+  });
+
+  // The library has no event for price-scale changes, so the mapping is re-read every frame and stored only when it moved.
+  const drawn = !!props.drawing;
+  const anchor = props.candles.at(-1)?.close ?? null;
+  useEffect(() => {
+    if (!drawn || anchor === null) return;
+    let frame = 0;
+    let last = '';
+    const read = () => {
+      frame = requestAnimationFrame(read);
+      const chart = chartRef.current;
+      const series = seriesRef.current;
+      const el = containerRef.current;
+      if (!chart || !series || !el) return;
+      const scale = chart.timeScale();
+      // Applied here because the chart has no width yet when the candles first arrive.
+      const focus = focusRef.current;
+      if (focus && focusedRef.current !== focus.key && scale.width() > 0) {
+        scale.setVisibleLogicalRange({ from: focus.from, to: focus.to });
+        focusedRef.current = focus.key;
+        return;
+      }
+      const x0 = scale.logicalToCoordinate(0 as Logical);
+      const x100 = scale.logicalToCoordinate(100 as Logical);
+      const y0 = series.priceToCoordinate(anchor);
+      const y1 = series.priceToCoordinate(anchor + 100);
+      if (x0 === null || x100 === null || y0 === null || y1 === null) return;
+      const next: View = {
+        width: scale.width(),
+        height: el.clientHeight - scale.height(),
+        x0,
+        step: (x100 - x0) / 100,
+        y0,
+        price: anchor,
+        perUnit: (y0 - y1) / 100,
+      };
+      const key = JSON.stringify(next);
+      if (key !== last) {
+        last = key;
+        setView(next);
+      }
+    };
+    read();
+    return () => cancelAnimationFrame(frame);
+  }, [drawn, anchor]);
 
   // Keyed by content: the levels array is rebuilt on every tick, the lines only when a price/title changes.
   const levelsKey = JSON.stringify(props.levels);
@@ -122,7 +215,18 @@ export function TradingChart(props: TradingChartProps) {
 
   return (
     <div style={{ position: 'relative' }}>
-      <div ref={containerRef} style={{ width: '100%', height: screens.md ? 420 : 300 }} />
+      <div ref={containerRef} style={{ width: '100%', height: screens.md ? (props.drawing ? 540 : 420) : props.drawing ? 380 : 300 }} />
+      {props.drawing && view && view.width > 0 && (
+        <svg width={view.width} height={view.height} style={{ position: 'absolute', top: 0, left: 0, zIndex: 2, overflow: 'hidden', pointerEvents: 'none' }}>
+          {props.drawing({
+            x: (i) => view.x0 + i * view.step,
+            y: (price) => view.y0 - (price - view.price) * view.perUnit,
+            width: view.width,
+            height: view.height,
+            step: view.step,
+          })}
+        </svg>
+      )}
       {props.overlay && <div style={{ position: 'absolute', top: 8, left: 8, zIndex: 3 }}>{props.overlay}</div>}
     </div>
   );

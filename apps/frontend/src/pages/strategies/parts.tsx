@@ -59,7 +59,7 @@ export function PlanLadder({ entry, rows }: { entry: number | null; rows: PlanRo
               <Typography.Text strong>{r.label}</Typography.Text>
               {r.done && <Tag color="success" style={{ margin: 0 }}>{r.doneLabel ?? t('strat.reached')}</Tag>}
             </span>
-            <span style={{ textAlign: 'right' }}>
+            <span style={{ textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0 }}>
               <Typography.Text strong style={{ color: r.color, fontVariantNumeric: 'tabular-nums' }}>
                 {fmt(r.price)}
               </Typography.Text>

@@ -1,30 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { Candle, FiboQmSetup } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
+import { TradingChart, type ChartLevel, type Projector } from '../trading-chart/TradingChart';
 
 /**
- * The Fibo QM chart as it is drawn by hand: candles plus the markup. `analysis` draws the downtrend,
- * LOW / LOWER LOW, the broken swing, the Fibonacci bands and IMB / OB; `entries` draws the five entry
- * points and the exit. Plain SVG, because price-line charts can't draw trend lines, circles or boxes.
+ * The Fibo QM markup on top of the live chart. `analysis` draws the downtrend, LOW / LOWER LOW, the broken
+ * swing, the Fibonacci bands and IMB / OB; `entries` draws the five entry points and the exit. The price
+ * lines themselves are chart levels; the SVG adds what price lines can't: trend lines, circles and boxes.
  */
 interface Props {
   candles: Candle[];
   setup: FiboQmSetup;
   mode: 'analysis' | 'entries';
+  levels: ChartLevel[];
   entryTimes?: (number | null)[] | null;
   /** Candle that reached TP1, where half of the position closes. */
   tp1Time?: number | null;
   exit?: { time: number; price: number; reason: 'TAKE_PROFIT' | 'STOP_LOSS' | 'BREAKEVEN' } | null;
-  /** Live price: drawn as a line across the chart while the position is not over. */
-  currentPrice?: number | null;
 }
 
-const HEIGHT = 440;
-const AXIS = 96;
-/** Candles shown before the first drawn swing, the most shown in total, and the empty room on the right. */
-const LEAD = 4;
-const MAX_CANDLES = 90;
-const FUTURE = 6;
+/** Candles shown before the first drawn swing, the fewest shown at once, and the empty room on the right for the price labels. */
+const LEAD = 12;
+const MIN_SHOWN = 70;
+const FUTURE = 20;
 const UP = '#3ddc97';
 const DOWN = '#ff5d6c';
 const BLUE = '#5b9bff';
@@ -32,21 +30,8 @@ const GOLD = '#e0a62b';
 const OB_COLOR = '#9254de';
 const IMB_COLOR = '#13c2c2';
 
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(640);
-  useEffect(() => {
-    if (!ref.current) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(280, entry.contentRect.width)));
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
-
-export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time = null, exit = null, currentPrice = null }: Props) {
+export function FiboQmDrawing({ candles, setup, mode, levels, entryTimes = null, tp1Time = null, exit = null }: Props) {
   const t = useT();
-  const [ref, width] = useWidth();
   const buy = setup.direction === 'BUY';
   // A backend that has not been restarted yet sends a setup without the drawing points.
   const outdated = !setup.priorHigh || !setup.priorLow;
@@ -54,35 +39,20 @@ export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time
 
   const drawnFrom = outdated ? -1 : indexOf(Math.min(setup.priorHigh.time, setup.priorLow.time));
   const signal = indexOf(setup.signalCandle.time);
-  const last = exit ? indexOf(exit.time) : tp1Time !== null ? indexOf(tp1Time) : signal;
-  const start = Math.max(0, (drawnFrom < 0 ? signal - 30 : drawnFrom) - LEAD, Math.min(candles.length, Math.max(signal, last) + 24) - MAX_CANDLES);
-  const view = candles.slice(start, start + MAX_CANDLES);
-  if (outdated || signal < 0 || view.length === 0) return <div ref={ref} />;
+  if (outdated || signal < 0) return <TradingChart candles={candles} levels={levels} />;
+  // In the analysis drawing IMB and OB are boxes already, their price lines would only repeat them.
+  const lines = mode === 'analysis' ? levels.filter((x) => x.title !== 'IMB' && x.title !== 'OB') : levels;
 
   const l = setup.levels;
-  const prices = [...view.flatMap((c) => [c.high, c.low]), l.l0, l.tp1, l.tp2, ...(currentPrice !== null ? [currentPrice] : [])];
-  const min = Math.min(...prices);
-  const max = Math.max(...prices);
-  const pad = (max - min) * 0.06 || 1;
-  const plot = width - AXIS;
-  const step = plot / (view.length + FUTURE);
-  const x = (i: number) => (i - start + 0.5) * step;
-  const y = (price: number) => ((max + pad - price) / (max - min + 2 * pad)) * HEIGHT;
+  const from = Math.max(0, Math.min((drawnFrom < 0 ? signal - 30 : drawnFrom) - LEAD, candles.length - MIN_SHOWN));
+
+  const markup = ({ x, y, width: plot, step }: Projector): ReactNode => {
   const xt = (time: number) => x(indexOf(time));
-  const body = Math.max(2, step * 0.62);
   const fibFrom = x(signal);
 
   /** A band between two prices from `from` to the right edge of the plot. */
   const band = (a: number, b: number, color: string, opacity: number, from = fibFrom) => (
     <rect x={from} y={Math.min(y(a), y(b))} width={Math.max(0, plot - from)} height={Math.abs(y(a) - y(b))} fill={color} opacity={opacity} />
-  );
-  const levelLine = (price: number, label: string, color: string, dashed = false) => (
-    <g key={label}>
-      <line x1={fibFrom} x2={plot} y1={y(price)} y2={y(price)} stroke={color} strokeWidth={1.2} strokeDasharray={dashed ? '5 4' : undefined} />
-      <text x={plot + 6} y={y(price) + 4} fill={color} fontSize={11} fontWeight={600}>
-        {label} · {price.toFixed(2)}
-      </text>
-    </g>
   );
   /** Trend line through two swings, extended to the breaking candle. */
   const trend = (a: { time: number; price: number }, b: { time: number; price: number }) => {
@@ -136,8 +106,7 @@ export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time
   const points = [setup.entries.main, setup.entries.fib50, setup.entries.fib618, edge(setup.entries.imb), edge(setup.entries.ob)];
 
   return (
-    <div ref={ref} style={{ width: '100%' }}>
-      <svg width={width} height={HEIGHT} role="img" aria-label={t(mode === 'analysis' ? 'fibo.d.analysisTitle' : 'fibo.d.entriesTitle')} style={{ display: 'block' }}>
+      <g style={{ color: 'var(--ant-color-text, #d6deeb)' }}>
         {mode === 'analysis' && (
           <g>
             {wideZone(setup.priorHigh.time, true, t(buy ? 'fibo.d.resistance' : 'fibo.d.support'))}
@@ -149,23 +118,6 @@ export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time
         {band(l.l618, l.l1, GOLD, 0.2)}
         {band(l.l1, l.tp1, BLUE, 0.07)}
 
-        {view.map((c, k) => {
-          const cx = x(start + k);
-          const color = c.close >= c.open ? UP : DOWN;
-          return (
-            <g key={c.time}>
-              <line x1={cx} x2={cx} y1={y(c.high)} y2={y(c.low)} stroke={color} />
-              <rect x={cx - body / 2} y={y(Math.max(c.open, c.close))} width={body} height={Math.max(1, Math.abs(y(c.open) - y(c.close)))} fill={color} />
-            </g>
-          );
-        })}
-
-        {levelLine(l.tp2, mode === 'entries' ? 'TP2 2.618' : '2.618', UP, true)}
-        {levelLine(l.tp1, mode === 'entries' ? 'TP1 1.618' : '1.618', UP)}
-        {levelLine(l.l1, mode === 'entries' ? `${t('fibo.d.entry')} 1` : '1', BLUE)}
-        {levelLine(l.l618, '0.618', GOLD, true)}
-        {levelLine(l.l50, '0.5', GOLD, true)}
-        {levelLine(l.l0, mode === 'entries' ? `${t('fibo.d.stop')} 0` : '0', DOWN)}
         {/* The grid's other lines, for reading only — the rules don't use them. */}
         {[0.236, 0.382, 0.786].map((k) => {
           const price = l.l0 + k * (l.l1 - l.l0);
@@ -200,7 +152,7 @@ export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time
               const time = entryTimes?.[i] ?? null;
               const hit = time !== null && indexOf(time) >= 0;
               // Not reached yet: parked in the empty room on the right, side by side so they don't overlap.
-              const cx = hit ? xt(time) : plot - 10 - (i % 3) * 19;
+              const cx = hit ? xt(time) : x(candles.length + 2 + (i % 3) * 3);
               const color = i === 0 ? BLUE : i < 3 ? GOLD : i === 3 ? IMB_COLOR : OB_COLOR;
               return (
                 <g key={i}>
@@ -243,16 +195,9 @@ export function FiboQmDrawing({ candles, setup, mode, entryTimes = null, tp1Time
             )}
           </g>
         )}
-        {currentPrice !== null && !exit && (
-          <g>
-            <line x1={0} x2={plot} y1={y(currentPrice)} y2={y(currentPrice)} stroke="currentColor" strokeWidth={1.2} strokeDasharray="2 3" opacity={0.9} />
-            <rect x={plot + 2} y={y(currentPrice) - 9} width={AXIS - 4} height={18} rx={3} fill="currentColor" opacity={0.16} />
-            <text x={plot + 6} y={y(currentPrice) + 4} fill="currentColor" fontSize={11} fontWeight={800}>
-              {t('fibo.d.price')} {currentPrice.toFixed(2)}
-            </text>
-          </g>
-        )}
-      </svg>
-    </div>
+      </g>
   );
+  };
+
+  return <TradingChart candles={candles} levels={lines} include={[l.l0, l.tp1, l.tp2]} focus={{ key: setup.signalCandle.time, from, to: candles.length + FUTURE }} drawing={markup} />;
 }

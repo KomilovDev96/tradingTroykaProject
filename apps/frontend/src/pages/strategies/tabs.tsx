@@ -389,6 +389,8 @@ export function FiboQmAnalysisTab() {
   const levels: ChartLevel[] = s
     ? [
         { price: s.oldLevel, color: RED, title: brokenLabel, lineStyle: 0 },
+        { price: s.levels.tp2, color: '#00e676', title: '2.618' },
+        { price: s.levels.tp1, color: '#2ea043', title: '1.618', lineStyle: 0 },
         { price: s.levels.l1, color: BLUE, title: '1' },
         { price: s.levels.l618, color: GOLD, title: '0.618' },
         { price: s.levels.l50, color: GOLD, title: '0.5' },
@@ -458,7 +460,7 @@ export function FiboQmAnalysisTab() {
       )}
       {s ? (
         <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('fibo.d.analysisTitle')} drawing={<>
-          <FiboQmDrawing candles={candles} setup={s} mode="analysis" />
+          <FiboQmDrawing candles={candles} setup={s} mode="analysis" levels={levels} />
           <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.d.analysisLegend')}</Typography.Paragraph>
         </>} />
       ) : (
@@ -542,7 +544,9 @@ export function FiboQmEntriesTab() {
     { label: t('fibo.e.tp1'), price: tp1, color: '#2ea043', done: mine ? mine.targetsHit >= 1 : undefined },
     { label: t('fibo.e.tp2'), price: tp2, color: '#00e676' },
   ];
-  const levels: ChartLevel[] = [...rows, ...exits].map((r, i) => ({ price: r.price, color: r.color, title: r.label.replace(/^\d\) /, ''), lineStyle: i === 0 || i >= 5 ? 0 : 2 }));
+  // Short names on the chart (long ones would cover the candles); the cards beside it spell them out.
+  const titles = [`${t('fibo.d.entry')} 1`, '0.5', '0.618', 'IMB', 'OB', t('fibo.d.stop'), 'TP1', 'TP2'];
+  const levels: ChartLevel[] = [...rows, ...exits].map((r, i) => ({ price: r.price, color: r.color, title: titles[i], lineStyle: i === 0 || i >= 5 ? 0 : 2 }));
   // The open trade's profit: after TP1 one half is booked there, the other still follows the price.
   const half = !!mine && mine.targetsHit >= 1 && tp1 !== null;
   const open = mine && tp1 !== null ? { direction: mine.direction, entryPrice: mine.entryPrice, takeProfit1: tp1, targetsHit: mine.targetsHit } : null;
@@ -559,18 +563,18 @@ export function FiboQmEntriesTab() {
   if (history) for (const r of rows) r.doneLabel = history;
   return (
     <Row gutter={[16, 16]}>
-      <Col xs={24} lg={14}>
+      <Col span={24}>
         {setup ? (
           <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('fibo.d.entriesTitle')} drawing={<>
-            <FiboQmDrawing candles={candles} setup={setup} mode="entries" entryTimes={current ? (o?.analysis.entryTimes ?? null) : null} tp1Time={tp1Time} exit={exit} currentPrice={o?.currentPrice ?? null} />
+            <FiboQmDrawing candles={candles} setup={setup} mode="entries" levels={levels} entryTimes={current ? (o?.analysis.entryTimes ?? null) : null} tp1Time={tp1Time} exit={exit} />
             <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.d.entriesLegend')}</Typography.Paragraph>
           </>} />
         ) : (
           <StrategyChart native="M30" liveCandles={candles} levels={levels} />
         )}
       </Col>
-      <Col xs={24} lg={10}>
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Col span={24}>
+        <div className="side-grid">
           <FiboQmPositionCard
             state={state}
             mine={mine}
@@ -615,7 +619,7 @@ export function FiboQmEntriesTab() {
           )}
           <WhenCard keys={['strat.e.fibo.when1', 'strat.e.fibo.when2', 'strat.e.fibo.when3']} />
           <RecentTrades strategy={FIBO_QM} />
-        </Space>
+        </div>
       </Col>
     </Row>
   );

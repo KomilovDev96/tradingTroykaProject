@@ -18,6 +18,7 @@ import { useActivationQuery } from '../../entities/strategy/api/activation';
 import { CATALOG } from '../../entities/strategy/model/catalog';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { PageTitle } from '../../shared/ui/PageTitle';
+import { StartGuide } from '../../widgets/start-guide/StartGuide';
 import { BannerCarousel, BannerSkeleton, DefaultBanner } from '../../widgets/home-banner/BannerCarousel';
 
 interface Tile {
@@ -56,6 +57,8 @@ export function HomePage() {
       <PageTitle>{t('nav.home')}</PageTitle>
       {/* Loading: same-size skeleton. Done with no active banners (or the request failed): the built-in default banner. */}
       {banners.isPending ? <BannerSkeleton /> : banners.data && banners.data.length > 0 ? <BannerCarousel slides={banners.data} /> : <DefaultBanner />}
+
+      <StartGuide />
 
       <section aria-labelledby="home-sections">
         <h2 id="home-sections" className="home-heading">
