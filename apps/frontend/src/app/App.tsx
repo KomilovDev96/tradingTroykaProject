@@ -21,6 +21,7 @@ import { StrategiesPage } from '../pages/strategies/StrategiesPage';
 import { StrategyDetailPage } from '../pages/strategies/StrategyDetailPage';
 import { AdminPage } from '../pages/admin/AdminPage';
 import { MiniStrategies } from '../pages/mini-strategies/MiniStrategies';
+import { MiniTrades } from '../pages/mini-trades/MiniTrades';
 import { MiniHome } from '../pages/mini-home/MiniHome';
 import { isMiniApp } from '../shared/telegram/miniApp';
 import { HomePage } from '../pages/home/HomePage';
@@ -53,7 +54,7 @@ export default function App() {
               <Route path="/strategies/:id" element={<StrategyDetailPage />} />
               <Route path="/long-term" element={<LongTermPage />} />
               <Route path="/multi" element={<MultiChartPage />} />
-              <Route path="/trades" element={<TradesPage />} />
+              <Route path="/trades" element={isMiniApp() ? <MiniTrades /> : <TradesPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/ai" element={<Navigate to="/strategies/AI?tab=panel" replace />} />
