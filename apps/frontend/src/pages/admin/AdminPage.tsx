@@ -3,6 +3,7 @@ import { Tabs } from 'antd';
 import { useAdminDashboard, type AdminUser } from '../../entities/admin/api/admin';
 import { AdminOverviewCards } from '../../widgets/admin/AdminOverviewCards';
 import { AuthorsCard } from '../../widgets/authors-admin/AuthorsCard';
+import { InstrumentsCard } from '../../widgets/instruments-admin/InstrumentsCard';
 import { BannersCard } from '../../widgets/banners-admin/BannersCard';
 import { ResetRequestsCard } from '../../widgets/admin/ResetRequestsCard';
 import { TelegramMiniAppCard } from '../../widgets/admin/TelegramMiniAppCard';
@@ -57,6 +58,7 @@ export function AdminPage() {
               ),
             },
             { key: 'authors', label: t('admin.tabAuthors'), children: <AuthorsCard /> },
+            { key: 'instruments', label: t('admin.tabInstruments'), children: <InstrumentsCard /> },
             { key: 'banners', label: t('admin.tabBanners'), children: <BannersCard /> },
           ]}
         />

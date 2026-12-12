@@ -10,6 +10,8 @@ import type { AiRunner } from './engine/aiRunner';
 import type { AiLongRunner } from './engine/aiLongRunner';
 import { parseAuthorInput } from './db/authorValidation';
 import { parseBannerInput } from './db/bannerValidation';
+import { listEnabledInstrumentIds, setInstrumentEnabled } from './db/instrumentRepository';
+import { INSTRUMENTS, findInstrument } from './instruments/catalog';
 import { createBanner, deleteBanner, listAllBanners, listVisibleBanners, reorderBanners, updateBanner, type BannerInput } from './db/bannerRepository';
 import { createAuthor, deleteAuthor, listAuthors, readAssignments, saveAssignments, updateAuthor, type Assignments, type AuthorInput } from './db/authorRepository';
 import { listPlansPage } from './db/aiLongRepository';
@@ -327,6 +329,28 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
   }));
   app.delete('/api/authors/:id', requireSuperAdmin, route(async (req, res) => {
     if (!(await deleteAuthor(String(req.params.id)))) return void res.status(404).json({ error: 'NOT_FOUND' });
+    res.json({ ok: true });
+  }));
+
+  // ---- Instruments (pairs): everyone sees the switched-on ones, only the super admin sees and switches the rest ----
+  app.get('/api/instruments', route(async (_req, res) => {
+    const enabled = new Set(await listEnabledInstrumentIds());
+    const isAdmin = accountOf(res).role === 'SUPERADMIN';
+    const list = INSTRUMENTS.filter((x) => isAdmin || enabled.has(x.id)).map((x) => ({
+      ...x,
+      enabled: enabled.has(x.id),
+      /** Whether the trading engine runs on it now. Only the main instrument for the time being. */
+      live: x.id === env.instrument,
+      main: x.id === env.instrument,
+    }));
+    res.json({ instruments: list });
+  }));
+  app.put('/api/instruments/:id/enabled', requireSuperAdmin, route(async (req, res) => {
+    const id = String(req.params.id);
+    if (!findInstrument(id)) return void res.status(404).json({ error: 'NOT_FOUND' });
+    if (typeof req.body?.enabled !== 'boolean') return void res.status(400).json({ error: 'INVALID_REQUEST' });
+    if (id === env.instrument && !req.body.enabled) return void res.status(400).json({ error: 'INSTRUMENT_REQUIRED' });
+    await setInstrumentEnabled(id, req.body.enabled);
     res.json({ ok: true });
   }));
 
