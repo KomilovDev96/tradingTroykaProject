@@ -1990,3 +1990,17 @@ html, body {
 .mt-row__name small { font-size: 12px; color: var(--label); }
 .mt-row__pnl { font-variant-numeric: tabular-nums; }
 .mt-more { align-self: center; padding: 8px; color: var(--accent); }
+
+/* Mini App analytics */
+.ma { padding: 16px 14px 8px; display: flex; flex-direction: column; gap: 12px; }
+.ma-title { margin: 0; font-size: 26px; }
+.ma-hero { display: flex; flex-direction: column; font-size: 44px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; padding: 8px 2px; }
+.ma-hero small { font-size: 18px; font-weight: 600; color: var(--label); }
+.ma-hero__label { font-size: 13px; font-weight: 500; color: var(--label); }
+.ma-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.ma-tile { display: flex; flex-direction: column; gap: 2px; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
+.ma-tile b { font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ma-tile span { font-size: 12px; color: var(--label); }
+.ma-empty { display: flex; flex-direction: column; gap: 4px; padding: 18px; border: 1px dashed var(--border-strong); border-radius: 16px; color: var(--label); }
+.ma-empty b { color: inherit; }
+.ma-link { align-self: center; padding: 8px; color: var(--accent); }
