@@ -85,7 +85,7 @@ export function createAdminRouter(): Router {
       res.status(404).json({ error: 'NOT_FOUND' });
       return;
     }
-    const trades = await listTrades({ accountId: account.id, symbol: env.instrument });
+    const trades = await listTrades({ accountId: account.id });
     const closed = trades.filter((t) => t.status !== 'OPEN');
     res.json({ account, trades, summary: computeSummary(closed), byDirection: computeByDirection(closed) });
   }));

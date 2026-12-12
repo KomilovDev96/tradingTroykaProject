@@ -1,10 +1,25 @@
 import { create } from 'zustand';
 import type { Candle, EngineOutput, FiboQmOutput, LongTermOutput } from '../../strategy/model/types';
+import { GOLD, setDisplaySymbol } from '../../../shared/lib/instrument';
 import { readStoredTimezone, storeTimezone } from '../../../shared/lib/time';
+
+const SYMBOL_KEY = 'bkx-signals.symbol';
+function readStoredSymbol(): string {
+  try {
+    return localStorage.getItem(SYMBOL_KEY) || GOLD;
+  } catch {
+    return GOLD;
+  }
+}
+const initialSymbol = readStoredSymbol();
+setDisplaySymbol(initialSymbol);
 
 export type ConnectionStatus = 'connecting' | 'open' | 'closed';
 
 interface MarketState {
+  /** The pair the screens show (the socket sends only this one's data). */
+  symbol: string;
+  setSymbol: (symbol: string) => void;
   instrument: string | null;
   connectionStatus: ConnectionStatus;
   candles: Candle[];
@@ -32,7 +47,19 @@ interface MarketState {
 }
 
 /** Live engine state only. Trade history/statistics are backed by PostgreSQL — see entities/trade. */
-export const useMarketStore = create<MarketState>((set) => ({
+export const useMarketStore = create<MarketState>((set, get) => ({
+  symbol: initialSymbol,
+  setSymbol: (symbol) => {
+    if (symbol === get().symbol) return;
+    try {
+      localStorage.setItem(SYMBOL_KEY, symbol);
+    } catch {
+      // not remembered, still applied
+    }
+    setDisplaySymbol(symbol);
+    // The old pair's candles must not flash under the new pair's name while its snapshot is on the way.
+    set({ symbol, instrument: null, candles: [], output: null, longTermCandles: [], longTermOutput: null, fiboQmCandles: [], fiboQmOutput: null });
+  },
   instrument: null,
   connectionStatus: 'connecting',
   candles: [],

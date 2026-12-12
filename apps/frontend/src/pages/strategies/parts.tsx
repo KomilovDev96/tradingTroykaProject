@@ -7,6 +7,7 @@ import { useT, type TranslationKey } from '../../shared/i18n';
 import { formatDateTime } from '../../shared/lib/time';
 import { fmt } from './format';
 import { ItemList } from '../../shared/ui/ItemList';
+import { toPoints } from '../../shared/lib/instrument';
 
 export interface Stat {
   label: string;
@@ -66,7 +67,7 @@ export function PlanLadder({ entry, rows }: { entry: number | null; rows: PlanRo
               {diff !== null && diff !== 0 && (
                 <Typography.Text type="secondary" style={{ marginInlineStart: 8, fontSize: 12 }}>
                   {diff > 0 ? '+' : ''}
-                  {t('strat.a.points', { n: diff.toFixed(1) })}
+                  {t('strat.a.points', { n: toPoints(diff).toFixed(1) })}
                 </Typography.Text>
               )}
             </span>

@@ -6,9 +6,10 @@ import { SCALPING } from '../../entities/strategy/model/types';
 import { useToggleAnalysis } from '../../features/toggle-analysis/model/useToggleAnalysis';
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT, type TranslationKey } from '../../shared/i18n';
+import { priceText } from '../../shared/lib/instrument';
 
 function fmt(value: number | null | undefined) {
-  return value === null || value === undefined ? '—' : value.toFixed(2);
+  return value === null || value === undefined ? '—' : priceText(value);
 }
 
 const SIGNAL_COLOR: Record<string, string> = { BUY: 'success', SELL: 'error', WAIT: 'default' };

@@ -5,6 +5,7 @@ import { useLogout, useMeQuery } from '../entities/session/api/session';
 import { useMarketSocket } from '../features/market-data/model/useMarketSocket';
 import { LanguageSelect } from '../features/switch-language/ui/LanguageSelect';
 import { useT } from '../shared/i18n';
+import { useValidPair } from '../widgets/pair-switch/PairSwitch';
 
 const SIDEBAR_WIDTH = 230;
 
@@ -17,6 +18,7 @@ export function Layout() {
   const me = useMeQuery();
   const logout = useLogout();
   useMarketSocket();
+  useValidPair();
 
   const isSuper = me.data?.role === 'SUPERADMIN';
   const item = (path: string, label: string) => ({ key: path, label: <Link to={path}>{label}</Link> });

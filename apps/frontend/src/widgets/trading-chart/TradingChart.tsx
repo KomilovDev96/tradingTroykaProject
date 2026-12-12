@@ -12,6 +12,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import type { Candle } from '../../entities/strategy/model/types';
+import { priceDecimals } from '../../shared/lib/instrument';
 import { useMarketStore } from '../../entities/market/model/store';
 import { formatTime } from '../../shared/lib/time';
 import { ACTIVE_THEME, CHART_PALETTE } from '../../shared/theme';
@@ -109,6 +110,13 @@ export function TradingChart(props: TradingChartProps) {
       seriesRef.current = null;
     };
   }, []);
+
+  // Price scale precision follows the pair on screen (gold 2 decimals, EUR/USD 5).
+  const symbol = useMarketStore((s) => s.symbol);
+  useEffect(() => {
+    const decimals = priceDecimals(symbol);
+    seriesRef.current?.applyOptions({ priceFormat: { type: 'price', precision: decimals, minMove: 1 / 10 ** decimals } });
+  }, [symbol]);
 
   // The chart's time axis and crosshair follow the app-wide display timezone (it would show UTC otherwise).
   useEffect(() => {

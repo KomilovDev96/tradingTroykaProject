@@ -9,11 +9,14 @@ import { FIBO_QM, strategyHex, strategyNameKey } from '../../entities/strategy/m
 import { exportTradesCsv } from '../../features/export-trades/model/useExportTrades';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { formatTime } from '../../shared/lib/time';
+import { priceText, toPoints } from '../../shared/lib/instrument';
 
 const PAGE = 20;
 type Filter = 'all' | 'win' | 'loss';
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(2)}`;
+/** P&L of one trade in the points of its own pair. */
+const pts = (x: TradeDTO) => toPoints(x.pnlPoints ?? 0, x.symbol);
 const tone = (n: number) => (n > 0 ? 'pos' : n < 0 ? 'neg' : 'zero');
 
 /** What happened to the trade, in plain words (the raw result code alone says nothing about a trailing stop in profit). */
@@ -28,7 +31,7 @@ function outcomeKey(trade: TradeDTO): TranslationKey {
 function TradeCard({ trade }: { trade: TradeDTO }) {
   const t = useT();
   const timezone = useMarketStore((s) => s.timezone);
-  const pnl = trade.pnlPoints ?? 0;
+  const pnl = pts(trade);
   const buy = trade.direction === 'BUY';
   const minutes = trade.exitTime !== null ? Math.max(1, Math.round((trade.exitTime - trade.confirmationTime) / 60_000)) : null;
   const held =
@@ -63,18 +66,18 @@ function TradeCard({ trade }: { trade: TradeDTO }) {
       <dl className="feed-prices">
         <div>
           <dt>{t('feed.entry')}</dt>
-          <dd>{trade.entryPrice.toFixed(2)}</dd>
+          <dd>{priceText(trade.entryPrice, trade.symbol)}</dd>
         </div>
         <span className="feed-prices__arrow" aria-hidden="true">
           →
         </span>
         <div>
           <dt>{t('feed.exit')}</dt>
-          <dd>{trade.exitPrice !== null ? trade.exitPrice.toFixed(2) : '—'}</dd>
+          <dd>{trade.exitPrice !== null ? priceText(trade.exitPrice, trade.symbol) : '—'}</dd>
         </div>
         <div className="feed-prices__stop">
           <dt>{t('feed.stop')}</dt>
-          <dd>{(trade.initialStopLoss ?? trade.stopLoss).toFixed(2)}</dd>
+          <dd>{priceText(trade.initialStopLoss ?? trade.stopLoss, trade.symbol)}</dd>
         </div>
       </dl>
       <footer className="feed-card__foot">
@@ -98,7 +101,7 @@ export function TradeFeed({ filters, title }: { filters: TradeFilters; title: st
   const trades = useMemo(() => [...(query.data ?? [])].filter((x) => x.exitTime !== null).sort((a, b) => (b.exitTime ?? 0) - (a.exitTime ?? 0)), [query.data]);
   const wins = trades.filter((x) => (x.pnlPoints ?? 0) > 0).length;
   const losses = trades.filter((x) => (x.pnlPoints ?? 0) < 0).length;
-  const net = trades.reduce((sum, x) => sum + (x.pnlPoints ?? 0), 0);
+  const net = trades.reduce((sum, x) => sum + pts(x), 0);
   const visible = trades.filter((x) => (filter === 'all' ? true : filter === 'win' ? (x.pnlPoints ?? 0) > 0 : (x.pnlPoints ?? 0) < 0));
   const page = visible.slice(0, shown);
 
@@ -166,7 +169,7 @@ export function TradeFeed({ filters, title }: { filters: TradeFilters; title: st
           <p className="feed-legend">{t('feed.legend')}</p>
 
           {groups.map((g) => {
-            const dayNet = g.items.reduce((sum, x) => sum + (x.pnlPoints ?? 0), 0);
+            const dayNet = g.items.reduce((sum, x) => sum + pts(x), 0);
             return (
               <div key={g.key} className="feed-day">
                 <h3 className="feed-day__head">

@@ -111,7 +111,7 @@ export class LongTermRunner {
 
     this.candleStore.applyTick({ time: currentTime, price: currentPrice });
     const speedometer = computeSpeedometer(this.dailyCandles, currentTime);
-    const result = stepLongTerm(this.state, { currentPrice, currentTime, candles: this.candleStore.getCandles(), speedometer });
+    const result = stepLongTerm(this.state, { currentPrice, currentTime, candles: this.candleStore.getCandles(), speedometer, unit: this.config.unit });
 
     // Any failed write drops the whole step: the next tick recomputes the same events and retries.
     try {

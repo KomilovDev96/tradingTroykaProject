@@ -1,0 +1,203 @@
+import { getOpenTrades, type TradeDTO } from '../db/tradeRepository';
+import type { Instrument } from '../instruments/catalog';
+import { fetchCandles, streamPrices } from '../marketdata/derivClient';
+import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY } from '../strategies';
+import { FiboQmRunner } from './fiboQmRunner';
+import { LongTermRunner } from './longTermRunner';
+import { EngineRunner } from './runner';
+
+const GRANULARITY_SECONDS = 300; // 5 minutes
+const HISTORY_COUNT = 200;
+const RECONCILE_INTERVAL_MS = 4 * 60 * 1000;
+const H1_SECONDS = 3600;
+const M30_SECONDS = 1800;
+/** 30m history for Fibo QM: 300 bars ≈ 6 trading days of context for swings and the old high. */
+const M30_HISTORY_COUNT = 300;
+const M30_RECONCILE_INTERVAL_MS = 5 * 60 * 1000;
+const DAY_SECONDS = 86400;
+/** Deriv counts calendar days/hours (weekends included): ~11 trading days of H1, 16 days → ≥8 completed daily bars. */
+const H1_HISTORY_COUNT = 400;
+const DAILY_HISTORY_COUNT = 16;
+const H1_RECONCILE_INTERVAL_MS = 10 * 60 * 1000;
+const DAILY_REFRESH_INTERVAL_MS = 60 * 60 * 1000;
+
+export interface MarketHub {
+  broadcast: (message: unknown) => void;
+  broadcastFor: (symbol: string, message: unknown) => void;
+}
+
+/** The three rule-based strategies running on one instrument, with their candles and price stream. */
+export interface Market {
+  instrument: Instrument;
+  runner: EngineRunner;
+  longTermRunner: LongTermRunner;
+  fiboQmRunner: FiboQmRunner;
+  /** Positions that were still open when the market started (restored from Postgres). */
+  restored: TradeDTO[];
+  stop: () => void;
+}
+
+interface Deps {
+  userId: string;
+  hub: () => MarketHub | null;
+  /** Called once a market is up, with the positions it restored (e.g. to give super admins their rows). */
+  afterStart: (market: Market) => Promise<void>;
+}
+
+/**
+ * One `Market` per switched-on instrument. Everything instrument-specific (candles, engines, price stream, open
+ * positions) lives in the market, so a new pair is just another market and gold is untouched by it.
+ */
+export class MarketRegistry {
+  private markets = new Map<string, Market>();
+  private starting = new Map<string, Promise<Market>>();
+  private tickListeners = new Map<string, ((price: number, time: number) => void)[]>();
+
+  constructor(private readonly deps: Deps) {}
+
+  get(symbol: string): Market | undefined {
+    return this.markets.get(symbol);
+  }
+
+  symbols(): string[] {
+    return [...this.markets.keys()];
+  }
+
+  /** Extra consumers of a market's price ticks (the AI runners listen to gold). */
+  onTick(symbol: string, listener: (price: number, time: number) => void) {
+    this.tickListeners.set(symbol, [...(this.tickListeners.get(symbol) ?? []), listener]);
+  }
+
+  /** Starts the market (once) and resolves when it is ready; a second call while it starts waits for the same start. */
+  ensure(instrument: Instrument): Promise<Market> {
+    const running = this.markets.get(instrument.id);
+    if (running) return Promise.resolve(running);
+    const pending = this.starting.get(instrument.id);
+    if (pending) return pending;
+    const start = this.start(instrument).finally(() => this.starting.delete(instrument.id));
+    this.starting.set(instrument.id, start);
+    return start;
+  }
+
+  stop(symbol: string) {
+    this.markets.get(symbol)?.stop();
+    this.markets.delete(symbol);
+  }
+
+  /** Whoever holds an open position on this instrument (any strategy). A market with positions must not be stopped. */
+  async openPositionCount(symbol: string): Promise<number> {
+    return (await getOpenTrades(symbol)).filter((t) => t.accountId !== null).length;
+  }
+
+  private async start(instrument: Instrument): Promise<Market> {
+    const symbol = instrument.id;
+    const unit = instrument.ruleUnit;
+    const { userId } = this.deps;
+    const hub = this.deps.hub;
+    const tag = `[${instrument.name}]`;
+
+    console.log(`${tag} Fetching history from Deriv...`);
+    const [history, h1History, dailyHistory] = await Promise.all([
+      fetchCandles(symbol, GRANULARITY_SECONDS, HISTORY_COUNT),
+      fetchCandles(symbol, H1_SECONDS, H1_HISTORY_COUNT),
+      fetchCandles(symbol, DAY_SECONDS, DAILY_HISTORY_COUNT),
+    ]);
+    console.log(`${tag} Loaded ${history.length} 5m, ${h1History.length} H1 and ${dailyHistory.length} daily candles.`);
+
+    const runner: EngineRunner = new EngineRunner({ userId, symbol, strategy: SCALPING_STRATEGY, timeframe: '5m', unit }, (output) => {
+      hub()?.broadcastFor(symbol, { type: 'update', symbol, output, candles: runner.candleStore.getCandles() });
+      if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+    });
+    runner.candleStore.seedFromHistory(history);
+
+    const longTermRunner: LongTermRunner = new LongTermRunner({ userId, symbol, strategy: LONG_TERM_STRATEGY, timeframe: '1h', unit }, (output) => {
+      hub()?.broadcastFor(symbol, { type: 'update-long-term', symbol, output, candles: longTermRunner.candleStore.getCandles() });
+      if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+    });
+    longTermRunner.candleStore.seedFromHistory(h1History);
+    longTermRunner.setDailyCandles(dailyHistory);
+
+    const fiboQmRunner: FiboQmRunner = new FiboQmRunner({ userId, symbol, strategy: FIBO_QM_STRATEGY, timeframe: '30m', unit }, (output) => {
+      hub()?.broadcastFor(symbol, { type: 'update-fibo-qm', symbol, output, candles: fiboQmRunner.candleStore.getCandles() });
+      if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+    });
+    // Deriv being unreachable for this extra history must not stop the other strategies: Fibo QM then starts empty.
+    fiboQmRunner.candleStore.seedFromHistory(
+      await fetchCandles(symbol, M30_SECONDS, M30_HISTORY_COUNT).catch((err) => {
+        console.error(`${tag} 30m history load failed:`, err instanceof Error ? err.message : err);
+        return [];
+      }),
+    );
+
+    // Section 46: restore open positions across restarts from Postgres, not memory.
+    // Only positions someone actually holds (legacy rows without an account are closed by migration).
+    const restored: TradeDTO[] = [];
+    const restore = async (strategy: string, hydrate: (trade: TradeDTO) => void) => {
+      const [open] = (await getOpenTrades(symbol, undefined, strategy)).filter((t) => t.accountId !== null);
+      if (!open) return;
+      console.log(`${tag} Restoring open ${strategy} ${open.direction} trade from ${new Date(open.confirmationTime).toISOString()}`);
+      hydrate(open);
+      restored.push(open);
+    };
+    await restore(SCALPING_STRATEGY, (t) => runner.hydrateFromOpenTrade(t));
+    await restore(LONG_TERM_STRATEGY, (t) => longTermRunner.hydrateFromOpenTrade(t));
+    await restore(FIBO_QM_STRATEGY, (t) => fiboQmRunner.hydrateFromOpenTrade(t));
+
+    const timers = [
+      setInterval(async () => {
+        try {
+          runner.candleStore.reconcile(await fetchCandles(symbol, GRANULARITY_SECONDS, 10));
+        } catch (err) {
+          console.error(`${tag} Candle reconciliation failed:`, err);
+        }
+      }, RECONCILE_INTERVAL_MS),
+      setInterval(async () => {
+        try {
+          longTermRunner.candleStore.reconcile(await fetchCandles(symbol, H1_SECONDS, 6));
+        } catch (err) {
+          console.error(`${tag} H1 candle reconciliation failed:`, err);
+        }
+      }, H1_RECONCILE_INTERVAL_MS),
+      setInterval(async () => {
+        try {
+          fiboQmRunner.candleStore.reconcile(await fetchCandles(symbol, M30_SECONDS, 6));
+        } catch (err) {
+          console.error(`${tag} 30m candle reconciliation failed:`, err);
+        }
+      }, M30_RECONCILE_INTERVAL_MS),
+      setInterval(async () => {
+        try {
+          longTermRunner.setDailyCandles(await fetchCandles(symbol, DAY_SECONDS, DAILY_HISTORY_COUNT));
+        } catch (err) {
+          console.error(`${tag} Daily candle refresh failed:`, err);
+        }
+      }, DAILY_REFRESH_INTERVAL_MS),
+    ];
+
+    const stopStream = streamPrices(
+      symbol,
+      (tick) => {
+        void runner.tick(tick.price, tick.time);
+        void longTermRunner.tick(tick.price, tick.time);
+        void fiboQmRunner.tick(tick.price, tick.time);
+        for (const listener of this.tickListeners.get(symbol) ?? []) listener(tick.price, tick.time);
+      },
+      (err) => console.error(`${tag} Price stream error (will retry):`, err.message),
+    );
+
+    const market: Market = {
+      instrument,
+      runner,
+      longTermRunner,
+      fiboQmRunner,
+      restored,
+      stop: () => {
+        for (const timer of timers) clearInterval(timer);
+        stopStream();
+      },
+    };
+    this.markets.set(symbol, market);
+    await this.deps.afterStart(market);
+    return market;
+  }
+}

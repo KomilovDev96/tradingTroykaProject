@@ -24,6 +24,8 @@ export interface EngineRunnerConfig {
   symbol: string;
   strategy: string;
   timeframe: string;
+  /** Price distance equal to one gold point of volatility for this instrument (1 for gold). */
+  unit?: number;
 }
 
 /** A stop loss the engine already applied but Postgres hasn't recorded yet. */
@@ -97,7 +99,7 @@ export class EngineRunner {
     await this.flushPendingStopLosses();
 
     this.candleStore.applyTick({ time: currentTime, price: currentPrice });
-    const result = step(this.state, { currentPrice, currentTime, candles: this.candleStore.getCandles() });
+    const result = step(this.state, { currentPrice, currentTime, candles: this.candleStore.getCandles(), unit: this.config.unit });
 
     for (const event of result.output.events) {
       if (event.type === 'SIGNAL_CONFIRMED') {
@@ -208,7 +210,7 @@ export class EngineRunner {
         this.openTradeSignalId = null;
         if (this.latest) {
           // Same price/time as the last tick: just republishes the released (CLOSED) phase.
-          const result = step(this.state, { currentPrice: this.latest.currentPrice, currentTime: this.latest.rangeEnd, candles: this.candleStore.getCandles() });
+          const result = step(this.state, { currentPrice: this.latest.currentPrice, currentTime: this.latest.rangeEnd, candles: this.candleStore.getCandles(), unit: this.config.unit });
           this.state = result.state;
           this.latest = result.output;
           this.onUpdate(result.output);

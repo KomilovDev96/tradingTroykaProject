@@ -16,6 +16,7 @@ import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT } from '../../shared/i18n';
 import { StrategyActivationBanner } from '../../widgets/strategy-activation/StrategyActivation';
 import { ItemList } from '../../shared/ui/ItemList';
+import { useGoldOnly } from '../../widgets/pair-switch/PairSwitch';
 import { MarketClosedAlert } from '../../widgets/market-closed/MarketClosedAlert';
 
 const fmt = (value: number | null | undefined) => (value === null || value === undefined ? '—' : value.toFixed(2));
@@ -157,6 +158,7 @@ function AnalysisHistory({ latestId }: { latestId: string | null }) {
 
 /** «ИИ-стратегия» (super admin only): Claude finds entry/stop/target; code opens, protects and trails the position. */
 export function AiPage() {
+  useGoldOnly();
   const t = useT();
   const { message } = App.useApp();
   const { data: status } = useAiStatus();

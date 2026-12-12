@@ -91,6 +91,8 @@ export interface LongTermInput {
   /** Null while the daily history is not loaded yet: a troika then can't be priced and is skipped. */
   speedometer: Speedometer | null;
   paused?: boolean;
+  /** Price distance equal to one gold point of volatility for this instrument (1 for gold); scales the stop buffer. */
+  unit?: number;
 }
 
 export type LongTermEvent =
@@ -170,14 +172,15 @@ function pnlOf(position: Pick<LongTermPosition, 'direction' | 'entryPrice'>, pri
   return position.direction === 'BUY' ? price - position.entryPrice : position.entryPrice - price;
 }
 
-function stopLossFor(streak: LongTermStreak): number {
-  return streak.direction === 'UP' ? streak.low - LONG_TERM_SL_BUFFER_POINTS : streak.high + LONG_TERM_SL_BUFFER_POINTS;
+function stopLossFor(streak: LongTermStreak, unit = 1): number {
+  const buffer = LONG_TERM_SL_BUFFER_POINTS * unit;
+  return streak.direction === 'UP' ? streak.low - buffer : streak.high + buffer;
 }
 
-export function buildLongTermPosition(streak: LongTermStreak, entryPrice: number, entryTime: number, speed: Speedometer): LongTermPosition | null {
+export function buildLongTermPosition(streak: LongTermStreak, entryPrice: number, entryTime: number, speed: Speedometer, unit = 1): LongTermPosition | null {
   const direction = streak.direction === 'UP' ? 'BUY' : 'SELL';
   const sign = direction === 'BUY' ? 1 : -1;
-  const stopLoss = stopLossFor(streak);
+  const stopLoss = stopLossFor(streak, unit);
   // A gap through the troika's extreme would put the stop on the wrong side of entry: no trade.
   if (sign * (entryPrice - stopLoss) <= 0) return null;
   return {
@@ -307,7 +310,7 @@ export function stepLongTerm(state: LongTermState, input: LongTermInput): { stat
         const fourth = candles.find((c) => c.time > candle.time);
         const entryTime = fourth ? fourth.time : currentTime;
         const entryPrice = fourth ? fourth.open : currentPrice;
-        const position = speedometer ? buildLongTermPosition(streak, entryPrice, entryTime, speedometer) : null;
+        const position = speedometer ? buildLongTermPosition(streak, entryPrice, entryTime, speedometer, input.unit) : null;
         blockedDirection = direction;
         streak = null;
         if (position) {
@@ -342,7 +345,7 @@ export function stepLongTerm(state: LongTermState, input: LongTermInput): { stat
     movementDirection: streak ? streak.direction : null,
     movementCandles: streak ? streak.count : 0,
     movementStartTime: streak ? streak.startCandleTime : null,
-    potentialStopLoss: streak ? stopLossFor(streak) : null,
+    potentialStopLoss: streak ? stopLossFor(streak, input.unit) : null,
     position: activePosition,
     pnlPoints: activePosition ? pnlOf(activePosition, currentPrice) : null,
     riskReward: activePosition && risk > 0 ? Math.abs(activePosition.takeProfit3 - activePosition.entryPrice) / risk : null,

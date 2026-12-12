@@ -20,6 +20,7 @@ import { OpenTrades } from '../../widgets/open-trades/OpenTrades';
 import { TradingDesk } from './desk';
 import { fmt } from './format';
 import { PlanLadder, type PlanRow, RecentTrades, StatRow, WhenCard } from './parts';
+import { pointsText, priceText, toPoints } from '../../shared/lib/instrument';
 
 const GREEN = '#3ddc97';
 const RED = '#ff5d6c';
@@ -57,7 +58,7 @@ export function TroykaAnalysis() {
           { label: t('strat.a.price'), value: fmt(o.currentPrice) },
           { label: t('strat.a.max'), value: fmt(o.highDemand), color: RED },
           { label: t('strat.a.min'), value: fmt(o.lowDemand), color: AMBER },
-          { label: t('strat.a.range'), value: o.rangePoints === null ? '—' : t('strat.a.points', { n: o.rangePoints.toFixed(1) }) },
+          { label: t('strat.a.range'), value: o.rangePoints === null ? '—' : t('strat.a.points', { n: toPoints(o.rangePoints).toFixed(1) }) },
           { label: t('strat.a.trend'), value: dir, hint: t('strat.a.candles', { n: Math.min(3, Math.floor(o.movementDuration / 5)) }) },
         ]}
       />
@@ -109,7 +110,7 @@ export function TroykaEntries() {
                   </Typography.Paragraph>
                   {pnl !== null && (
                     <Typography.Text strong style={{ color: pnl >= 0 ? GREEN : RED }}>
-                      {t('strat.e.pnl')}: {pnl >= 0 ? '+' : ''}{pnl.toFixed(2)}
+                      {t('strat.e.pnl')}: {pnl >= 0 ? '+' : ''}{pointsText(pnl)}
                     </Typography.Text>
                   )}
                 </>
@@ -148,8 +149,8 @@ export function H1Analysis() {
           { label: t('strat.a.price'), value: fmt(o.currentPrice) },
           { label: t('strat.a.max'), value: has ? fmt(hi) : '—', color: RED, hint: '24 h' },
           { label: t('strat.a.min'), value: has ? fmt(lo) : '—', color: AMBER, hint: '24 h' },
-          { label: t('strat.a.adr'), value: sp ? t('strat.a.points', { n: sp.dailySpeed.toFixed(1) }) : '—' },
-          { label: t('strat.a.step'), value: sp ? t('strat.a.points', { n: sp.step.toFixed(1) }) : '—' },
+          { label: t('strat.a.adr'), value: sp ? t('strat.a.points', { n: toPoints(sp.dailySpeed).toFixed(1) }) : '—' },
+          { label: t('strat.a.step'), value: sp ? t('strat.a.points', { n: toPoints(sp.step).toFixed(1) }) : '—' },
           { label: t('strat.a.trend'), value: dir, hint: t('strat.a.candles', { n: o.movementCandles }) },
         ]}
       />
@@ -187,7 +188,7 @@ export function H1Entries() {
               {!mine && o?.potentialStopLoss == null ? <NoPosition /> : <PlanLadder entry={mine?.entryPrice ?? null} rows={rows} />}
               {pnl !== null && (
                 <Typography.Text strong style={{ color: pnl >= 0 ? GREEN : RED }}>
-                  {t('strat.e.pnl')}: {pnl >= 0 ? '+' : ''}{pnl.toFixed(2)}
+                  {t('strat.e.pnl')}: {pnl >= 0 ? '+' : ''}{pointsText(pnl)}
                 </Typography.Text>
               )}
             </Card>
@@ -275,7 +276,7 @@ export function AiEntriesTab() {
               )}
               {p && (
                 <Typography.Text strong style={{ color: p.pnlPoints >= 0 ? GREEN : RED }}>
-                  {t('strat.e.pnl')}: {p.pnlPoints >= 0 ? '+' : ''}{p.pnlPoints.toFixed(2)}
+                  {t('strat.e.pnl')}: {p.pnlPoints >= 0 ? '+' : ''}{pointsText(p.pnlPoints)}
                 </Typography.Text>
               )}
             </Card>
@@ -646,8 +647,8 @@ function FiboQmPositionCard(p: {
 }) {
   const t = useT();
   const act = useStrategyActivation(FIBO_QM);
-  const signed = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
-  const nowText = p.now === null ? '—' : p.now.toFixed(2);
+  const signed = (v: number) => `${v >= 0 ? '+' : ''}${priceText(v)}`;
+  const nowText = p.now === null ? '—' : priceText(p.now);
   const reason = (r: 'TAKE_PROFIT' | 'STOP_LOSS' | 'BREAKEVEN') => t(r === 'TAKE_PROFIT' ? 'fibo.q.rTp' : r === 'BREAKEVEN' ? 'fibo.q.rBe' : 'fibo.q.rSl');
   const tag =
     p.state === 'OPEN' ? <Tag color="processing">{t('fibo.q.open')}</Tag> : p.state === 'CLOSED' ? <Tag>{t('fibo.q.closedTitle')}</Tag> : null;
@@ -659,10 +660,10 @@ function FiboQmPositionCard(p: {
       <Space orientation="vertical" size={4} style={{ width: '100%' }}>
         <Typography.Text>
           <Tag color={m.direction === 'BUY' ? 'success' : 'error'}>{m.direction === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')}</Tag>
-          {t('fibo.q.entryAt', { price: m.entryPrice.toFixed(2), time: formatDateTime(m.confirmationTime, p.timezone) })}
+          {t('fibo.q.entryAt', { price: priceText(m.entryPrice), time: formatDateTime(m.confirmationTime, p.timezone) })}
         </Typography.Text>
         <Typography.Text>{t('fibo.q.now')}: <b>{nowText}</b></Typography.Text>
-        <Typography.Text>{t(p.half ? 'fibo.q.stopBe' : 'fibo.q.stop')}: <b>{p.stop?.toFixed(2) ?? '—'}</b> · TP1 <b>{p.tp1?.toFixed(2) ?? '—'}</b> · TP2 <b>{p.tp2?.toFixed(2) ?? '—'}</b></Typography.Text>
+        <Typography.Text>{t(p.half ? 'fibo.q.stopBe' : 'fibo.q.stop')}: <b>{p.stop != null ? priceText(p.stop) : '—'}</b> · TP1 <b>{p.tp1 != null ? priceText(p.tp1) : '—'}</b> · TP2 <b>{p.tp2 != null ? priceText(p.tp2) : '—'}</b></Typography.Text>
         <Typography.Text type="secondary">{t(p.half ? 'fibo.q.half' : 'fibo.q.full')}</Typography.Text>
         {p.pnl !== null && (
           <Typography.Text strong style={{ color: p.pnl >= 0 ? GREEN : RED, fontSize: 18 }}>
@@ -699,7 +700,7 @@ function FiboQmPositionCard(p: {
       </Space>
     );
   } else if (p.state === 'PENDING' && p.setup) {
-    body = <Typography.Text>{t('fibo.q.waiting', { price: p.setup.entries.main.toFixed(2), now: nowText })}</Typography.Text>;
+    body = <Typography.Text>{t('fibo.q.waiting', { price: priceText(p.setup.entries.main), now: nowText })}</Typography.Text>;
   } else {
     body = <Typography.Text type="secondary">{t('fibo.q.none')}</Typography.Text>;
   }

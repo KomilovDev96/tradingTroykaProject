@@ -4,6 +4,7 @@ import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import { LONG_TERM, type StrategyId } from '../../entities/strategy/model/types';
 import { ClosePositionButton } from '../../features/close-position/ui/ClosePositionButton';
 import { useT } from '../../shared/i18n';
+import { pointsText } from '../../shared/lib/instrument';
 
 /** On top of the chart: «Закрыть позицию» for everyone, plus direction and live P&L while this account holds a position. */
 export function ChartPositionOverlay({ strategy }: { strategy: StrategyId }) {
@@ -27,7 +28,7 @@ export function ChartPositionOverlay({ strategy }: { strategy: StrategyId }) {
           </Tag>
           <span style={{ color: 'var(--overlay-text)' }}>
             {t('signal.pnlPoints')}:{' '}
-            <b style={{ color: pnl !== null && pnl < 0 ? 'var(--neg)' : 'var(--pos)' }}>{pnl === null ? '—' : pnl.toFixed(2)}</b>
+            <b style={{ color: pnl !== null && pnl < 0 ? 'var(--neg)' : 'var(--pos)' }}>{pnl === null ? '—' : pointsText(pnl, myPosition?.symbol)}</b>
           </span>
         </>
       )}

@@ -12,6 +12,8 @@ export function useMarketSocket() {
   const applyLongTermUpdate = useMarketStore((s) => s.applyLongTermUpdate);
   const applyFiboQmUpdate = useMarketStore((s) => s.applyFiboQmUpdate);
   const setConnectionStatus = useMarketStore((s) => s.setConnectionStatus);
+  const symbol = useMarketStore((s) => s.symbol);
+  const socketRef = useRef<WebSocket | null>(null);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queryClient = useQueryClient();
 
@@ -24,10 +26,18 @@ export function useMarketSocket() {
       setConnectionStatus('connecting');
       socket = new WebSocket(BACKEND_WS_URL);
 
-      socket.onopen = () => setConnectionStatus('open');
+      socket.onopen = () => {
+        setConnectionStatus('open');
+        socketRef.current = socket;
+        // A new connection starts on gold: ask for the pair the screens show.
+        const wanted = useMarketStore.getState().symbol;
+        socket?.send(JSON.stringify({ type: 'select', symbol: wanted }));
+      };
 
       socket.onmessage = (event) => {
         const message = JSON.parse(event.data);
+        // Data of a pair that is no longer shown (it arrives after the switch) is dropped.
+        if (message.symbol !== undefined && message.symbol !== useMarketStore.getState().symbol) return;
         if (message.type === 'snapshot') {
           applySnapshot({
             instrument: message.instrument,
@@ -60,8 +70,15 @@ export function useMarketSocket() {
 
     return () => {
       cancelled = true;
+      socketRef.current = null;
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       socket?.close();
     };
   }, [applySnapshot, applyUpdate, applyLongTermUpdate, applyFiboQmUpdate, setConnectionStatus, queryClient]);
+
+  // Switching the pair: tell the server which one to stream.
+  useEffect(() => {
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'select', symbol }));
+  }, [symbol]);
 }

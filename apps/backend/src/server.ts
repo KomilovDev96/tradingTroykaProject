@@ -3,6 +3,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { env } from './env';
+import type { MarketRegistry } from './engine/markets';
 import type { EngineRunner } from './engine/runner';
 import type { LongTermRunner } from './engine/longTermRunner';
 import type { FiboQmRunner } from './engine/fiboQmRunner';
@@ -82,7 +83,7 @@ function route(handler: (req: Request, res: Response) => Promise<unknown>) {
   };
 }
 
-export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, aiRunner: AiRunner, aiLongRunner: AiLongRunner, writeBriefing: () => Promise<Briefing>, fiboQmRunner: FiboQmRunner) {
+export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRunner: AiLongRunner, writeBriefing: () => Promise<Briefing>) {
   const app = express();
   // Behind Caddy in production: trust the private-network proxy so req.ip is the real client.
   app.set('trust proxy', 'loopback, uniquelocal');
@@ -258,23 +259,30 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
 
   const accountOf = (res: Response) => res.locals.account as AccountDTO;
 
-  const snapshot = () => ({
-    instrument: env.instrument,
-    output: runner.getLatest(),
-    candles: runner.candleStore.getCandles(),
-    longTerm: { output: longTermRunner.getLatest(), candles: longTermRunner.candleStore.getCandles() },
-    fiboQm: { output: fiboQmRunner.getLatest(), candles: fiboQmRunner.candleStore.getCandles() },
-  });
+  /** The instrument a request is about: `symbol` if it is running, else the main one. */
+  const marketOf = (symbol: unknown) => registry.get(typeof symbol === 'string' ? symbol : env.instrument) ?? registry.get(env.instrument)!;
 
-  app.get('/api/snapshot', (_req, res) => {
-    res.json(snapshot());
+  const snapshot = (symbol?: string) => {
+    const market = marketOf(symbol);
+    return {
+      symbol: market.instrument.id,
+      instrument: market.instrument.id,
+      output: market.runner.getLatest(),
+      candles: market.runner.candleStore.getCandles(),
+      longTerm: { output: market.longTermRunner.getLatest(), candles: market.longTermRunner.candleStore.getCandles() },
+      fiboQm: { output: market.fiboQmRunner.getLatest(), candles: market.fiboQmRunner.candleStore.getCandles() },
+    };
+  };
+
+  app.get('/api/snapshot', (req, res) => {
+    res.json(snapshot(typeof req.query.symbol === 'string' ? req.query.symbol : undefined));
   });
 
   /** Candles for viewing a strategy chart on another timeframe; signals never read these. */
   app.get('/api/candles', route(async (req, res) => {
     const tf = String(req.query.tf ?? '');
     if (!Object.hasOwn(CHART_TIMEFRAMES, tf)) return void res.status(400).json({ error: 'INVALID_TIMEFRAME' });
-    const candles = await chartCandles(env.instrument, tf).catch((err) => {
+    const candles = await chartCandles(marketOf(req.query.symbol).instrument.id, tf).catch((err) => {
       console.error(`[chart] ${tf} candles failed:`, err instanceof Error ? err.message : err);
       return null;
     });
@@ -285,7 +293,9 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
   /** «Закрыть позицию»: closes only the caller's own position — of the scalping or, with `strategy`, the long-term Troika. */
   app.post('/api/close-position', route(async (req, res) => {
     const strategy = req.body?.strategy;
-    const target = strategy === FIBO_QM_STRATEGY ? fiboQmRunner : strategy === AI_LONG_STRATEGY ? aiLongRunner : strategy === AI_STRATEGY ? aiRunner : strategy === LONG_TERM_STRATEGY ? longTermRunner : runner;
+    // The AI modules work on the main instrument only; the rule-based strategies run per instrument (`symbol`).
+    const market = marketOf(req.body?.symbol);
+    const target = strategy === FIBO_QM_STRATEGY ? market.fiboQmRunner : strategy === AI_LONG_STRATEGY ? aiLongRunner : strategy === AI_STRATEGY ? aiRunner : strategy === LONG_TERM_STRATEGY ? market.longTermRunner : market.runner;
     const price = target === aiRunner || target === aiLongRunner ? (target as AiRunner | AiLongRunner).getStatus().price : ((target as EngineRunner | LongTermRunner | FiboQmRunner).getLatest()?.currentPrice ?? null);
     if (price === null) {
       res.status(409).json({ error: 'NO_DATA' });
@@ -339,8 +349,8 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
     const list = INSTRUMENTS.filter((x) => isAdmin || enabled.has(x.id)).map((x) => ({
       ...x,
       enabled: enabled.has(x.id),
-      /** Whether the trading engine runs on it now. Only the main instrument for the time being. */
-      live: x.id === env.instrument,
+      /** Whether the trading engine runs on it now. */
+      live: registry.get(x.id) !== undefined,
       main: x.id === env.instrument,
     }));
     res.json({ instruments: list });
@@ -350,7 +360,21 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
     if (!findInstrument(id)) return void res.status(404).json({ error: 'NOT_FOUND' });
     if (typeof req.body?.enabled !== 'boolean') return void res.status(400).json({ error: 'INVALID_REQUEST' });
     if (id === env.instrument && !req.body.enabled) return void res.status(400).json({ error: 'INSTRUMENT_REQUIRED' });
-    await setInstrumentEnabled(id, req.body.enabled);
+    if (req.body.enabled) {
+      // Start the engines first: a pair that Deriv cannot serve must not end up «enabled» without running.
+      try {
+        await registry.ensure(findInstrument(id)!);
+      } catch (err) {
+        console.error(`[${id}] Failed to start:`, err instanceof Error ? err.message : err);
+        return void res.status(502).json({ error: 'NO_DATA' });
+      }
+      await setInstrumentEnabled(id, true);
+    } else {
+      // A running market owns positions people hold: it may only be stopped when nobody holds one.
+      if ((await registry.openPositionCount(id)) > 0) return void res.status(409).json({ error: 'INSTRUMENT_HAS_OPEN_TRADES' });
+      await setInstrumentEnabled(id, false);
+      registry.stop(id);
+    }
     res.json({ ok: true });
   }));
 
@@ -633,7 +657,8 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
   }));
 
   app.get('/api/trades/open', route(async (req, res) => {
-    res.json(await getOpenTrades(env.instrument, accountOf(res).id, parseStrategy(req.query.strategy)));
+    // Without `symbol`: the open positions on every pair (the journal); with it: that pair only.
+    res.json(await getOpenTrades(typeof req.query.symbol === 'string' ? req.query.symbol : undefined, accountOf(res).id, parseStrategy(req.query.strategy)));
   }));
 
   app.get('/api/trades', route(async (req, res) => {
@@ -684,12 +709,18 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
     return { from, to };
   };
 
+  /** The pair the statistics are about (default: the main one). Mixing pairs would add pips to dollars, so it is always one pair. */
+  const statsSymbol = (req: Request) => marketOf(req.query.symbol).instrument;
+  /** pnlPoints is stored as a price difference; statistics speak in the pair's points (1 for gold, a pip for forex). */
+  const inPoints = (trades: TradeDTO[], pointSize: number): TradeDTO[] => (pointSize === 1 ? trades : trades.map((t) => ({ ...t, pnlPoints: t.pnlPoints === null ? null : t.pnlPoints / pointSize })));
+
   const closedInRange = async (req: Request, res: Response): Promise<TradeDTO[] | null> => {
     const strategies = strategiesOf(req, res);
     if (!strategies.ok) return null;
     const range = rangeOf(req, res);
     if (!range) return null;
-    return getClosedTradesInRange(range.from, range.to, env.instrument, accountOf(res).id, strategies.value);
+    const instrument = statsSymbol(req);
+    return inPoints(await getClosedTradesInRange(range.from, range.to, instrument.id, accountOf(res).id, strategies.value), instrument.pointSize);
   };
 
   app.get('/api/stats/summary', route(async (req, res) => {
@@ -720,7 +751,8 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
     const hasRange = req.query.from !== undefined || req.query.to !== undefined;
     const range = hasRange ? rangeOf(req, res) : undefined;
     if (range === null) return;
-    res.json(computePnlCurve(await getAllClosedTrades(env.instrument, accountOf(res).id, strategies.value, range)));
+    const instrument = statsSymbol(req);
+    res.json(computePnlCurve(inPoints(await getAllClosedTrades(instrument.id, accountOf(res).id, strategies.value, range), instrument.pointSize)));
   }));
 
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
@@ -740,8 +772,9 @@ export function createApp(runner: EngineRunner, longTermRunner: LongTermRunner, 
         .catch(() => done(false, 500, 'Internal server error'));
     },
   });
-  const hub = new Hub();
+  const hub = new Hub(env.instrument);
   hub.attach(wss);
+  hub.onSelect = (socket, symbol) => socket.send(JSON.stringify({ type: 'snapshot', ...snapshot(symbol) }));
 
   wss.on('connection', (socket) => {
     socket.send(JSON.stringify({ type: 'snapshot', ...snapshot() }));

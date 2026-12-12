@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Candle, FiboQmSetup } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { TradingChart, type ChartLevel, type Projector } from '../trading-chart/TradingChart';
+import { priceText } from '../../shared/lib/instrument';
 
 /**
  * The Fibo QM markup on top of the live chart. `analysis` draws the downtrend, LOW / LOWER LOW, the broken
@@ -163,7 +164,7 @@ export function FiboQmDrawing({ candles, setup, mode, levels, entryTimes = null,
                   </text>
                   {hit && i === 0 && (
                     <text x={cx} y={y(price) + (buy ? 24 : -14)} textAnchor="middle" fill={BLUE} fontSize={12} fontWeight={800}>
-                      {t('fibo.d.entry')} {price.toFixed(2)}
+                      {t('fibo.d.entry')} {priceText(price)}
                     </text>
                   )}
                 </g>

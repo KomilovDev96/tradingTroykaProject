@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getJson, sendJson } from '../../../shared/api/httpClient';
+import { registerInstruments } from '../../../shared/lib/instrument';
 
 export type InstrumentKind = 'metal' | 'forex' | 'crypto';
 
@@ -22,7 +23,11 @@ const KEY = ['instruments'] as const;
 
 /** Everyone gets the switched-on instruments; the super admin gets the whole catalog. */
 export function useInstrumentsQuery() {
-  return useQuery({ queryKey: KEY, queryFn: async () => (await getJson<{ instruments: InstrumentDTO[] }>('/api/instruments')).instruments, staleTime: 30_000 });
+  return useQuery({ queryKey: KEY, queryFn: async () => {
+      const list = (await getJson<{ instruments: InstrumentDTO[] }>('/api/instruments')).instruments;
+      registerInstruments(list);
+      return list;
+    }, staleTime: 30_000 });
 }
 
 export function useSetInstrumentEnabled() {

@@ -2,9 +2,10 @@ import { Card, Descriptions } from 'antd';
 import { useMarketStore } from '../../entities/market/model/store';
 import { formatTime } from '../../shared/lib/time';
 import { useT } from '../../shared/i18n';
+import { priceText } from '../../shared/lib/instrument';
 
 function fmt(value: number | null | undefined) {
-  return value === null || value === undefined ? '—' : value.toFixed(2);
+  return value === null || value === undefined ? '—' : priceText(value);
 }
 
 export function StrategyPanel() {

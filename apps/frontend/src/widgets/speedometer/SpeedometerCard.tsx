@@ -1,6 +1,7 @@
 import { Alert, Card, Descriptions } from 'antd';
 import { useMarketStore } from '../../entities/market/model/store';
 import { useT } from '../../shared/i18n';
+import { pointsText } from '../../shared/lib/instrument';
 
 /** PDF section 3/8: the market speedometer — 8-day ADR, hourly speed, breakeven step and TP distances. */
 export function SpeedometerCard() {
@@ -14,13 +15,13 @@ export function SpeedometerCard() {
           <Descriptions.Item label={t('speed.lookback')}>
             {t('speed.lookbackValue', { days: speed.lookbackDays, hours: speed.lookbackDays * 24 })}
           </Descriptions.Item>
-          <Descriptions.Item label={t('speed.hourly')}>{t('strategy.rangePoints', { n: speed.hourlySpeed.toFixed(2) })}</Descriptions.Item>
+          <Descriptions.Item label={t('speed.hourly')}>{t('strategy.rangePoints', { n: pointsText(speed.hourlySpeed) })}</Descriptions.Item>
           <Descriptions.Item label={t('speed.daily')}>
-            <b style={{ color: '#ff9f43' }}>{t('strategy.rangePoints', { n: speed.dailySpeed.toFixed(2) })}</b>
+            <b style={{ color: '#ff9f43' }}>{t('strategy.rangePoints', { n: pointsText(speed.dailySpeed) })}</b>
           </Descriptions.Item>
-          <Descriptions.Item label={t('speed.step')}>{t('strategy.rangePoints', { n: speed.step.toFixed(2) })}</Descriptions.Item>
+          <Descriptions.Item label={t('speed.step')}>{t('strategy.rangePoints', { n: pointsText(speed.step) })}</Descriptions.Item>
           <Descriptions.Item label={t('speed.targets')} span={2}>
-            {[1, 2, 3].map((x) => (speed.dailySpeed * x).toFixed(2)).join(' / ')}
+            {[1, 2, 3].map((x) => pointsText(speed.dailySpeed * x)).join(' / ')}
           </Descriptions.Item>
         </Descriptions>
       ) : (

@@ -52,11 +52,13 @@ function candleDirection(candle: Candle): 'UP' | 'DOWN' | null {
  * Trailing Stop Loss for the current profit, or null while below the trigger.
  * Profit 4..5.99 locks +2, 6..7.99 locks +4, and so on (see TRAILING_TRIGGER_POINTS).
  */
-export function trailingStopLoss(position: Pick<ActivePosition, 'direction' | 'entryPrice'>, currentPrice: number): number | null {
+export function trailingStopLoss(position: Pick<ActivePosition, 'direction' | 'entryPrice'>, currentPrice: number, unit = 1): number | null {
   const profit = position.direction === 'BUY' ? currentPrice - position.entryPrice : position.entryPrice - currentPrice;
-  if (profit < TRAILING_TRIGGER_POINTS) return null;
-  const steps = Math.floor((profit - TRAILING_TRIGGER_POINTS) / TRAILING_STEP_POINTS);
-  const locked = TRAILING_TRIGGER_POINTS - TRAILING_STEP_POINTS + steps * TRAILING_STEP_POINTS;
+  const trigger = TRAILING_TRIGGER_POINTS * unit;
+  const stepSize = TRAILING_STEP_POINTS * unit;
+  if (profit < trigger) return null;
+  const steps = Math.floor((profit - trigger) / stepSize);
+  const locked = trigger - stepSize + steps * stepSize;
   return position.direction === 'BUY' ? position.entryPrice + locked : position.entryPrice - locked;
 }
 
@@ -123,7 +125,7 @@ export function step(state: StrategyEngineState, input: EngineInput): { state: S
 
   // --- Trailing stop: checked after the hit test, so a move only protects from the next tick on. ---
   if (activePosition) {
-    const trailed = trailingStopLoss(activePosition, currentPrice);
+    const trailed = trailingStopLoss(activePosition, currentPrice, input.unit);
     const tighter =
       trailed !== null &&
       (activePosition.direction === 'BUY' ? trailed > activePosition.stopLoss : trailed < activePosition.stopLoss);

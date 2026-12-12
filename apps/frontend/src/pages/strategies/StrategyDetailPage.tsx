@@ -7,6 +7,7 @@ import { strategyColor } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { TABS } from './registry';
 import { HowItWorks } from './HowItWorks';
+import { PairSwitch, useGoldOnly } from '../../widgets/pair-switch/PairSwitch';
 import { StrategySwitch } from '../../widgets/strategy-activation/StrategyActivation';
 
 /** One strategy: who wrote it, what it is, then three tabs — Analysis (what the market shows), Entries (when to enter, stop, take) and How it works (the rules in plain words). */
@@ -18,6 +19,8 @@ export function StrategyDetailPage() {
   const { authorOf } = useAuthorBook();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get('tab');
+  const goldOnly = strategy?.id === 'AI' || strategy?.id === 'AI_LONG';
+  useGoldOnly(goldOnly);
   const activeTab = tabParam === 'entries' || tabParam === 'how' ? tabParam : 'analysis';
 
   if (!strategy) {
@@ -62,6 +65,7 @@ export function StrategyDetailPage() {
       </div>
 
       {!locked && <StrategySwitch strategy={strategy.id} />}
+      {!locked && !goldOnly && <PairSwitch />}
 
       {locked ? (
         <Alert type="info" showIcon title={t('strat.locked.title')} description={t('strat.locked.text')} />

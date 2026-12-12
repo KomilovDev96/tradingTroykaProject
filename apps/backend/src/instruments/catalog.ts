@@ -16,22 +16,28 @@ export interface Instrument {
   decimals: number;
   /** True for markets that never close (crypto); the others close at the weekend. */
   alwaysOpen: boolean;
+  /**
+   * Price distance equal to one «gold point» of volatility (the ratio of this pair's average 5-minute range to gold's,
+   * measured on 1000 candles from the live feed). The strategies' fixed distances (trailing stop, stop buffer) are written
+   * in gold points and are multiplied by this, so the same rules fit any pair. 1 for gold.
+   */
+  ruleUnit: number;
 }
 
 export const INSTRUMENTS: readonly Instrument[] = [
-  { id: 'frxXAUUSD', name: 'XAU/USD', kind: 'metal', pointSize: 1, decimals: 2, alwaysOpen: false },
-  { id: 'cryBTCUSD', name: 'BTC/USD', kind: 'crypto', pointSize: 1, decimals: 2, alwaysOpen: true },
-  { id: 'cryETHUSD', name: 'ETH/USD', kind: 'crypto', pointSize: 0.1, decimals: 3, alwaysOpen: true },
-  { id: 'frxEURUSD', name: 'EUR/USD', kind: 'forex', pointSize: 0.0001, decimals: 5, alwaysOpen: false },
-  { id: 'frxGBPUSD', name: 'GBP/USD', kind: 'forex', pointSize: 0.0001, decimals: 4, alwaysOpen: false },
-  { id: 'frxUSDJPY', name: 'USD/JPY', kind: 'forex', pointSize: 0.01, decimals: 3, alwaysOpen: false },
-  { id: 'frxGBPJPY', name: 'GBP/JPY', kind: 'forex', pointSize: 0.01, decimals: 3, alwaysOpen: false },
-  { id: 'frxEURJPY', name: 'EUR/JPY', kind: 'forex', pointSize: 0.01, decimals: 3, alwaysOpen: false },
-  { id: 'frxAUDUSD', name: 'AUD/USD', kind: 'forex', pointSize: 0.0001, decimals: 5, alwaysOpen: false },
-  { id: 'frxNZDUSD', name: 'NZD/USD', kind: 'forex', pointSize: 0.0001, decimals: 5, alwaysOpen: false },
-  { id: 'frxUSDCAD', name: 'USD/CAD', kind: 'forex', pointSize: 0.0001, decimals: 5, alwaysOpen: false },
-  { id: 'frxUSDCHF', name: 'USD/CHF', kind: 'forex', pointSize: 0.0001, decimals: 5, alwaysOpen: false },
-  { id: 'frxXAGUSD', name: 'XAG/USD', kind: 'metal', pointSize: 0.01, decimals: 4, alwaysOpen: false },
+  { id: 'frxXAUUSD', name: 'XAU/USD', kind: 'metal', pointSize: 1, decimals: 2, alwaysOpen: false, ruleUnit: 1 },
+  { id: 'cryBTCUSD', name: 'BTC/USD', kind: 'crypto', pointSize: 1, decimals: 2, alwaysOpen: true, ruleUnit: 24.5 },
+  { id: 'cryETHUSD', name: 'ETH/USD', kind: 'crypto', pointSize: 0.1, decimals: 3, alwaysOpen: true, ruleUnit: 0.72 },
+  { id: 'frxEURUSD', name: 'EUR/USD', kind: 'forex', pointSize: 0.0001, decimals: 5, alwaysOpen: false, ruleUnit: 6e-05 },
+  { id: 'frxGBPUSD', name: 'GBP/USD', kind: 'forex', pointSize: 0.0001, decimals: 4, alwaysOpen: false, ruleUnit: 7e-05 },
+  { id: 'frxUSDJPY', name: 'USD/JPY', kind: 'forex', pointSize: 0.01, decimals: 3, alwaysOpen: false, ruleUnit: 0.0073 },
+  { id: 'frxGBPJPY', name: 'GBP/JPY', kind: 'forex', pointSize: 0.01, decimals: 3, alwaysOpen: false, ruleUnit: 0.0117 },
+  { id: 'frxEURJPY', name: 'EUR/JPY', kind: 'forex', pointSize: 0.01, decimals: 3, alwaysOpen: false, ruleUnit: 0.0092 },
+  { id: 'frxAUDUSD', name: 'AUD/USD', kind: 'forex', pointSize: 0.0001, decimals: 5, alwaysOpen: false, ruleUnit: 5e-05 },
+  { id: 'frxNZDUSD', name: 'NZD/USD', kind: 'forex', pointSize: 0.0001, decimals: 5, alwaysOpen: false, ruleUnit: 4.7e-05 },
+  { id: 'frxUSDCAD', name: 'USD/CAD', kind: 'forex', pointSize: 0.0001, decimals: 5, alwaysOpen: false, ruleUnit: 7.4e-05 },
+  { id: 'frxUSDCHF', name: 'USD/CHF', kind: 'forex', pointSize: 0.0001, decimals: 5, alwaysOpen: false, ruleUnit: 6.2e-05 },
+  { id: 'frxXAGUSD', name: 'XAG/USD', kind: 'metal', pointSize: 0.01, decimals: 4, alwaysOpen: false, ruleUnit: 0.0212 },
 ];
 
 export const findInstrument = (id: string) => INSTRUMENTS.find((x) => x.id === id);

@@ -15,15 +15,18 @@ import { KpiRow } from '../../widgets/stats-cards/KpiRow';
 import { SummaryStatCards } from '../../widgets/stats-cards/SummaryStatCards';
 import { ByDirectionStatsCard, DayOfWeekTable, StopLossStatsCard } from '../../widgets/stats-cards/BreakdownStats';
 import { PnlChart, type PnlSeries } from '../../widgets/pnl-chart/PnlChart';
+import { PairSwitch } from '../../widgets/pair-switch/PairSwitch';
 import { TradeFeed } from '../../widgets/trade-feed/TradeFeed';
 import { AnalyticsFilterBar } from '../../widgets/analytics-filters/AnalyticsFilterBar';
 import { useAnalyticsFilters } from '../../features/analytics-filters/model/useAnalyticsFilters';
+import { useMarketStore } from '../../entities/market/model/store';
 import { useT } from '../../shared/i18n';
 import { PageTitle } from '../../shared/ui/PageTitle';
 
 export function AnalyticsPage() {
   const t = useT();
   const filters = useAnalyticsFilters();
+  const symbol = useMarketStore((s) => s.symbol);
   const { range, apiStrategies, splitStrategies, timezone } = filters;
   const isSuperAdmin = useMeQuery().data?.role === 'SUPERADMIN';
   const { from, to } = range;
@@ -51,6 +54,7 @@ export function AnalyticsPage() {
   return (
     <div className="page analytics-page af-page">
       <PageTitle>{t('nav.analytics')}</PageTitle>
+      <PairSwitch />
       <AnalyticsFilterBar filters={filters} />
 
       <div className={`af-content${busy ? ' af-content--busy' : ''}`} aria-busy={busy}>
@@ -70,7 +74,7 @@ export function AnalyticsPage() {
             </Card>
           ) : (
             <>
-              <TradeFeed title={t('af.history')} filters={{ from, to, strategies: apiStrategies, closedOnly: true }} />
+              <TradeFeed title={t('af.history')} filters={{ from, to, strategies: apiStrategies, closedOnly: true, symbol }} />
               <h2 className="home-heading" style={{ margin: '8px 0 0' }}>
                 {t('feed.stats')}
               </h2>

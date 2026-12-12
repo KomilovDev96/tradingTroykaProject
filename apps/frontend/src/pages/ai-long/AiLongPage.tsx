@@ -1,5 +1,6 @@
 import { Alert, App, Button, Card, Col, Descriptions, Popconfirm, Row, Space, Statistic, Switch, Tag, Timeline, Typography } from 'antd';
 import { useEffect, useState } from 'react';
+import { useGoldOnly } from '../../widgets/pair-switch/PairSwitch';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMarketStore } from '../../entities/market/model/store';
 import { AI_LONG } from '../../entities/strategy/model/types';
@@ -192,6 +193,7 @@ function AnalysesHistory({ latestId }: { latestId: string | null }) {
 }
 
 export function AiLongPage() {
+  useGoldOnly();
   const t = useT();
   const { message } = App.useApp();
   const { data: status } = useAiLongStatus();

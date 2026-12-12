@@ -127,6 +127,11 @@ export interface EngineInput {
    * (never replayed on resume). An already-open position keeps its Stop Loss monitored.
    */
   paused?: boolean;
+  /**
+   * Price distance that equals one «gold point» of volatility for this instrument (1 for gold). The trailing stop
+   * constants below are written in gold points; the engine multiplies them by this so they fit another pair.
+   */
+  unit?: number;
 }
 
 export interface EngineOutput {

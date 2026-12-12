@@ -3,6 +3,7 @@ import { Alert, Card, Segmented, Spin, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { getJson } from '../../shared/api/httpClient';
 import type { Candle } from '../../entities/strategy/model/types';
+import { useMarketStore } from '../../entities/market/model/store';
 import { useT } from '../../shared/i18n';
 import { TradingChart, type ChartLevel } from '../trading-chart/TradingChart';
 
@@ -26,10 +27,11 @@ interface Props {
 export function StrategyChart({ native, liveCandles, levels, title, overlay, drawing }: Props) {
   const t = useT();
   const [tf, setTf] = useState<Timeframe>(native);
+  const symbol = useMarketStore((s) => s.symbol);
   const live = tf === native && !!liveCandles;
   const fetched = useQuery({
-    queryKey: ['candles', tf],
-    queryFn: () => getJson<Candle[]>('/api/candles', { tf }),
+    queryKey: ['candles', tf, symbol],
+    queryFn: () => getJson<Candle[]>('/api/candles', { tf, symbol }),
     enabled: !live,
     refetchInterval: 10_000,
   });
