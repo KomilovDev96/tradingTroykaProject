@@ -1,6 +1,7 @@
+import { MultiChartPage } from '../pages/multi/MultiChartPage';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp, ConfigProvider } from 'antd';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ME_QUERY_KEY } from '../entities/session/api/session';
 import { ApiError } from '../shared/api/httpClient';
 import { ANTD_LOCALES, useLanguageStore } from '../shared/i18n';
@@ -14,8 +15,6 @@ import { AnalyticsPage } from '../pages/analytics/AnalyticsPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { LoginPage } from '../pages/login/LoginPage';
 import { RegisterPage } from '../pages/register/RegisterPage';
-import { AiPage } from '../pages/ai/AiPage';
-import { AiLongPage } from '../pages/ai-long/AiLongPage';
 import { NewsPage } from '../pages/news/NewsPage';
 import { AuthorPage } from '../pages/author/AuthorPage';
 import { StrategiesPage } from '../pages/strategies/StrategiesPage';
@@ -50,11 +49,12 @@ export default function App() {
               <Route path="/authors/:id" element={<AuthorPage />} />
               <Route path="/strategies/:id" element={<StrategyDetailPage />} />
               <Route path="/long-term" element={<LongTermPage />} />
+              <Route path="/multi" element={<MultiChartPage />} />
               <Route path="/trades" element={<TradesPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/ai" element={<RequireAuth superAdmin><AiPage /></RequireAuth>} />
-              <Route path="/ai-long" element={<RequireAuth superAdmin><AiLongPage /></RequireAuth>} />
+              <Route path="/ai" element={<Navigate to="/strategies/AI?tab=panel" replace />} />
+              <Route path="/ai-long" element={<Navigate to="/strategies/AI_LONG?tab=panel" replace />} />
               <Route path="/admin" element={<RequireAuth superAdmin><AdminPage /></RequireAuth>} />
               <Route path="/news" element={<RequireAuth superAdmin><NewsPage /></RequireAuth>} />
             </Route>

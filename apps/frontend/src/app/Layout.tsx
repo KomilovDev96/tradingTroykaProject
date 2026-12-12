@@ -26,13 +26,14 @@ export function Layout() {
     item('/', t('nav.home')),
     item('/strategies', t('nav.strategies')),
     item('/trades', t('nav.trades')),
+    item('/multi', t('nav.multi')),
     item('/analytics', t('nav.analytics')),
     item('/settings', t('nav.settings')),
   ];
   const navItems = isSuper
     ? [
         { type: 'group' as const, label: t('nav.groupMain'), children: mainItems },
-        { type: 'group' as const, label: t('nav.groupAi'), children: [item('/ai', t('nav.ai')), item('/ai-long', t('nav.aiLong')), item('/news', t('nav.news'))] },
+        { type: 'group' as const, label: t('nav.groupAi'), children: [item('/news', t('nav.news'))] },
         { type: 'group' as const, label: t('nav.groupManage'), children: [item('/admin', t('nav.admin'))] },
       ]
     : mainItems;

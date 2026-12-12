@@ -278,6 +278,14 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     res.json(snapshot(typeof req.query.symbol === 'string' ? req.query.symbol : undefined));
   });
 
+  /** One pair for the multi-chart wall: the engine output and the native candles of one strategy, nothing else. */
+  app.get('/api/pair-view', route(async (req, res) => {
+    const market = marketOf(req.query.symbol);
+    const strategy = String(req.query.strategy ?? 'TROYKA');
+    const runner = strategy === 'TROYKA_H1' ? market.longTermRunner : strategy === 'FIBO_QM' ? market.fiboQmRunner : market.runner;
+    res.json({ symbol: market.instrument.id, output: runner.getLatest(), candles: runner.candleStore.getCandles() });
+  }));
+
   /** Candles for viewing a strategy chart on another timeframe; signals never read these. */
   app.get('/api/candles', route(async (req, res) => {
     const tf = String(req.query.tf ?? '');

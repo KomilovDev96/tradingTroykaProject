@@ -4,12 +4,10 @@ import {
   CrownOutlined,
   FileTextOutlined,
   FundOutlined,
-  RobotOutlined,
   RightOutlined,
   SettingOutlined,
   SwapOutlined,
   TeamOutlined,
-  ThunderboltOutlined,
   ToolOutlined,
 } from '@ant-design/icons';
 import { useBannersQuery } from '../../entities/banner/api/banners';
@@ -35,8 +33,6 @@ const TILES: Tile[] = [
   { to: '/analytics', icon: <BarChartOutlined />, titleKey: 'nav.analytics', descKey: 'home.tile.analytics.desc' },
   { to: '/strategies', icon: <TeamOutlined />, titleKey: 'home.tile.authors', descKey: 'home.tile.authors.desc' },
   { to: '/settings', icon: <SettingOutlined />, titleKey: 'nav.settings', descKey: 'home.tile.settings.desc' },
-  { to: '/ai', icon: <RobotOutlined />, titleKey: 'nav.ai', descKey: 'home.tile.ai.desc', adminOnly: true },
-  { to: '/ai-long', icon: <ThunderboltOutlined />, titleKey: 'nav.aiLong', descKey: 'home.tile.aiLong.desc', adminOnly: true },
   { to: '/news', icon: <FileTextOutlined />, titleKey: 'nav.news', descKey: 'home.tile.news.desc', adminOnly: true },
   { to: '/admin', icon: <ToolOutlined />, titleKey: 'nav.admin', descKey: 'home.tile.admin.desc', adminOnly: true },
 ];

@@ -36,6 +36,10 @@ export interface Projector {
 }
 
 interface TradingChartProps {
+  /** Pair to format prices for; defaults to the pair on screen. */
+  symbol?: string;
+  /** Fixed height in pixels (the multi-chart wall); by default the chart sizes itself. */
+  height?: number;
   candles: Candle[];
   /** Horizontal price lines; null prices are skipped. */
   levels: ChartLevel[];
@@ -114,9 +118,9 @@ export function TradingChart(props: TradingChartProps) {
   // Price scale precision follows the pair on screen (gold 2 decimals, EUR/USD 5).
   const symbol = useMarketStore((s) => s.symbol);
   useEffect(() => {
-    const decimals = priceDecimals(symbol);
+    const decimals = priceDecimals(props.symbol ?? symbol);
     seriesRef.current?.applyOptions({ priceFormat: { type: 'price', precision: decimals, minMove: 1 / 10 ** decimals } });
-  }, [symbol]);
+  }, [symbol, props.symbol]);
 
   // The chart's time axis and crosshair follow the app-wide display timezone (it would show UTC otherwise).
   useEffect(() => {
@@ -223,7 +227,7 @@ export function TradingChart(props: TradingChartProps) {
 
   return (
     <div style={{ position: 'relative' }}>
-      <div ref={containerRef} style={{ width: '100%', height: screens.md ? (props.drawing ? 540 : 420) : props.drawing ? 380 : 300 }} />
+      <div ref={containerRef} style={{ width: '100%', height: props.height ?? (screens.md ? (props.drawing ? 540 : 420) : props.drawing ? 380 : 300) }} />
       {props.drawing && view && view.width > 0 && (
         <svg width={view.width} height={view.height} style={{ position: 'absolute', top: 0, left: 0, zIndex: 2, overflow: 'hidden', pointerEvents: 'none' }}>
           {props.drawing({

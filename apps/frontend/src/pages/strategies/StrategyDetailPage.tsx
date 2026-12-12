@@ -6,6 +6,8 @@ import { findStrategy } from '../../entities/strategy/model/catalog';
 import { strategyColor } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { TABS } from './registry';
+import { AiPage } from '../ai/AiPage';
+import { AiLongPage } from '../ai-long/AiLongPage';
 import { HowItWorks } from './HowItWorks';
 import { useGoldOnly } from '../../widgets/pair-switch/PairSwitch';
 import { StrategySwitch } from '../../widgets/strategy-activation/StrategyActivation';
@@ -21,7 +23,7 @@ export function StrategyDetailPage() {
   const tabParam = params.get('tab');
   const goldOnly = strategy?.id === 'AI' || strategy?.id === 'AI_LONG';
   useGoldOnly(goldOnly);
-  const activeTab = tabParam === 'entries' || tabParam === 'how' ? tabParam : 'analysis';
+  const activeTab = tabParam === 'entries' || tabParam === 'how' || tabParam === 'panel' ? tabParam : 'analysis';
 
   if (!strategy) {
     return (
@@ -77,6 +79,7 @@ export function StrategyDetailPage() {
           items={[
             { key: 'analysis', label: t('strat.tab.analysis'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.analysis.hint')}</Typography.Paragraph><Analysis /></> },
             { key: 'entries', label: t('strat.tab.entries'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.entries.hint')}</Typography.Paragraph><Entries /></> },
+            ...(strategy.id === 'AI' || strategy.id === 'AI_LONG' ? [{ key: 'panel', label: t('strat.tab.panel'), children: strategy.id === 'AI' ? <AiPage /> : <AiLongPage /> }] : []),
             { key: 'how', label: t('strat.tab.how'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.how.hint')}</Typography.Paragraph><HowItWorks strategy={strategy.id} /></> },
           ]}
         />
