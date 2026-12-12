@@ -1937,3 +1937,15 @@ html, body {
 .mh-open, .mh-up { color: var(--pos); }
 .mh-closed { color: var(--label); }
 .mh-down { color: var(--neg); }
+
+.mh-card__label { display: flex; flex-direction: column; gap: 2px; }
+.mh-card__label small { font-size: 12px; color: var(--accent); }
+.mh-cta { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 18px; border: 1px solid rgba(var(--accent-rgb), 0.4); background: rgba(var(--accent-rgb), 0.08); }
+.mh-cta span { color: var(--label); }
+.mh-sub { margin-top: -8px; font-size: 13px; }
+.mh-guide { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; border: 1px solid var(--border); background: var(--card); }
+.mh-guide .mh-title { margin: 0; }
+.mh-guide__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.mh-guide__step { display: flex; gap: 12px; align-items: flex-start; }
+.mh-guide__step small { display: block; color: var(--label); }
+.mh-guide__num { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: rgba(var(--accent-rgb), 0.16); color: var(--accent); }
