@@ -5,6 +5,8 @@ import { useMeQuery } from '../../entities/session/api/session';
 import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import { LONG_TERM, SCALPING, type StrategyId } from '../../entities/strategy/model/types';
 import { useT, type TranslationKey } from '../../shared/i18n';
+import { instrumentName, priceDecimals } from '../../shared/lib/instrument';
+import { PairSwitch } from '../pair-switch/PairSwitch';
 
 const PHASE_COLOR: Record<string, string> = {
   WAITING: 'default',
@@ -26,7 +28,8 @@ const PHASE_COLOR: Record<string, string> = {
  * closes the caller's own: an account without its own position sees ЗАКРЫТО, not the others' BUY/SELL.
  */
 export function MarketHeader({ strategy = SCALPING }: { strategy?: StrategyId } = {}) {
-  const instrument = useMarketStore((s) => s.instrument);
+  const symbol = useMarketStore((s) => s.symbol);
+  const goldOnly = strategy === 'AI' || strategy === 'AI_LONG';
   const output = useMarketStore((s) => s.output);
   const enginePhaseOf = useMarketStore((s) => (strategy === LONG_TERM ? s.longTermOutput : s.output)?.phase);
   const openTrades = useOpenTradesQuery(strategy).data;
@@ -48,11 +51,12 @@ export function MarketHeader({ strategy = SCALPING }: { strategy?: StrategyId } 
         <div>
           <Typography.Text type="secondary">{t('market.market')}</Typography.Text>
           <Typography.Title level={3} style={{ margin: 0 }}>
-            {instrument ?? '—'}
+            {instrumentName(symbol)}
           </Typography.Title>
+          {!goldOnly && <PairSwitch />}
         </div>
 
-        <Statistic title={t('market.currentPrice')} value={output?.currentPrice ?? undefined} precision={2} />
+        <Statistic title={t('market.currentPrice')} value={output?.currentPrice ?? undefined} precision={priceDecimals(symbol)} />
 
         <div>
           <Typography.Text type="secondary">{t('market.status')}</Typography.Text>
