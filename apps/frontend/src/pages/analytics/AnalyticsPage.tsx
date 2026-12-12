@@ -15,7 +15,7 @@ import { KpiRow } from '../../widgets/stats-cards/KpiRow';
 import { SummaryStatCards } from '../../widgets/stats-cards/SummaryStatCards';
 import { ByDirectionStatsCard, DayOfWeekTable, StopLossStatsCard } from '../../widgets/stats-cards/BreakdownStats';
 import { PnlChart, type PnlSeries } from '../../widgets/pnl-chart/PnlChart';
-import { TradeHistoryTable } from '../../widgets/trade-history-table/TradeHistoryTable';
+import { TradeFeed } from '../../widgets/trade-feed/TradeFeed';
 import { AnalyticsFilterBar } from '../../widgets/analytics-filters/AnalyticsFilterBar';
 import { useAnalyticsFilters } from '../../features/analytics-filters/model/useAnalyticsFilters';
 import { useT } from '../../shared/i18n';
@@ -55,8 +55,6 @@ export function AnalyticsPage() {
 
       <div className={`af-content${busy ? ' af-content--busy' : ''}`} aria-busy={busy}>
         <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-          {aiSelected && <AiStatsCard stats={aiStats.data} loading={aiStats.isLoading} trades={summary.data?.trades ?? 0} net={summary.data?.net ?? 0} />}
-          <KpiRow stats={summary.data} curve={pnlCurve.data} loading={loading} />
           {empty ? (
             <Card className="af-empty">
               <Empty
@@ -72,12 +70,17 @@ export function AnalyticsPage() {
             </Card>
           ) : (
             <>
+              <TradeFeed title={t('af.history')} filters={{ from, to, strategies: apiStrategies, closedOnly: true }} />
+              <h2 className="home-heading" style={{ margin: '8px 0 0' }}>
+                {t('feed.stats')}
+              </h2>
+              {aiSelected && <AiStatsCard stats={aiStats.data} loading={aiStats.isLoading} trades={summary.data?.trades ?? 0} net={summary.data?.net ?? 0} />}
+              <KpiRow stats={summary.data} curve={pnlCurve.data} loading={loading} />
               <PnlChart data={pnlCurve.data} series={series} loading={loading || pnlCurve.isLoading} height={300} />
               <SummaryStatCards title={t('stats.title')} stats={summary.data} loading={loading} />
               <ByDirectionStatsCard stats={byDirection.data} loading={byDirection.isLoading} />
               <StopLossStatsCard stats={stopLoss.data} loading={stopLoss.isLoading} />
               <DayOfWeekTable data={byDay.data} loading={byDay.isLoading} />
-              <TradeHistoryTable title={t('af.history')} fixedFilters={{ from, to, strategies: apiStrategies, closedOnly: true }} />
             </>
           )}
         </Space>

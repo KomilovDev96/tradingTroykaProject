@@ -1830,3 +1830,54 @@ html, body {
   gap: 16px;
   align-items: start;
 }
+
+/* ---------- Trade feed (analytics): closed trades as readable cards, newest first ---------- */
+.feed { display: flex; flex-direction: column; gap: 16px; }
+.feed-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.feed-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 16px 20px; border-radius: 16px; border: 1px solid var(--border); background: var(--card);
+}
+.feed-summary__text { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; color: var(--label); }
+.feed-summary__net { font-size: 32px; font-weight: 700; line-height: 1.1; }
+.feed-summary__net small { font-size: 14px; font-weight: 500; color: var(--label); }
+.feed-legend { margin: -6px 0 0; font-size: 13px; color: var(--label); }
+.feed-day { display: flex; flex-direction: column; gap: 10px; }
+.feed-day__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 8px 0 0; font-size: 16px; font-weight: 700; color: #fff; }
+.feed-day__meta { font-size: 13px; font-weight: 500; color: var(--label); }
+.feed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 14px; }
+.feed-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 16px 18px;
+  border-radius: 14px; border: 1px solid var(--border); border-inline-start: 4px solid var(--border-strong);
+  background: var(--card);
+}
+.feed-card--pos { border-inline-start-color: var(--pos); }
+.feed-card--neg { border-inline-start-color: var(--neg); }
+.feed-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.feed-card__strategy { font-size: 13px; font-weight: 600; text-align: right; }
+.feed-dir { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; padding: 3px 10px; border-radius: 999px; }
+.feed-dir--buy { color: var(--pos); background: color-mix(in srgb, var(--pos) 14%, transparent); }
+.feed-dir--sell { color: var(--neg); background: color-mix(in srgb, var(--neg) 14%, transparent); }
+.feed-card__result { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.feed-pnl { font-size: 30px; font-weight: 700; line-height: 1.1; }
+.feed-pnl__unit { margin-inline-start: 6px; font-size: 14px; font-weight: 500; color: var(--label); }
+.feed-pnl--pos, b.feed-pnl--pos { color: var(--pos); }
+.feed-pnl--neg, b.feed-pnl--neg { color: var(--neg); }
+.feed-card__outcome { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.feed-pill { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; color: var(--label); background: var(--pill-bg); }
+.feed-pill--pos { color: var(--pos); background: color-mix(in srgb, var(--pos) 14%, transparent); }
+.feed-pill--neg { color: var(--neg); background: color-mix(in srgb, var(--neg) 14%, transparent); }
+.feed-card__note { font-size: 12px; color: var(--label); }
+.feed-prices { display: flex; align-items: center; gap: 14px; margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--bg, #050b1a) 55%, transparent); }
+.feed-prices dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--label); }
+.feed-prices dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; }
+.feed-prices__arrow { color: var(--label); }
+.feed-prices__stop { margin-inline-start: auto; text-align: right; }
+.feed-prices__stop dd { color: var(--label); font-weight: 500; }
+.feed-card__foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--label); }
+.feed-more { display: flex; justify-content: center; padding-top: 4px; }
+@media (max-width: 575px) {
+  .feed-summary { padding: 14px; }
+  .feed-summary__net { font-size: 28px; }
+  .feed-pnl { font-size: 26px; }
+}
