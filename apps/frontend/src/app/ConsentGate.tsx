@@ -1,9 +1,13 @@
-import { Alert, Button, Checkbox, Typography } from 'antd';
+import { CheckCircleFilled, GiftOutlined, LockOutlined, SafetyCertificateOutlined, WarningOutlined } from '@ant-design/icons';
+import { Alert, Button, Checkbox } from 'antd';
 import { useState, type ReactNode } from 'react';
 import { useAcceptTerms, useLogout, useMeQuery } from '../entities/session/api/session';
 import { LanguageSelect } from '../features/switch-language/ui/LanguageSelect';
 import { useLanguageStore, useT } from '../shared/i18n';
 import { LEGAL, TERMS_VERSION } from '../shared/legal/terms';
+
+/** One icon per summary line (free, risk, data we keep, data we never share). */
+const SUMMARY_ICONS = [GiftOutlined, WarningOutlined, LockOutlined, SafetyCertificateOutlined];
 
 /** Nobody gets into the app until the current terms are accepted (old accounts and Telegram-created ones included). */
 export function ConsentGate({ children }: { children: ReactNode }) {
@@ -18,36 +22,52 @@ export function ConsentGate({ children }: { children: ReactNode }) {
   const doc = LEGAL[language];
 
   return (
-    <div style={{ maxWidth: 520, margin: '0 auto', padding: '24px 16px 40px' }}>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+    <div className="consent">
+      <div className="consent__glow" aria-hidden />
+      <div className="consent__corner">
         <LanguageSelect />
       </div>
-      <Typography.Title level={3} style={{ marginTop: 0 }}>
-        {t('terms.gateTitle')}
-      </Typography.Title>
-      <Typography.Paragraph>{t('terms.gateLead')}</Typography.Paragraph>
-      <ul style={{ paddingLeft: 20 }}>
-        {doc.summary.map((line) => (
-          <li key={line} style={{ marginBottom: 8 }}>
-            {line}
-          </li>
-        ))}
-      </ul>
-      <Typography.Paragraph>
-        <a href="/terms" target="_blank" rel="noopener noreferrer">
-          {t('terms.readFull')}
+      <div className="consent__card">
+        <div className="consent__brand" role="img" aria-label={t('app.name')}>
+          <img src="/brand/vantora-icon.png" alt="" />
+          <span>
+            VANTORA<b>FX</b>
+          </span>
+        </div>
+        <h1 className="consent__title">{t('terms.gateTitle')}</h1>
+        <p className="consent__lead">{t('terms.gateLead')}</p>
+
+        <ul className="consent__list">
+          {doc.summary.map((line, i) => {
+            const Icon = SUMMARY_ICONS[i] ?? CheckCircleFilled;
+            return (
+              <li key={line} className={i === 1 ? 'consent__item consent__item--warn' : 'consent__item'}>
+                <span className="consent__icon">
+                  <Icon />
+                </span>
+                <span>{line}</span>
+              </li>
+            );
+          })}
+        </ul>
+
+        <a className="consent__full" href="/terms" target="_blank" rel="noopener noreferrer">
+          {t('terms.readFull')} →
         </a>
-      </Typography.Paragraph>
-      <Checkbox checked={checked} onChange={(e) => setChecked(e.target.checked)} style={{ marginBottom: 16 }}>
-        {t('terms.agree')}
-      </Checkbox>
-      {accept.isError && <Alert type="error" showIcon title={t('error.TERMS_REQUIRED')} style={{ marginBottom: 12 }} />}
-      <Button type="primary" block size="large" disabled={!checked} loading={accept.isPending} onClick={() => accept.mutate()}>
-        {t('terms.accept')}
-      </Button>
-      <Button type="link" block style={{ marginTop: 8 }} onClick={() => logout.mutate()}>
-        {t('terms.decline')}
-      </Button>
+
+        <label className={checked ? 'consent__agree consent__agree--on' : 'consent__agree'}>
+          <Checkbox checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+          <span>{t('terms.agree')}</span>
+        </label>
+
+        {accept.isError && <Alert type="error" showIcon title={t('error.TERMS_REQUIRED')} style={{ marginBottom: 12 }} />}
+        <Button type="primary" block size="large" disabled={!checked} loading={accept.isPending} onClick={() => accept.mutate()}>
+          {t('terms.accept')}
+        </Button>
+        <Button type="text" block style={{ marginTop: 6 }} onClick={() => logout.mutate()}>
+          {t('terms.decline')}
+        </Button>
+      </div>
     </div>
   );
 }
