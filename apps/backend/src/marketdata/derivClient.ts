@@ -21,47 +21,73 @@ export interface PriceTick {
 
 interface DerivMessage {
   req_id?: number;
-  error?: { message: string };
+  error?: { message: string; code?: string };
   tick?: { epoch: number; quote: number; symbol: string };
   candles?: Array<{ epoch: number; open: number; high: number; low: number; close: number }>;
-  time?: number;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const RECONNECT_BASE_MS = 2000;
+const RECONNECT_MAX_MS = 60_000;
+/** A closed market refuses the subscription; asking again every few seconds would only spam Deriv. */
+const CLOSED_RETRY_MS = 60_000;
+const SUBSCRIBE_RETRY_MS = 10_000;
+/** Gap between history requests: many pairs starting at once must not hit Deriv's rate limit (HTTP 429). */
+const HISTORY_GAP_MS = 150;
+
+interface Stream {
+  onTick: (tick: PriceTick) => void;
+  /** (Re)subscribes this stream's symbol on the current connection. */
+  subscribe: () => void;
 }
 
 /**
- * Deriv's public market-data WebSocket (https://developers.deriv.com/docs/options/ws-public/):
- * no auth, no API key, no account — verified live during development (see README). Used for
- * BOTH one-off REST-style requests (candle history) and the persistent tick subscription.
+ * ONE WebSocket to Deriv's public market-data API (https://developers.deriv.com/docs/options/ws-public/) shared by every
+ * pair: candle history requests and all tick subscriptions go through it. One connection per pair (plus one per request)
+ * made Deriv answer 429 as soon as a dozen pairs were switched on. Reconnects back off, and every stream resubscribes itself.
  */
-class DerivConnection {
-  private ws: WebSocket;
+class DerivHub {
+  private ws: WebSocket | null = null;
+  private opening: Promise<void> | null = null;
   private sequence = 0;
   private pending = new Map<number, { resolve: (msg: DerivMessage) => void; reject: (err: Error) => void; timer: ReturnType<typeof setTimeout> }>();
-  private ready: Promise<void>;
-  onTick: ((tick: PriceTick, symbol: string) => void) | null = null;
-  onClose: (() => void) | null = null;
+  private streams = new Map<string, Stream>();
+  private subscribed = new Set<string>();
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private failures = 0;
+  private historyQueue: Promise<unknown> = Promise.resolve();
 
-  constructor() {
-    this.ws = new WebSocket(WS_URL);
-    this.ready = new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Timed out connecting to Deriv')), REQUEST_TIMEOUT_MS);
-      this.ws.once('open', () => {
+  private open(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket(WS_URL);
+      const timeout = setTimeout(() => {
+        ws.terminate();
+        reject(new Error('Timed out connecting to Deriv'));
+      }, REQUEST_TIMEOUT_MS);
+      ws.on('error', () => undefined); // failures surface through 'close' / the open promise
+      ws.once('open', () => {
         clearTimeout(timeout);
+        this.ws = ws;
+        this.failures = 0;
+        this.attach(ws);
         resolve();
       });
-      this.ws.once('error', (err) => {
+      ws.once('error', (err) => {
         clearTimeout(timeout);
         reject(err instanceof Error ? err : new Error(String(err)));
       });
     });
+  }
 
-    this.ws.on('message', (raw) => {
+  private attach(ws: WebSocket) {
+    ws.on('message', (raw) => {
       let msg: DerivMessage;
       try {
         msg = JSON.parse(raw.toString());
       } catch {
         return;
       }
-
       if (msg.req_id && this.pending.has(msg.req_id)) {
         const p = this.pending.get(msg.req_id)!;
         clearTimeout(p.timer);
@@ -69,121 +95,127 @@ class DerivConnection {
         if (msg.error) p.reject(new Error(msg.error.message));
         else p.resolve(msg);
       }
-
       if (msg.tick && Number.isFinite(msg.tick.quote) && msg.tick.quote > 0 && Number.isFinite(msg.tick.epoch)) {
-        this.onTick?.({ time: msg.tick.epoch * 1000, price: msg.tick.quote }, msg.tick.symbol);
+        this.streams.get(msg.tick.symbol)?.onTick({ time: msg.tick.epoch * 1000, price: msg.tick.quote });
       }
     });
-
-    this.ws.once('close', () => this.onClose?.());
-  }
-
-  async connect() {
-    await this.ready;
-  }
-
-  request(payload: Record<string, unknown>): Promise<DerivMessage> {
-    return new Promise((resolve, reject) => {
-      if (this.ws.readyState !== this.ws.OPEN) {
-        reject(new Error('Deriv WebSocket is not open'));
-        return;
+    ws.once('close', () => {
+      if (this.ws !== ws) return;
+      this.ws = null;
+      this.subscribed.clear();
+      if (this.pingTimer) clearInterval(this.pingTimer);
+      this.pingTimer = null;
+      for (const p of this.pending.values()) {
+        clearTimeout(p.timer);
+        p.reject(new Error('Connection closed'));
       }
+      this.pending.clear();
+      this.scheduleReconnect();
+    });
+    // Deriv closes idle sockets.
+    this.pingTimer = setInterval(() => {
+      this.send({ ping: 1 }).catch(() => ws.terminate());
+    }, PING_INTERVAL_MS);
+    for (const stream of this.streams.values()) stream.subscribe();
+  }
+
+  private scheduleReconnect() {
+    if (this.reconnectTimer || this.streams.size === 0) return;
+    const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** this.failures) + Math.random() * 1000;
+    this.failures += 1;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.ensureOpen().catch(() => this.scheduleReconnect());
+    }, delay);
+  }
+
+  /** The open socket, connecting first when needed (one attempt at a time for all callers). */
+  private async ensureOpen(): Promise<WebSocket> {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) return this.ws;
+    if (!this.opening) this.opening = this.open().finally(() => (this.opening = null));
+    await this.opening;
+    return this.ws!;
+  }
+
+  private async send(payload: Record<string, unknown>): Promise<DerivMessage> {
+    const ws = await this.ensureOpen();
+    return new Promise((resolve, reject) => {
       const req_id = ++this.sequence;
       const timer = setTimeout(() => {
         this.pending.delete(req_id);
         reject(new Error('Deriv did not respond in time'));
       }, REQUEST_TIMEOUT_MS);
       this.pending.set(req_id, { resolve, reject, timer });
-      this.ws.send(JSON.stringify({ ...payload, req_id }));
+      ws.send(JSON.stringify({ ...payload, req_id }));
     });
   }
 
-  close() {
-    for (const p of this.pending.values()) {
-      clearTimeout(p.timer);
-      p.reject(new Error('Connection closed'));
+  fetchCandles(symbol: string, granularitySeconds: number, count: number): Promise<RemoteCandle[]> {
+    const run = async () => {
+      const msg = await this.send({ ticks_history: symbol, end: 'latest', count, style: 'candles', granularity: granularitySeconds });
+      if (!msg.candles?.length) throw new Error(`Deriv returned no candle history for ${symbol}`);
+      return msg.candles.map((c) => ({ time: c.epoch * 1000, open: c.open, high: c.high, low: c.low, close: c.close, volume: 0, complete: true }));
+    };
+    const result = this.historyQueue.then(run, run);
+    this.historyQueue = result.catch(() => undefined).then(() => sleep(HISTORY_GAP_MS));
+    return result;
+  }
+
+  private subscribing = new Set<string>();
+
+  async subscribe(symbol: string) {
+    if (this.subscribed.has(symbol) || this.subscribing.has(symbol)) return;
+    this.subscribing.add(symbol);
+    try {
+      await this.send({ ticks: symbol, subscribe: 1 });
+      this.subscribed.add(symbol);
+    } finally {
+      this.subscribing.delete(symbol);
     }
-    this.pending.clear();
-    this.ws.close();
+  }
+
+  addStream(symbol: string, stream: Stream) {
+    this.streams.set(symbol, stream);
+  }
+
+  /** The subscription itself stays (cheap, and a pair switched on again reuses it); ticks of a removed stream are ignored. */
+  removeStream(symbol: string) {
+    this.streams.delete(symbol);
   }
 }
 
-/** One-off historical candle fetch — opens a connection, requests, closes. */
-export async function fetchCandles(symbol: string, granularitySeconds: number, count: number): Promise<RemoteCandle[]> {
-  const conn = new DerivConnection();
-  try {
-    await conn.connect();
-    const timeMsg = await conn.request({ time: 1 });
-    if (!timeMsg.time) throw new Error('Deriv did not return server time');
+const hub = new DerivHub();
 
-    const historyMsg = await conn.request({
-      ticks_history: symbol,
-      end: timeMsg.time,
-      count,
-      style: 'candles',
-      granularity: granularitySeconds,
-    });
-    if (!historyMsg.candles?.length) throw new Error(`Deriv returned no candle history for ${symbol}`);
-
-    return historyMsg.candles.map((c) => ({
-      time: c.epoch * 1000,
-      open: c.open,
-      high: c.high,
-      low: c.low,
-      close: c.close,
-      volume: 0,
-      complete: true,
-    }));
-  } finally {
-    conn.close();
-  }
+/** One-off historical candle fetch (queued on the shared connection). */
+export function fetchCandles(symbol: string, granularitySeconds: number, count: number): Promise<RemoteCandle[]> {
+  return hub.fetchCandles(symbol, granularitySeconds, count);
 }
 
 /**
- * Persistent tick subscription with reconnect + a 20s ping (Deriv closes idle sockets).
- * Returns an abort function. This is the "real-time" feed — a genuine wss:// push stream.
+ * Live ticks of one symbol over the shared connection; resubscribes after every reconnect and keeps retrying
+ * (slowly while the market is closed). Returns an abort function.
  */
 export function streamPrices(symbol: string, onTick: (tick: PriceTick) => void, onError: (err: Error) => void): () => void {
   let aborted = false;
-  let conn: DerivConnection | null = null;
-  let pingTimer: ReturnType<typeof setInterval> | null = null;
-  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const start = async () => {
+  const subscribe = () => {
     if (aborted) return;
-    try {
-      conn = new DerivConnection();
-      conn.onTick = (tick, tickSymbol) => {
-        if (tickSymbol === symbol) onTick(tick);
-      };
-      await conn.connect();
-      await conn.request({ ticks: symbol, subscribe: 1 });
-
-      pingTimer = setInterval(() => {
-        conn?.request({ ping: 1 }).catch(() => {
-          conn?.close();
-        });
-      }, PING_INTERVAL_MS);
-
-      conn.onClose = () => {
-        if (pingTimer) clearInterval(pingTimer);
-        if (!aborted) {
-          onError(new Error('Deriv stream disconnected — reconnecting'));
-          reconnectTimer = setTimeout(start, 2000);
-        }
-      };
-    } catch (err) {
-      onError(err instanceof Error ? err : new Error(String(err)));
-      if (!aborted) reconnectTimer = setTimeout(start, 3000);
-    }
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = null;
+    hub.subscribe(symbol).catch((err) => {
+      const error = err instanceof Error ? err : new Error(String(err));
+      onError(error);
+      if (!aborted) retryTimer = setTimeout(subscribe, /closed/i.test(error.message) ? CLOSED_RETRY_MS : SUBSCRIBE_RETRY_MS);
+    });
   };
 
-  start();
+  hub.addStream(symbol, { onTick, subscribe });
+  subscribe();
 
   return () => {
     aborted = true;
-    if (pingTimer) clearInterval(pingTimer);
-    if (reconnectTimer) clearTimeout(reconnectTimer);
-    conn?.close();
+    if (retryTimer) clearTimeout(retryTimer);
+    hub.removeStream(symbol);
   };
 }
