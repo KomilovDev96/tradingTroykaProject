@@ -5,11 +5,18 @@ import { useLogout, useMeQuery } from '../entities/session/api/session';
 import { useMarketSocket } from '../features/market-data/model/useMarketSocket';
 import { LanguageSelect } from '../features/switch-language/ui/LanguageSelect';
 import { useT } from '../shared/i18n';
+import { isMiniApp } from '../shared/telegram/miniApp';
+import { MiniLayout } from './MiniLayout';
 import { useValidPair } from '../widgets/pair-switch/PairSwitch';
 
 const SIDEBAR_WIDTH = 230;
 
+/** Inside Telegram the app is a Mini App with its own shell; everywhere else it is the site. */
 export function Layout() {
+  return isMiniApp() ? <MiniLayout /> : <SiteLayout />;
+}
+
+function SiteLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const screens = Grid.useBreakpoint();

@@ -12,6 +12,12 @@ interface TelegramWebApp {
   ready(): void;
   expand(): void;
   onEvent?(event: string, handler: () => void): void;
+  setHeaderColor?(color: string): void;
+  setBackgroundColor?(color: string): void;
+  setBottomBarColor?(color: string): void;
+  disableVerticalSwipes?(): void;
+  BackButton?: { show(): void; hide(): void; onClick(handler: () => void): void; offClick(handler: () => void): void };
+  HapticFeedback?: { selectionChanged(): void };
 }
 
 declare global {
@@ -19,6 +25,20 @@ declare global {
     Telegram?: { WebApp?: TelegramWebApp };
   }
 }
+
+/** Inside Telegram, or a normal browser opened with ?mini=1 (to try the Mini App layout; remembered for the tab). */
+export function isMiniApp(): boolean {
+  if (window.Telegram?.WebApp?.initData) return true;
+  try {
+    if (new URLSearchParams(window.location.search).get('mini') === '1') sessionStorage.setItem('bkx.mini', '1');
+    return sessionStorage.getItem('bkx.mini') === '1';
+  } catch {
+    return false;
+  }
+}
+
+export const telegramBackButton = () => window.Telegram?.WebApp?.BackButton ?? null;
+export const telegramTap = () => window.Telegram?.WebApp?.HapticFeedback?.selectionChanged();
 
 /** Only set when the page is opened inside Telegram (the script itself is loaded for everyone, see index.html). */
 export function getTelegramInitData(): string | null {
@@ -38,6 +58,11 @@ export function initTelegramMiniApp() {
 
   app.ready();
   app.expand();
+  // Match Telegram's own bars to the app and keep a downward swipe from closing it while scrolling charts.
+  app.setHeaderColor?.('#050b1a');
+  app.setBackgroundColor?.('#050b1a');
+  app.setBottomBarColor?.('#0b1426');
+  app.disableVerticalSwipes?.();
 
   // Safe areas: notch / Telegram's own header in fullscreen mode. env() covers the notch, the vars cover Telegram's UI.
   const style = document.createElement('style');

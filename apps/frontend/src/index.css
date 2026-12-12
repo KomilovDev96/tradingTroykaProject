@@ -1906,3 +1906,14 @@ html, body {
 .mc-card__market { margin-bottom: 8px; }
 .mc-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .mc-root--full { position: fixed; inset: 0; z-index: 1000; overflow: auto; background: var(--bg); padding: 12px 16px; max-width: none; margin: 0; }
+
+/* Telegram Mini App shell */
+.mini-shell { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
+.mini-head { display: flex; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--card); position: sticky; top: 0; z-index: 20; }
+.mini-main { flex: 1; padding-bottom: 78px; }
+.mini-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--card); border-top: 1px solid var(--border); padding-bottom: max(6px, env(safe-area-inset-bottom), var(--tg-safe-bottom, 0px)); }
+.mini-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 4px; color: var(--label); font-size: 11px; background: none; border: 0; cursor: pointer; text-decoration: none; }
+.mini-tab .anticon { font-size: 20px; }
+.mini-tab--on { color: var(--accent); }
+.mini-more { display: flex; flex-direction: column; gap: 10px; }
+.mini-more__link { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; color: inherit; font-weight: 600; }
