@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { Badge, Card, Select, Space, Statistic, Typography } from 'antd';
 import { useMarketStore } from '../../entities/market/model/store';
 import { TIMEZONE_OPTIONS } from '../../shared/lib/time';
@@ -6,6 +7,8 @@ import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import { LONG_TERM, SCALPING, type StrategyId } from '../../entities/strategy/model/types';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { instrumentName, priceDecimals } from '../../shared/lib/instrument';
+import { getJson } from '../../shared/api/httpClient';
+import { MarketStatus, type MarketInfo } from '../market-closed/MarketStatus';
 import { PairSwitch } from '../pair-switch/PairSwitch';
 
 const PHASE_COLOR: Record<string, string> = {
@@ -31,6 +34,15 @@ export function MarketHeader({ strategy = SCALPING }: { strategy?: StrategyId } 
   const symbol = useMarketStore((s) => s.symbol);
   const goldOnly = strategy === 'AI' || strategy === 'AI_LONG';
   const output = useMarketStore((s) => s.output);
+  const lastClose = useMarketStore((s) => s.candles.at(-1)?.close ?? null);
+  // Is the pair trading right now? The price feed decides; a closed market also tells when it opens.
+  const marketQuery = useQuery({
+    queryKey: ['pair-market', symbol, strategy],
+    queryFn: () => getJson<{ market: MarketInfo }>('/api/pair-view', { symbol, strategy }),
+    refetchInterval: 15_000,
+  });
+  const market = marketQuery.data?.market;
+  const closed = market !== undefined && !market.open;
   const enginePhaseOf = useMarketStore((s) => (strategy === LONG_TERM ? s.longTermOutput : s.output)?.phase);
   const openTrades = useOpenTradesQuery(strategy).data;
   const connectionStatus = useMarketStore((s) => s.connectionStatus);
@@ -56,12 +68,16 @@ export function MarketHeader({ strategy = SCALPING }: { strategy?: StrategyId } 
           {!goldOnly && <PairSwitch />}
         </div>
 
-        <Statistic title={t('market.currentPrice')} value={output?.currentPrice ?? undefined} precision={priceDecimals(symbol)} />
+        <Statistic title={t('market.currentPrice')} value={output?.currentPrice ?? lastClose ?? undefined} precision={priceDecimals(symbol)} />
 
         <div>
           <Typography.Text type="secondary">{t('market.status')}</Typography.Text>
           <div>
-            <Badge status={PHASE_COLOR[phase] as any} text={<Typography.Text strong>{t(`phase.${phase}` as TranslationKey)}</Typography.Text>} />
+            {closed ? (
+              <MarketStatus market={market} />
+            ) : (
+              <Badge status={PHASE_COLOR[phase] as any} text={<Typography.Text strong>{t(`phase.${phase}` as TranslationKey)}</Typography.Text>} />
+            )}
           </div>
         </div>
 

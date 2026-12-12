@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Alert, Button, Segmented, Select, Space, Spin, Tag, Typography } from 'antd';
 import { CloseOutlined, HolderOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
@@ -6,10 +6,9 @@ import { useInstrumentsQuery } from '../../entities/instrument/api/instruments';
 import { useOpenTradesQuery, useTradesQuery } from '../../entities/trade/api/queries';
 import { FIBO_QM, LONG_TERM, SCALPING, strategyNameKey, type Candle, type StrategyId } from '../../entities/strategy/model/types';
 import { getJson } from '../../shared/api/httpClient';
-import { useMarketStore } from '../../entities/market/model/store';
-import { formatTime } from '../../shared/lib/time';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { pointsText, priceText } from '../../shared/lib/instrument';
+import { MarketStatus, type MarketInfo } from '../market-closed/MarketStatus';
 import { markersFrom, tradeMarkers } from '../trading-chart/tradeMarkers';
 import { TradingChart, type ChartLevel } from '../trading-chart/TradingChart';
 
@@ -34,34 +33,7 @@ export const SIZE_HEIGHT: Record<Size, number> = { s: 260, m: 340, l: 480 };
 /** How many grid columns a card takes (the wall is a 4-column grid on wide screens). */
 export const SIZE_SPAN: Record<Size, number> = { s: 1, m: 2, l: 4 };
 
-type PairView = { output: { currentPrice: number; phase: string } | null; market: { open: boolean; reopensAt: number | null } };
-
-/** «Рынок открыт» / «Рынок закрыт · откроется 01:00, через 5 ч 20 мин» — the countdown ticks on its own. */
-function MarketStatus({ market }: { market: PairView['market'] }) {
-  const t = useT();
-  const timezone = useMarketStore((s) => s.timezone);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  if (market.open) return <Tag color="success" style={{ margin: 0 }}>{t('multi.market.open')}</Tag>;
-  const left = market.reopensAt !== null ? Math.max(0, market.reopensAt - now) : null;
-  const hours = left === null ? 0 : Math.floor(left / 3_600_000);
-  const minutes = left === null ? 0 : Math.floor((left % 3_600_000) / 60_000);
-  return (
-    <Space size={6} wrap>
-      <Tag color="error" style={{ margin: 0 }}>{t('multi.market.closed')}</Tag>
-      {market.reopensAt !== null && left !== null ? (
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {t('multi.market.opens', { time: formatTime(market.reopensAt, timezone, 'DD.MM HH:mm'), left: t('multi.market.left', { h: hours, m: minutes }) })}
-        </Typography.Text>
-      ) : (
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('multi.market.noQuotes')}</Typography.Text>
-      )}
-    </Space>
-  );
-}
+type PairView = { output: { currentPrice: number; phase: string } | null; market: MarketInfo };
 
 interface Props {
   card: ChartCardState;
