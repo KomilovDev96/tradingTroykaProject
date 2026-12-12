@@ -534,6 +534,7 @@ export const uzLatn: Dictionary = {
   'error.INSTRUMENT_HAS_OPEN_TRADES': "Juftlikni oʻchirib boʻlmaydi: u boʻyicha ochiq pozitsiyalar bor",
   'nav.multi': "Multi-grafik",
   'multi.hint': "Bir nechta grafik birdaniga: har qanday yoqilgan juftlik, taymfreym va oʻlcham (S, M, L). Grafik ustida strategiya signallarini koʻrsatish mumkin. Strategiyani oʻz sahifasida yoqish/oʻchirish mumkin: kalit barcha juftliklar uchun umumiy.",
+  'multi.drag': "Joyini almashtirish uchun sudrang",
   'multi.add': "Grafik qoʻshish",
   'multi.remove': "Grafikni olib tashlash",
   'multi.empty': "Hozircha grafiklar yoʻq",

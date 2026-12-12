@@ -44,6 +44,20 @@ export function MultiChartPage() {
 
   const live = (instruments ?? []).filter((x) => x.enabled && x.live);
   // A new chart prefers a pair that is not on the wall yet, but any pair may repeat (e.g. gold on two timeframes).
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const drop = (targetId: string) => {
+    const from = cards.findIndex((x) => x.id === dragId);
+    const to = cards.findIndex((x) => x.id === targetId);
+    if (from >= 0 && to >= 0 && from !== to) {
+      const next = [...cards];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      setCards(next);
+    }
+    setDragId(null);
+    setOverId(null);
+  };
   const add = () => {
     const onWall = new Set(cards.map((c) => c.symbol));
     const pick = live.find((x) => !onWall.has(x.id)) ?? live[0];
@@ -56,11 +70,19 @@ export function MultiChartPage() {
       <Typography.Paragraph type="secondary">{t('multi.hint')}</Typography.Paragraph>
       <div className="mc-wall">
         {cards.map((c) => (
-          <div key={c.id} style={{ gridColumn: `span ${SIZE_SPAN[c.size]}` }} className={`mc-slot mc-slot--${c.size}`}>
+          <div
+            key={c.id}
+            style={{ gridColumn: `span ${SIZE_SPAN[c.size]}` }}
+            className={`mc-slot mc-slot--${c.size}${dragId === c.id ? ' mc-slot--drag' : ''}${overId === c.id && dragId !== c.id ? ' mc-slot--over' : ''}`}
+            onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverId(c.id); } }}
+            onDrop={(e) => { e.preventDefault(); drop(c.id); }}
+          >
             <MultiChartCard
               card={c}
               onChange={(next) => setCards(cards.map((x) => (x.id === c.id ? next : x)))}
               onRemove={() => setCards(cards.filter((x) => x.id !== c.id))}
+              onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.id); setDragId(c.id); }}
+              onDragEnd={() => { setDragId(null); setOverId(null); }}
             />
           </div>
         ))}

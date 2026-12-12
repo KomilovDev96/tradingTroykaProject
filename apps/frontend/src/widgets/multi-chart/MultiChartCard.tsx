@@ -1,5 +1,5 @@
 import { Alert, Button, Segmented, Select, Space, Spin, Tag, Typography } from 'antd';
-import { CloseOutlined } from '@ant-design/icons';
+import { CloseOutlined, HolderOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useInstrumentsQuery } from '../../entities/instrument/api/instruments';
 import { useOpenTradesQuery } from '../../entities/trade/api/queries';
@@ -33,10 +33,13 @@ interface Props {
   card: ChartCardState;
   onChange: (card: ChartCardState) => void;
   onRemove: () => void;
+  /** Drag-to-reorder: the grip in the header starts the drag. */
+  onDragStart?: (event: React.DragEvent) => void;
+  onDragEnd?: () => void;
 }
 
 /** One universal chart: any switched-on pair, any timeframe, optionally with a strategy's signals on top. */
-export function MultiChartCard({ card, onChange, onRemove }: Props) {
+export function MultiChartCard({ card, onChange, onRemove, onDragStart, onDragEnd }: Props) {
   const t = useT();
   const instruments = (useInstrumentsQuery().data ?? []).filter((x) => x.enabled);
   const strategy = card.strategy === 'NONE' ? null : card.strategy;
@@ -68,6 +71,9 @@ export function MultiChartCard({ card, onChange, onRemove }: Props) {
   return (
     <div className="mc-card">
       <div className="mc-card__head">
+        <span className="mc-card__grip" draggable onDragStart={onDragStart} onDragEnd={onDragEnd} title={t('multi.drag')}>
+          <HolderOutlined />
+        </span>
         <Select
           size="small"
           value={card.symbol}
