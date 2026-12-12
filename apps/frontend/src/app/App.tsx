@@ -13,6 +13,7 @@ import { LongTermPage } from '../pages/long-term/LongTermPage';
 import { TradesPage } from '../pages/trades/TradesPage';
 import { AnalyticsPage } from '../pages/analytics/AnalyticsPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
+import { TermsPage } from '../pages/terms/TermsPage';
 import { LoginPage } from '../pages/login/LoginPage';
 import { RegisterPage } from '../pages/register/RegisterPage';
 import { NewsPage } from '../pages/news/NewsPage';
@@ -46,6 +47,7 @@ export default function App() {
         <AntApp>
         <BrowserRouter>
           <Routes>
+            <Route path="/terms" element={<TermsPage />} />
             <Route path="/login" element={<RequireAuth guestOnly><LoginPage /></RequireAuth>} />
             <Route path="/register" element={<RequireAuth guestOnly><RegisterPage /></RequireAuth>} />
             <Route element={<RequireAuth><Layout /></RequireAuth>}>

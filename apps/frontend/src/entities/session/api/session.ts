@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, getJson, postJson } from '../../../shared/api/httpClient';
 import { getTelegramInitData } from '../../../shared/telegram/miniApp';
+import { TERMS_VERSION } from '../../../shared/legal/terms';
 
 export interface Account {
   id: string;
@@ -11,6 +12,8 @@ export interface Account {
   role: 'USER' | 'SUPERADMIN';
   /** «Остановить анализ» is per account: while paused it gets no new positions. */
   analysisPaused: boolean;
+  /** Version of the terms this account accepted; anything but the current version means the consent screen. */
+  termsVersion: string | null;
 }
 
 /** Where an account lands after signing in: everyone starts on the home page (the super admin's panel is one tile away). */
@@ -60,7 +63,16 @@ export function useRegister() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: { name: string; login: string; email?: string; phone: string; password: string }) =>
-      postJson<{ account: Account }>('/api/auth/register', input),
+      postJson<{ account: Account }>('/api/auth/register', { ...input, acceptTerms: true }),
+    onSuccess: ({ account }) => queryClient.setQueryData(ME_QUERY_KEY, account),
+  });
+}
+
+/** Accepting the current terms (old accounts and Telegram-created ones see this once before the app opens). */
+export function useAcceptTerms() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => postJson<{ account: Account }>('/api/auth/consent', { version: TERMS_VERSION }),
     onSuccess: ({ account }) => queryClient.setQueryData(ME_QUERY_KEY, account),
   });
 }

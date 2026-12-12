@@ -32,11 +32,13 @@ import { hashPassword, verifyPassword } from './auth/password';
 import { AttemptLimiter } from './auth/rateLimit';
 import { CHART_TIMEFRAMES, chartCandles } from './marketdata/candleCache';
 import { authenticate, clearSessionCookie, readCookie, requireAuth, SESSION_COOKIE, setSessionCookie } from './auth/session';
+import { TERMS_VERSION } from './terms';
 import { handleBotUpdate, webhookSecret } from './notify/miniAppBot';
 import { validateInitData, type TelegramUser } from './auth/telegramInitData';
 import { checkPassword, normalizeLogin, normalizePhone, validateRegistration } from './auth/validation';
 import {
   createAccount,
+  acceptTerms,
   createTelegramAccount,
   findAccountByTelegramId,
   linkTelegram,
@@ -124,9 +126,14 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
       res.status(400).json({ error: input.error });
       return;
     }
+    // Signing up means accepting the terms and the privacy policy.
+    if (req.body?.acceptTerms !== true) {
+      res.status(400).json({ error: 'TERMS_REQUIRED' });
+      return;
+    }
     registerLimiter.recordFailure(req.ip ?? ''); // counts every sign-up attempt per IP, not just failures
     const { password, ...rest } = input.value;
-    const created = await createAccount({ ...rest, passwordHash: await hashPassword(password) });
+    const created = await createAccount({ ...rest, passwordHash: await hashPassword(password), termsVersion: TERMS_VERSION });
     if (!created.ok) {
       res.status(409).json({ error: created.error });
       return;
@@ -235,6 +242,12 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     if (token) await deleteSession(token);
     clearSessionCookie(res);
     res.json({ ok: true });
+  }));
+
+  /** Accounts that existed before the terms (and Telegram sign-ups) accept them here before using the app. */
+  app.post('/api/auth/consent', requireAuth, route(async (req, res) => {
+    if (req.body?.version !== TERMS_VERSION) return void res.status(400).json({ error: 'INVALID_REQUEST' });
+    res.json({ account: await acceptTerms(accountOf(res).id, TERMS_VERSION) });
   }));
 
   app.get('/api/auth/me', route(async (req, res) => {

@@ -1,4 +1,4 @@
-import { Alert, Button, Form, Input } from 'antd';
+import { Alert, Button, Checkbox, Form, Input } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
 import { useRegister } from '../../entities/session/api/session';
 import { ApiError } from '../../shared/api/httpClient';
@@ -86,6 +86,15 @@ export function RegisterPage() {
           ]}
         >
           <Input.Password autoComplete="new-password" />
+        </Form.Item>
+        <Form.Item
+          name="terms"
+          valuePropName="checked"
+          rules={[{ validator: (_, v?: boolean) => (v ? Promise.resolve() : Promise.reject(new Error(t('terms.required')))) }]}
+        >
+          <Checkbox>
+            {t('terms.agree')} (<Link to="/terms" target="_blank">{t('terms.link')}</Link>)
+          </Checkbox>
         </Form.Item>
         {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
         <Button type="primary" htmlType="submit" block loading={register.isPending}>

@@ -80,6 +80,10 @@ export function LoginPage() {
       </div>
 
       {showForgot && <ForgotPassword />}
+
+      <div style={{ marginTop: 16, fontSize: 12 }}>
+        <Link to="/terms" target="_blank">{t('terms.link')}</Link>
+      </div>
     </AuthCard>
   );
 }

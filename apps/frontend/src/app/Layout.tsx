@@ -7,13 +7,14 @@ import { LanguageSelect } from '../features/switch-language/ui/LanguageSelect';
 import { useT } from '../shared/i18n';
 import { isMiniApp } from '../shared/telegram/miniApp';
 import { MiniLayout } from './MiniLayout';
+import { ConsentGate } from './ConsentGate';
 import { useValidPair } from '../widgets/pair-switch/PairSwitch';
 
 const SIDEBAR_WIDTH = 230;
 
 /** Inside Telegram the app is a Mini App with its own shell; everywhere else it is the site. */
 export function Layout() {
-  return isMiniApp() ? <MiniLayout /> : <SiteLayout />;
+  return <ConsentGate>{isMiniApp() ? <MiniLayout /> : <SiteLayout />}</ConsentGate>;
 }
 
 function SiteLayout() {

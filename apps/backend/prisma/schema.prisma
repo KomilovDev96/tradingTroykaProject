@@ -150,6 +150,9 @@ model Account {
   telegramId       String?              @unique
   telegramUsername String?
   lastLoginAt    DateTime?
+  /// The version of the terms and privacy policy this account accepted (null = not yet: the app asks before use).
+  termsVersion    String?
+  termsAcceptedAt DateTime?
   createdAt      DateTime               @default(now())
   sessions       AuthSession[]
   trades         Trade[]

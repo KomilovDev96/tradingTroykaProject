@@ -12,6 +12,8 @@ export interface AccountDTO {
   phone: string | null;
   role: Role;
   analysisPaused: boolean;
+  /** Accepted terms version, null until the account agrees. */
+  termsVersion: string | null;
 }
 
 export interface AdminAccountDTO extends AccountDTO {
@@ -19,7 +21,7 @@ export interface AdminAccountDTO extends AccountDTO {
   lastLoginAt: number | null;
 }
 
-const ACCOUNT_SELECT = { id: true, name: true, login: true, email: true, phone: true, role: true, analysisPaused: true } as const;
+const ACCOUNT_SELECT = { id: true, name: true, login: true, email: true, phone: true, role: true, analysisPaused: true, termsVersion: true } as const;
 const ADMIN_ACCOUNT_SELECT = { ...ACCOUNT_SELECT, createdAt: true, lastLoginAt: true } as const;
 
 function hashToken(token: string): string {
@@ -44,9 +46,11 @@ export async function createAccount(input: {
   phone: string | null;
   passwordHash: string;
   role?: Role;
+  termsVersion?: string;
 }): Promise<{ ok: true; account: AccountDTO } | { ok: false; error: 'LOGIN_TAKEN' | 'EMAIL_TAKEN' | 'PHONE_TAKEN' }> {
   try {
-    return { ok: true, account: await prisma.account.create({ data: input, select: ACCOUNT_SELECT }) };
+    const data = input.termsVersion ? { ...input, termsAcceptedAt: new Date() } : input;
+    return { ok: true, account: await prisma.account.create({ data, select: ACCOUNT_SELECT }) };
   } catch (err) {
     const clash = uniqueViolation(err);
     if (clash) return { ok: false, error: clash };
@@ -79,6 +83,11 @@ export function findAccountByPhone(phone: string) {
 
 export async function touchLastLogin(accountId: string) {
   await prisma.account.update({ where: { id: accountId }, data: { lastLoginAt: new Date() } });
+}
+
+/** The account agrees to the terms and privacy policy of `version`. */
+export async function acceptTerms(accountId: string, version: string): Promise<AccountDTO> {
+  return prisma.account.update({ where: { id: accountId }, data: { termsVersion: version, termsAcceptedAt: new Date() }, select: ACCOUNT_SELECT });
 }
 
 export async function setAccountPaused(accountId: string, paused: boolean): Promise<AccountDTO> {
