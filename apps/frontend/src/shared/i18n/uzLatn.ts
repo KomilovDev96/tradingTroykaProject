@@ -559,6 +559,8 @@ export const uzLatn: Dictionary = {
   'mini.tab.now': "Hozir",
   'mini.tab.how': "Qoidalar",
   'mini.tab.panel': "AI",
+  'chart.virtual': "Virtual savdo",
+  'chart.virtualHint': "haqiqiy emas",
   'mini.more': "Yana",
   'mini.hint': "Bu Telegram’dagi mini-ilova: saytdagi bilan bir xil akkaunt.",
   'multi.add': "Grafik qöşiş",

@@ -557,6 +557,8 @@ export const ru = {
   'mini.tab.now': "Сейчас",
   'mini.tab.how': "Правила",
   'mini.tab.panel': "ИИ",
+  'chart.virtual': "Виртуальная торговля",
+  'chart.virtualHint': "не настоящая",
   'mini.more': "Ещё",
   'mini.hint': "Это мини-приложение в Telegram: тот же аккаунт, что и на сайте.",
   'multi.add': "Добавить график",

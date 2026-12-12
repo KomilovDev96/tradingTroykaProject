@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { getJson } from '../../shared/api/httpClient';
 import type { Candle, StrategyId } from '../../entities/strategy/model/types';
 import { useTradesQuery } from '../../entities/trade/api/queries';
+import { useChartPrefs } from '../../entities/chart/prefs';
+import { TradeMarksSwitch } from '../trading-chart/TradeMarksSwitch';
 import { markersFrom, tradeMarkers } from '../trading-chart/tradeMarkers';
 import { useMarketStore } from '../../entities/market/model/store';
 import { useT } from '../../shared/i18n';
@@ -32,8 +34,9 @@ export function StrategyChart({ native, liveCandles, levels, title, overlay, dra
   const t = useT();
   const [tf, setTf] = useState<Timeframe>(native);
   const symbol = useMarketStore((s) => s.symbol);
-  const trades = useTradesQuery({ strategy, symbol, from: markersFrom() }, strategy !== undefined);
-  const markers = useMemo(() => tradeMarkers(trades.data ?? []), [trades.data]);
+  const showTrades = useChartPrefs((s) => s.showTrades);
+  const trades = useTradesQuery({ strategy, symbol, from: markersFrom() }, strategy !== undefined && showTrades);
+  const markers = useMemo(() => (showTrades ? tradeMarkers(trades.data ?? []) : []), [trades.data, showTrades]);
   const live = tf === native && !!liveCandles;
   const fetched = useQuery({
     queryKey: ['candles', tf, symbol],
@@ -45,6 +48,7 @@ export function StrategyChart({ native, liveCandles, levels, title, overlay, dra
 
   return (
     <Card size="small" title={title ?? t('chart.title')} extra={<Typography.Text type="secondary">{tf}</Typography.Text>}>
+      {strategy && <div style={{ marginBottom: 8 }}><TradeMarksSwitch /></div>}
       <div style={{ overflowX: 'auto', marginBottom: 8 }}>
         <Segmented<Timeframe> size="small" value={tf} onChange={setTf} options={TIMEFRAMES.map((value) => ({ value, label: value }))} />
       </div>

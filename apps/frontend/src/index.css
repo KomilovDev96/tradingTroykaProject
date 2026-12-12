@@ -1972,3 +1972,4 @@ html, body {
 .sd-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .sd-body { min-width: 0; }
 .sd-body .page { padding-inline: 0; }
+.tm-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }

@@ -8,6 +8,8 @@ import { FIBO_QM, LONG_TERM, SCALPING, strategyNameKey, type Candle, type Strate
 import { getJson } from '../../shared/api/httpClient';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { pointsText, priceText } from '../../shared/lib/instrument';
+import { useChartPrefs } from '../../entities/chart/prefs';
+import { TradeMarksSwitch } from '../trading-chart/TradeMarksSwitch';
 import { MarketStatus, type MarketInfo } from '../market-closed/MarketStatus';
 import { markersFrom, tradeMarkers } from '../trading-chart/tradeMarkers';
 import { TradingChart, type ChartLevel } from '../trading-chart/TradingChart';
@@ -63,8 +65,9 @@ export function MultiChartCard({ card, onChange, onRemove, onDragStart, onDragEn
   const position = useOpenTradesQuery(strategy ?? SCALPING, card.symbol).data?.[0];
   const shownPosition = strategy ? position : undefined;
 
-  const trades = useTradesQuery({ strategy: strategy ?? undefined, symbol: card.symbol, from: markersFrom() }, strategy !== null);
-  const markers = useMemo(() => tradeMarkers(trades.data ?? []), [trades.data]);
+  const showTrades = useChartPrefs((s) => s.showTrades);
+  const trades = useTradesQuery({ strategy: strategy ?? undefined, symbol: card.symbol, from: markersFrom() }, strategy !== null && showTrades);
+  const markers = useMemo(() => (showTrades ? tradeMarkers(trades.data ?? []) : []), [trades.data, showTrades]);
   const candles = candlesQuery.data ?? [];
   const price = view.data?.output?.currentPrice ?? candles.at(-1)?.close ?? null;
   const pnl = shownPosition && price !== null ? (shownPosition.direction === 'BUY' ? price - shownPosition.entryPrice : shownPosition.entryPrice - price) : null;
@@ -130,6 +133,9 @@ export function MultiChartCard({ card, onChange, onRemove, onDragStart, onDragEn
         {shownPosition ? (
           <Space size={6}>
             <Tag color={shownPosition.direction === 'BUY' ? 'success' : 'error'} style={{ margin: 0 }}>{shownPosition.direction}</Tag>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {t('mini.entry')} {priceText(shownPosition.entryPrice, card.symbol)} · SL {priceText(shownPosition.stopLoss, card.symbol)}
+            </Typography.Text>
             {pnl !== null && <b style={{ color: pnl >= 0 ? 'var(--pos)' : 'var(--neg)' }}>{pointsText(pnl, card.symbol, true)}</b>}
           </Space>
         ) : (
@@ -138,6 +144,7 @@ export function MultiChartCard({ card, onChange, onRemove, onDragStart, onDragEn
         )}
       </div>
 
+      {strategy && <div className="mc-card__market"><TradeMarksSwitch /></div>}
       {view.data && <div className="mc-card__market"><MarketStatus market={view.data.market} /></div>}
 
       {candlesQuery.isError ? (

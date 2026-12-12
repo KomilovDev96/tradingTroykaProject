@@ -559,6 +559,8 @@ export const uzCyrl: Dictionary = {
   'mini.tab.now': "Ҳозир",
   'mini.tab.how': "Қоидалар",
   'mini.tab.panel': "AI",
+  'chart.virtual': "Виртуал савдо",
+  'chart.virtualHint': "ҳақиқий эмас",
   'mini.more': "Яна",
   'mini.hint': "Бу Telegram’даги мини-илова: сайтдаги билан бир хил аккаунт.",
   'multi.add': "График қўшиш",
