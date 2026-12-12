@@ -20,6 +20,7 @@ import { AuthorPage } from '../pages/author/AuthorPage';
 import { StrategiesPage } from '../pages/strategies/StrategiesPage';
 import { StrategyDetailPage } from '../pages/strategies/StrategyDetailPage';
 import { AdminPage } from '../pages/admin/AdminPage';
+import { MiniStrategies } from '../pages/mini-strategies/MiniStrategies';
 import { MiniHome } from '../pages/mini-home/MiniHome';
 import { isMiniApp } from '../shared/telegram/miniApp';
 import { HomePage } from '../pages/home/HomePage';
@@ -47,7 +48,7 @@ export default function App() {
             <Route element={<RequireAuth><Layout /></RequireAuth>}>
               <Route index element={isMiniApp() ? <MiniHome /> : <HomePage />} />
               <Route path="/scalping" element={<DashboardPage />} />
-              <Route path="/strategies" element={<StrategiesPage />} />
+              <Route path="/strategies" element={isMiniApp() ? <MiniStrategies /> : <StrategiesPage />} />
               <Route path="/authors/:id" element={<AuthorPage />} />
               <Route path="/strategies/:id" element={<StrategyDetailPage />} />
               <Route path="/long-term" element={<LongTermPage />} />

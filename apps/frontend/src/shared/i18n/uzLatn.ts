@@ -554,6 +554,8 @@ export const uzLatn: Dictionary = {
   'mini.entry': "Kiriş",
   'mini.gotIt': "Tuşunarli",
   'mini.marketsHint': "Juftlikni bosing: uning strategiyalari va signallari oçiladi.",
+  'mini.strat.sub': "Strategiyani tanlang va kalit bilan yoqing.",
+  'mini.strat.pairHint': "Kalit tanlangan juftlik uçun amal qiladi.",
   'mini.more': "Yana",
   'mini.hint': "Bu Telegram’dagi mini-ilova: saytdagi bilan bir xil akkaunt.",
   'multi.add': "Grafik qöşiş",

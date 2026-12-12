@@ -1949,3 +1949,18 @@ html, body {
 .mh-guide__step { display: flex; gap: 12px; align-items: flex-start; }
 .mh-guide__step small { display: block; color: var(--label); }
 .mh-guide__num { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: rgba(var(--accent-rgb), 0.16); color: var(--accent); }
+
+/* Mini App strategies */
+.ms { padding: 16px 14px 8px; display: flex; flex-direction: column; gap: 10px; }
+.ms-title { margin: 0; font-size: 26px; }
+.ms-pair { display: flex; flex-direction: column; gap: 4px; }
+.ms-pair__hint { font-size: 12px; }
+.ms-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ms-card { border: 1px solid var(--border); border-radius: 18px; background: var(--card); overflow: hidden; }
+.ms-card__main { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 10px; color: inherit; }
+.ms-card__top { display: flex; align-items: center; justify-content: space-between; }
+.ms-card__go { color: var(--label); }
+.ms-card__name { font-size: 19px; }
+.ms-card__desc { color: var(--label); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ms-card__author { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--label); }
+.ms-card__foot { padding: 8px 16px 12px; border-top: 1px solid var(--border); }

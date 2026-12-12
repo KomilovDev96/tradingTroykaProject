@@ -554,6 +554,8 @@ export const uzCyrl: Dictionary = {
   'mini.entry': "Кириш",
   'mini.gotIt': "Тушунарли",
   'mini.marketsHint': "Жуфтликни босинг: унинг стратегиялари ва сигналлари очилади.",
+  'mini.strat.sub': "Стратегияни танланг ва калит билан ёқинг.",
+  'mini.strat.pairHint': "Калит танланган жуфтлик учун амал қилади.",
   'mini.more': "Яна",
   'mini.hint': "Бу Telegram’даги мини-илова: сайтдаги билан бир хил аккаунт.",
   'multi.add': "График қўшиш",
