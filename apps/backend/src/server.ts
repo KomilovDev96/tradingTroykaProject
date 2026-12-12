@@ -32,6 +32,7 @@ import { hashPassword, verifyPassword } from './auth/password';
 import { AttemptLimiter } from './auth/rateLimit';
 import { CHART_TIMEFRAMES, chartCandles } from './marketdata/candleCache';
 import { authenticate, clearSessionCookie, readCookie, requireAuth, SESSION_COOKIE, setSessionCookie } from './auth/session';
+import { handleBotUpdate, webhookSecret } from './notify/miniAppBot';
 import { validateInitData, type TelegramUser } from './auth/telegramInitData';
 import { checkPassword, normalizeLogin, normalizePhone, validateRegistration } from './auth/validation';
 import {
@@ -202,6 +203,13 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     await touchLastLogin(account.id);
     setSessionCookie(res, session.token, session.expiresAt);
     res.json({ account });
+  }));
+
+  /** The bot's webhook: Telegram calls it with a secret header; the answer is always 200 so Telegram never retries. */
+  app.post('/api/telegram/webhook', route(async (req, res) => {
+    if (!env.telegramBotToken || req.get('x-telegram-bot-api-secret-token') !== webhookSecret()) return void res.status(403).json({ error: 'FORBIDDEN' });
+    res.json({ ok: true });
+    handleBotUpdate(req.body ?? {}).catch((err) => console.error('[telegram] bot update failed:', err instanceof Error ? err.message : err));
   }));
 
   /** A signed-in account connects its Telegram, so the Mini App opens straight into it. */

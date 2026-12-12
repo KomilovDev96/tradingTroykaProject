@@ -2004,3 +2004,16 @@ html, body {
 .ma-empty { display: flex; flex-direction: column; gap: 4px; padding: 18px; border: 1px dashed var(--border-strong); border-radius: 16px; color: var(--label); }
 .ma-empty b { color: inherit; }
 .ma-link { align-self: center; padding: 8px; color: var(--accent); }
+
+.mini-more__link { display: flex; align-items: center; gap: 12px; }
+.mini-more__icon { font-size: 18px; color: var(--accent); }
+.mini-more__label { flex: 1; }
+.mini-more__go { color: var(--label); font-size: 12px; }
+/* Mini App settings */
+.mset { padding: 16px 14px 8px; display: flex; flex-direction: column; gap: 14px; }
+.mset-title { margin: 0; font-size: 26px; }
+.mset-me { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--card); }
+.mset-me div { display: flex; flex-direction: column; min-width: 0; }
+.mset-me small { color: var(--label); overflow: hidden; text-overflow: ellipsis; }
+.mset-block { display: flex; flex-direction: column; gap: 8px; }
+.mset-block h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--label); }

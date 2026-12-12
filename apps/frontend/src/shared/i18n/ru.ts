@@ -575,6 +575,8 @@ export const ru = {
   'mini.an.plus': "В плюсе",
   'mini.an.minus': "В минусе",
   'mini.an.all': "Все сделки",
+  'mini.set.language': "Язык",
+  'mini.set.security': "Безопасность",
   'mini.more': "Ещё",
   'mini.hint': "Это мини-приложение в Telegram: тот же аккаунт, что и на сайте.",
   'multi.add': "Добавить график",

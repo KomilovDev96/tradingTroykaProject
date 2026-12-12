@@ -577,6 +577,8 @@ export const uzCyrl: Dictionary = {
   'mini.an.plus': "Плюсда",
   'mini.an.minus': "Минусда",
   'mini.an.all': "Барча битимлар",
+  'mini.set.language': "Тил",
+  'mini.set.security': "Хавфсизлик",
   'mini.more': "Яна",
   'mini.hint': "Бу Telegram’даги мини-илова: сайтдаги билан бир хил аккаунт.",
   'multi.add': "График қўшиш",

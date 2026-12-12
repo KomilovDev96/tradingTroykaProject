@@ -8,6 +8,7 @@ import { MarketRegistry, type Market } from './engine/markets';
 import { startCalendar } from './marketdata/calendar';
 import { startNews } from './marketdata/news';
 import { loadTelegram, startTelegramNotifier } from './notify/telegram';
+import { registerBotWebhook } from './notify/miniAppBot';
 import { BRIEFING_MAX_AGE_MS, briefingAgeMs, loadBriefing, refreshBriefing, releasedSince } from './ai/briefing';
 import { computeContext, formatContext } from './ai/marketContext';
 import { loadAiConfig } from './ai/aiConfig';
@@ -108,6 +109,7 @@ async function main() {
   await loadAiConfig();
   startCalendar();
   startNews();
+  void registerBotWebhook();
   await loadBriefing();
   await loadTelegram();
   startTelegramNotifier();

@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Button, Drawer, Typography } from 'antd';
-import { AppstoreOutlined, EllipsisOutlined, FundOutlined, HomeOutlined, SwapOutlined } from '@ant-design/icons';
+import { Drawer } from 'antd';
+import { AppstoreOutlined, BarChartOutlined, EllipsisOutlined, FileTextOutlined, FundOutlined, HomeOutlined, RightOutlined, SettingOutlined, SwapOutlined, ToolOutlined } from '@ant-design/icons';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useLogout, useMeQuery } from '../entities/session/api/session';
+import { useMeQuery } from '../entities/session/api/session';
 import { useMarketSocket } from '../features/market-data/model/useMarketSocket';
-import { LanguageSelect } from '../features/switch-language/ui/LanguageSelect';
 import { useT } from '../shared/i18n';
 import { telegramBackButton, telegramTap } from '../shared/telegram/miniApp';
 import { useValidPair } from '../widgets/pair-switch/PairSwitch';
@@ -21,7 +20,6 @@ export function MiniLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const me = useMeQuery();
-  const logout = useLogout();
   const [more, setMore] = useState(false);
   useMarketSocket();
   useValidPair();
@@ -49,9 +47,9 @@ export function MiniLayout() {
     { to: '/trades', label: t('nav.trades'), icon: <SwapOutlined />, active: path.startsWith('/trades') },
   ];
   const moreLinks = [
-    { to: '/analytics', label: t('nav.analytics') },
-    { to: '/settings', label: t('nav.settings') },
-    ...(isSuper ? [{ to: '/news', label: t('nav.news') }, { to: '/admin', label: t('nav.admin') }] : []),
+    { to: '/analytics', label: t('nav.analytics'), icon: <BarChartOutlined /> },
+    { to: '/settings', label: t('nav.settings'), icon: <SettingOutlined /> },
+    ...(isSuper ? [{ to: '/news', label: t('nav.news'), icon: <FileTextOutlined /> }, { to: '/admin', label: t('nav.admin'), icon: <ToolOutlined /> }] : []),
   ];
   const moreActive = moreLinks.some((x) => path.startsWith(x.to));
 
@@ -80,18 +78,15 @@ export function MiniLayout() {
           <span>{t('mini.more')}</span>
         </button>
       </nav>
-      <Drawer placement="bottom" size="auto" open={more} onClose={() => setMore(false)} title={me.data?.name} styles={{ body: { paddingBottom: 'max(16px, env(safe-area-inset-bottom))' } }}>
+      <Drawer placement="bottom" size="auto" open={more} onClose={() => setMore(false)} title={t('mini.more')} styles={{ body: { paddingBottom: 'max(16px, env(safe-area-inset-bottom))' } }}>
         <div className="mini-more">
           {moreLinks.map((x) => (
             <Link key={x.to} to={x.to} className="mini-more__link" onClick={() => setMore(false)}>
-              {x.label}
+              <span className="mini-more__icon">{x.icon}</span>
+              <span className="mini-more__label">{x.label}</span>
+              <RightOutlined className="mini-more__go" />
             </Link>
           ))}
-          <LanguageSelect style={{ width: '100%' }} />
-          <Button onClick={() => logout.mutate(undefined, { onSettled: () => { setMore(false); navigate('/login', { replace: true }); } })} loading={logout.isPending}>
-            {t('auth.logout')}
-          </Button>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('mini.hint')}</Typography.Text>
         </div>
       </Drawer>
     </div>

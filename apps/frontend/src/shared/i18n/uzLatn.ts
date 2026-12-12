@@ -577,6 +577,8 @@ export const uzLatn: Dictionary = {
   'mini.an.plus': "Plyusda",
   'mini.an.minus': "Minusda",
   'mini.an.all': "Barça bitimlar",
+  'mini.set.language': "Til",
+  'mini.set.security': "Xavfsizlik",
   'mini.more': "Yana",
   'mini.hint': "Bu Telegram’dagi mini-ilova: saytdagi bilan bir xil akkaunt.",
   'multi.add': "Grafik qöşiş",
