@@ -3,14 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useRegister } from '../../entities/session/api/session';
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT } from '../../shared/i18n';
+import { checkPhoneInput, formatPhone } from '../../shared/lib/phone';
 import { AuthCard } from '../../widgets/auth-card/AuthCard';
 
 /** Same rules as the backend (src/auth/validation.ts), checked here first for instant feedback. */
 const LATIN_NAME = /^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/;
 const LOGIN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/;
 const MIN_PASSWORD_LENGTH = 8;
-/** 9–15 digits with optional +, spaces, dashes, brackets (normalized server-side to +digits). */
-const PHONE = /^\+?[\d\s()-]{9,20}$/;
 
 export function RegisterPage() {
   const t = useT();
@@ -30,7 +29,7 @@ export function RegisterPage() {
 
   return (
     <AuthCard title={t('auth.registerTitle')}>
-      <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
+      <Form layout="vertical" onFinish={onFinish} requiredMark={false} initialValues={{ phone: '+998 ' }}>
         <Form.Item
           name="name"
           label={t('auth.name')}
@@ -69,12 +68,17 @@ export function RegisterPage() {
         <Form.Item
           name="phone"
           label={t('auth.phone')}
+          normalize={(v: string) => formatPhone(v)}
           rules={[
-            { required: true, whitespace: true, message: t('auth.phoneRequired') },
-            { pattern: PHONE, message: t('error.PHONE_INVALID') },
+            {
+              validator: (_, v?: string) => {
+                const state = checkPhoneInput(v);
+                return state === 'ok' ? Promise.resolve() : Promise.reject(new Error(t(state === 'empty' ? 'auth.phoneRequired' : 'error.PHONE_INVALID')));
+              },
+            },
           ]}
         >
-          <Input type="tel" autoComplete="tel" inputMode="tel" placeholder={t('auth.phonePlaceholder')} />
+          <Input type="tel" autoComplete="tel" inputMode="tel" placeholder="+998 90 999 99 99" />
         </Form.Item>
         <Form.Item
           name="password"
