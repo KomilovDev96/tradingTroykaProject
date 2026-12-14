@@ -7,7 +7,7 @@ import { strategyColor } from '../../entities/strategy/model/types';
 import { useMeQuery } from '../../entities/session/api/session';
 import { useT } from '../../shared/i18n';
 import { telegramTap } from '../../shared/telegram/miniApp';
-import { StrategySwitch } from '../../widgets/strategy-activation/StrategyActivation';
+import { StrategyState } from '../../widgets/strategy-activation/StrategyActivation';
 import { PairSwitch } from '../../widgets/pair-switch/PairSwitch';
 
 /**
@@ -49,7 +49,7 @@ export function MiniStrategies() {
                 )}
               </Link>
               <div className="ms-card__foot">
-                <StrategySwitch strategy={s.id} />
+                <StrategyState strategy={s.id} />
               </div>
             </li>
           );

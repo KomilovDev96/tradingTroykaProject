@@ -1,4 +1,4 @@
-import { Alert, App, Button, Card, Col, Descriptions, Progress, Row, Segmented, Space, Statistic, Switch, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, Descriptions, Progress, Row, Segmented, Space, Statistic, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMarketStore } from '../../entities/market/model/store';
@@ -10,11 +10,9 @@ import { useTradesQuery } from '../../entities/trade/api/queries';
 import { AiSettingsCard } from '../../widgets/ai-settings/AiSettingsCard';
 import { BriefingCard } from '../../widgets/ai-briefing/BriefingCard';
 import { MarketHeader } from '../../widgets/market-header/MarketHeader';
-import { useAiAnalyses, useAiClosePosition, useAiToggle, useAiStatus, type AiAnalysis, type AiDecisionFilter, type AiStatus } from '../../entities/ai/api/ai';
+import { useAiAnalyses, useAiClosePosition, useAiStatus, type AiAnalysis, type AiDecisionFilter, type AiStatus } from '../../entities/ai/api/ai';
 import { formatTime } from '../../shared/lib/time';
-import { ApiError } from '../../shared/api/httpClient';
-import { translateError, useT } from '../../shared/i18n';
-import { StrategyActivationBanner } from '../../widgets/strategy-activation/StrategyActivation';
+import { useT } from '../../shared/i18n';
 import { ItemList } from '../../shared/ui/ItemList';
 import { useGoldOnly } from '../../widgets/pair-switch/PairSwitch';
 import { MarketClosedAlert } from '../../widgets/market-closed/MarketClosedAlert';
@@ -160,9 +158,7 @@ function AnalysisHistory({ latestId }: { latestId: string | null }) {
 export function AiPage() {
   useGoldOnly();
   const t = useT();
-  const { message } = App.useApp();
   const { data: status } = useAiStatus();
-  const toggle = useAiToggle();
   const candles = useMarketStore((s) => s.candles);
   const lastTrade = useTradesQuery({ strategy: AI }).data?.find((tr) => tr.status !== 'OPEN') ?? null;
   const timezone = useMarketStore((s) => s.timezone);
@@ -174,14 +170,6 @@ export function AiPage() {
   }, []);
 
   if (!status) return null;
-
-  const handleToggle = async (enabled: boolean) => {
-    try {
-      await toggle.mutateAsync(enabled);
-    } catch (err) {
-      message.error(err instanceof ApiError ? translateError(t, err.code, err.status) : t('ai.toggleFailed'));
-    }
-  };
 
   const waitSec = status.nextAnalysisAt ? Math.max(0, Math.ceil((status.nextAnalysisAt - now) / 1000)) : null;
   const stateText = !status.enabled
@@ -206,18 +194,11 @@ export function AiPage() {
 
   return (
     <Space orientation="vertical" size="large" className="page">
-      <StrategyActivationBanner strategy="AI" />
       <Card
         title={
           <Space wrap>
             {t('ai.title')}
             <Tag>{status.model}</Tag>
-          </Space>
-        }
-        extra={
-          <Space>
-            <Typography.Text>{status.enabled ? t('ai.on') : t('ai.off')}</Typography.Text>
-            <Switch checked={status.enabled} loading={toggle.isPending} disabled={!status.configured} onChange={handleToggle} />
           </Space>
         }
       >

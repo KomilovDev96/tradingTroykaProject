@@ -2037,3 +2037,26 @@ html, body {
 .consent__agree { display: flex; gap: 10px; align-items: flex-start; padding: 12px; margin-bottom: 14px; border-radius: 12px; border: 1px dashed var(--border-strong); cursor: pointer; font-size: 13px; line-height: 1.4; transition: border-color .15s, background .15s; }
 .consent__agree--on { border: 1px solid var(--accent); background: rgba(var(--accent-rgb), 0.08); }
 @media (max-width: 480px) { .consent { align-items: flex-start; padding-top: 60px; } .consent__card { padding: 22px 16px 16px; } .consent__title { font-size: 21px; } }
+
+/* ---- phones: strategy lists and pages (texts must fit) ---- */
+@media (max-width: 575px) {
+  .strat-toolbar { position: static; }
+  .strat-search { max-width: none; }
+  .strat-search .ant-input-affix-wrapper, .strat-search .ant-input-search-btn { height: 44px; }
+  .strat-toolbar .ant-segmented { align-self: stretch; }
+  .strat-toolbar .ant-segmented-item { flex: 1; }
+  .chip-row { flex-wrap: wrap; overflow: visible; }
+  .author-headrow { gap: 4px; }
+  /* avatar | name and bio | chevron; the strategy count sits on its own line under the text */
+  .author-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
+  .author-head__avatar.ant-avatar { grid-row: 1 / span 2; align-self: start; }
+  .author-head__text { grid-column: 2; grid-row: 1; }
+  .author-head > .ant-tag { grid-column: 2; grid-row: 2; justify-self: start; }
+  .author-head__chevron { grid-column: 3; grid-row: 1 / span 2; }
+  .author-head__name { overflow-wrap: anywhere; }
+  .ant-card .ant-card-head .ant-card-head-title { white-space: normal; overflow: visible; text-overflow: clip; }
+  .ant-card-head-wrapper { flex-wrap: wrap; gap: 6px; }
+}
+@media (max-width: 420px) {
+  .strategy-tabs .ant-tabs-nav .ant-tabs-tab { font-size: 12.5px; padding-inline: 2px; }
+}

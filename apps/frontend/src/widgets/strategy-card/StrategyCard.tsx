@@ -5,9 +5,9 @@ import type { CatalogStrategy } from '../../entities/strategy/model/catalog';
 import { strategyColor } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { HowItWorksCompact } from '../../pages/strategies/HowItWorks';
-import { StrategySwitch } from '../strategy-activation/StrategyActivation';
+import { StrategyState } from '../strategy-activation/StrategyActivation';
 
-/** One strategy: tags, name, description, «How it works», the per-user on/off switch and the link to its tabs. */
+/** One strategy: tags, name, description, «How it works», the on/off state and the link to its tabs. */
 export function StrategyCard({ strategy: s, locked, primary }: { strategy: CatalogStrategy; locked: boolean; primary?: boolean }) {
   const t = useT();
   return (
@@ -30,7 +30,7 @@ export function StrategyCard({ strategy: s, locked, primary }: { strategy: Catal
         {t(s.descKey)}
       </Typography.Paragraph>
       <HowItWorksCompact strategy={s.id} link={!locked} />
-      <StrategySwitch strategy={s.id} symbol={GOLD} disabled={locked} />
+      <StrategyState strategy={s.id} symbol={GOLD} />
       <Link to={`/strategies/${s.id}`} tabIndex={locked ? -1 : undefined}>
         <Button type="primary" block disabled={locked}>
           {t('strat.open')}

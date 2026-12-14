@@ -1,4 +1,4 @@
-import { Alert, App, Button, Card, Col, Descriptions, Popconfirm, Row, Space, Statistic, Switch, Tag, Timeline, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, Descriptions, Popconfirm, Row, Space, Statistic, Tag, Timeline, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useGoldOnly } from '../../widgets/pair-switch/PairSwitch';
 import { useQueryClient } from '@tanstack/react-query';
@@ -10,7 +10,6 @@ import {
   useAiLongCancelPlan,
   useAiLongPlans,
   useAiLongStatus,
-  useAiLongToggle,
   type AiLongPlan,
   type PlanEvent,
 } from '../../entities/ai-long/api/aiLong';
@@ -24,7 +23,6 @@ import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT, type TranslationKey } from '../../shared/i18n';
 import { MarketClosedAlert } from '../../widgets/market-closed/MarketClosedAlert';
 import { formatTime } from '../../shared/lib/time';
-import { StrategyActivationBanner } from '../../widgets/strategy-activation/StrategyActivation';
 import { ItemList } from '../../shared/ui/ItemList';
 
 const fmt = (value: number | null | undefined) => (value === null || value === undefined ? '—' : value.toFixed(2));
@@ -197,7 +195,6 @@ export function AiLongPage() {
   const t = useT();
   const { message } = App.useApp();
   const { data: status } = useAiLongStatus();
-  const toggle = useAiLongToggle();
   const analyzeNow = useAiLongAnalyzeNow();
   const cancelPlan = useAiLongCancelPlan();
   const timezone = useMarketStore((s) => s.timezone);
@@ -211,15 +208,7 @@ export function AiLongPage() {
   if (!status) return null;
   const plan = status.plan;
 
-  const fail = (err: unknown, fallback: TranslationKey) => message.error(err instanceof ApiError ? translateError(t, err.code, err.status) : t(fallback));
-  const handleToggle = async (enabled: boolean) => {
-    try {
-      await toggle.mutateAsync(enabled);
-    } catch (err) {
-      fail(err, 'ai.toggleFailed');
-    }
-  };
-  const handleAnalyze = async () => {
+  const fail = (err: unknown, fallback: TranslationKey) => message.error(err instanceof ApiError ? translateError(t, err.code, err.status) : t(fallback));  const handleAnalyze = async () => {
     try {
       await analyzeNow.mutateAsync();
     } catch (err) {
@@ -247,18 +236,11 @@ export function AiLongPage() {
 
   return (
     <Space orientation="vertical" size="large" className="page">
-      <StrategyActivationBanner strategy="AI_LONG" />
       <Card
         title={
           <Space wrap>
             {t('aiLong.title')}
             <Tag>{status.model}</Tag>
-          </Space>
-        }
-        extra={
-          <Space>
-            <Typography.Text>{status.enabled ? t('ai.on') : t('ai.off')}</Typography.Text>
-            <Switch checked={status.enabled} loading={toggle.isPending} disabled={!status.configured} onChange={handleToggle} />
           </Space>
         }
       >

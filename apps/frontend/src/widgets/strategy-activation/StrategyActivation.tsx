@@ -1,7 +1,10 @@
-import { Button, Switch, Tag } from 'antd';
+import { App, Button, Switch, Tag } from 'antd';
+import { useAiStatus, useAiToggle } from '../../entities/ai/api/ai';
+import { useAiLongStatus, useAiLongToggle } from '../../entities/ai-long/api/aiLong';
+import { ApiError } from '../../shared/api/httpClient';
 import { GOLD, instrumentName } from '../../shared/lib/instrument';
 import { useStrategyActivation } from '../../entities/strategy/api/activation';
-import { useT } from '../../shared/i18n';
+import { translateError, useT } from '../../shared/i18n';
 
 /** Pulsing «Работает» (on) / muted «Выключена» (off) status; colours come from the theme variables. */
 export function ActivationStatus({ enabled }: { enabled: boolean }) {
@@ -14,26 +17,86 @@ export function ActivationStatus({ enabled }: { enabled: boolean }) {
   );
 }
 
-/** Compact: status + labelled switch (44px touch target). For strategy cards and the detail page header. */
-export function StrategySwitch({ strategy, disabled, symbol }: { strategy: string; disabled?: boolean; symbol?: string }) {
+interface Power {
+  enabled: boolean | undefined;
+  loading: boolean;
+  pending: boolean;
+  disabled?: boolean;
+  set: (enabled: boolean) => void;
+}
+
+function SwitchRow({ power, pair }: { power: Power; pair: string }) {
   const t = useT();
-  const a = useStrategyActivation(strategy, symbol);
   return (
     <div className="act-switch">
-      {a.enabled !== undefined && <ActivationStatus enabled={a.enabled} />}
-      {a.pair !== GOLD && <Tag style={{ margin: 0 }}>{instrumentName(a.pair)}</Tag>}
+      {power.enabled !== undefined && <ActivationStatus enabled={power.enabled} />}
+      {pair !== GOLD && <Tag style={{ margin: 0 }}>{instrumentName(pair)}</Tag>}
       <label className="act-switch__hit">
         <span className="act-switch__label">{t('act.switchLabel')}</span>
         <Switch
-          checked={a.enabled === true}
-          loading={a.loading || a.pending}
-          disabled={disabled}
+          checked={power.enabled === true}
+          loading={power.loading || power.pending}
+          disabled={power.disabled}
           aria-label={t('act.switchLabel')}
-          onChange={a.set}
+          onChange={power.set}
         />
       </label>
     </div>
   );
+}
+
+/**
+ * An AI strategy needs two things: its module running on the server and the switch of this account.
+ * The page shows one switch for both (AI strategies are super-admin only, so the module calls are allowed).
+ */
+function useAiPower(strategy: 'AI' | 'AI_LONG', status: { enabled: boolean; configured: boolean } | undefined, toggle: { isPending: boolean; mutateAsync: (enabled: boolean) => Promise<unknown> }): Power {
+  const t = useT();
+  const { message } = App.useApp();
+  const account = useStrategyActivation(strategy);
+  const enabled = status && account.enabled !== undefined ? status.enabled && account.enabled : undefined;
+  const set = async (next: boolean) => {
+    account.set(next);
+    try {
+      await toggle.mutateAsync(next);
+    } catch (err) {
+      message.error(err instanceof ApiError ? translateError(t, err.code, err.status) : t('ai.toggleFailed'));
+    }
+  };
+  return {
+    enabled,
+    loading: enabled === undefined,
+    pending: account.pending || toggle.isPending,
+    disabled: status !== undefined && !status.configured && !status.enabled,
+    set: (next) => void set(next),
+  };
+}
+
+function AiSwitch() {
+  const { data } = useAiStatus();
+  return <SwitchRow pair={GOLD} power={useAiPower('AI', data, useAiToggle())} />;
+}
+
+function AiLongSwitch() {
+  const { data } = useAiLongStatus();
+  return <SwitchRow pair={GOLD} power={useAiPower('AI_LONG', data, useAiLongToggle())} />;
+}
+
+function PairStrategySwitch({ strategy }: { strategy: string }) {
+  const a = useStrategyActivation(strategy);
+  return <SwitchRow pair={a.pair} power={a} />;
+}
+
+/** The one switch of a strategy: status + labelled switch (44px touch target) at the top of its page. */
+export function StrategySwitch({ strategy }: { strategy: string }) {
+  if (strategy === 'AI') return <AiSwitch />;
+  if (strategy === 'AI_LONG') return <AiLongSwitch />;
+  return <PairStrategySwitch strategy={strategy} />;
+}
+
+/** Status without a switch, for the strategy lists. */
+export function StrategyState({ strategy, symbol }: { strategy: string; symbol?: string }) {
+  const a = useStrategyActivation(strategy, symbol);
+  return <div className="act-switch">{a.enabled !== undefined && <ActivationStatus enabled={a.enabled} />}</div>;
 }
 
 /** Banner for the live panels: «Работает» + switch, or the «Стратегия выключена» explanation with a primary «Включить». */
