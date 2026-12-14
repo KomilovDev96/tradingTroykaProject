@@ -575,7 +575,7 @@ void ManagePosition(const ulong ticket)
          Print("Объём нельзя разделить пополам — на TP1 только перенос стопа в безубыток");
       g_tp1Done = true;
       SavePosState();
-      if(!PositionSelectByTicket(ticket) && !(SelectMyPosition(ticket) && PositionSelectByTicket(ticket)))
+      if(!PositionSelectByTicket(ticket))
          return;
       sl = PositionGetDouble(POSITION_SL);
       tp = PositionGetDouble(POSITION_TP);
