@@ -150,9 +150,9 @@ class DerivHub {
     });
   }
 
-  fetchCandles(symbol: string, granularitySeconds: number, count: number): Promise<RemoteCandle[]> {
+  fetchCandles(symbol: string, granularitySeconds: number, count: number, endEpoch?: number): Promise<RemoteCandle[]> {
     const run = async () => {
-      const msg = await this.send({ ticks_history: symbol, end: 'latest', count, style: 'candles', granularity: granularitySeconds });
+      const msg = await this.send({ ticks_history: symbol, end: endEpoch ?? 'latest', count, style: 'candles', granularity: granularitySeconds });
       if (!msg.candles?.length) throw new Error(`Deriv returned no candle history for ${symbol}`);
       return msg.candles.map((c) => ({ time: c.epoch * 1000, open: c.open, high: c.high, low: c.low, close: c.close, volume: 0, complete: true }));
     };
@@ -187,8 +187,9 @@ class DerivHub {
 const hub = new DerivHub();
 
 /** One-off historical candle fetch (queued on the shared connection). */
-export function fetchCandles(symbol: string, granularitySeconds: number, count: number): Promise<RemoteCandle[]> {
-  return hub.fetchCandles(symbol, granularitySeconds, count);
+/** `endEpoch` (seconds) asks for the history up to that moment instead of the latest. */
+export function fetchCandles(symbol: string, granularitySeconds: number, count: number, endEpoch?: number): Promise<RemoteCandle[]> {
+  return hub.fetchCandles(symbol, granularitySeconds, count, endEpoch);
 }
 
 /**

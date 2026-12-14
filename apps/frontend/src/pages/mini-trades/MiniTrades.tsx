@@ -9,6 +9,7 @@ import { FIBO_QM, strategyNameKey, type StrategyId } from '../../entities/strate
 import { ClosePositionButton } from '../../features/close-position/ui/ClosePositionButton';
 import { getJson } from '../../shared/api/httpClient';
 import { useT } from '../../shared/i18n';
+import { TradeDetail } from '../../widgets/trade-detail/TradeDetail';
 import { instrumentName, pointsText, priceText } from '../../shared/lib/instrument';
 import { formatTime } from '../../shared/lib/time';
 import { useMarketStore } from '../../entities/market/model/store';
@@ -56,6 +57,7 @@ export function MiniTrades() {
   const priceOf = (symbol: string) => prices.data?.items.find((x) => x.symbol === symbol)?.price ?? null;
   const closed = useTradesQuery({ closedOnly: true }).data ?? [];
   const [shown, setShown] = useState(STEP);
+  const [opened, setOpened] = useState<TradeDTO | null>(null);
 
   return (
     <div className="mt">
@@ -83,7 +85,7 @@ export function MiniTrades() {
           {closed.slice(0, shown).map((x) => {
             const pnl = x.pnlPoints ?? 0;
             return (
-              <li key={x.id} className="mt-row">
+              <li key={x.id} className="mt-row" role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setOpened(x)} onKeyDown={(e) => e.key === 'Enter' && setOpened(x)}>
                 <Tag color={x.direction === 'BUY' ? 'success' : 'error'} style={{ margin: 0 }}>{x.direction}</Tag>
                 <span className="mt-row__name">
                   <b>{instrumentName(x.symbol)}</b>
@@ -96,6 +98,7 @@ export function MiniTrades() {
         </ul>
       )}
       {closed.length > shown && <Button block onClick={() => setShown(shown + STEP)}>{t('mini.trades.more')}</Button>}
+      <TradeDetail trade={opened} onClose={() => setOpened(null)} />
       <Link to="/analytics" className="mt-more">{t('mini.trades.all')} →</Link>
     </div>
   );

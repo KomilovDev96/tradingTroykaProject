@@ -9,6 +9,7 @@ import { ClosePositionButton } from '../../features/close-position/ui/ClosePosit
 import { useT } from '../../shared/i18n';
 import { instrumentName, pointsText, priceText } from '../../shared/lib/instrument';
 import { stackColumns } from '../../shared/lib/stackColumns';
+import { TradeDetail } from '../trade-detail/TradeDetail';
 
 function formatDuration(ms: number): string {
   const totalMinutes = Math.max(0, Math.floor(ms / 60000));
@@ -26,6 +27,7 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
   const priceFor = (symbol: string) => (symbol === shownSymbol ? livePrice : null);
   const [now, setNow] = useState(() => Date.now());
   const t = useT();
+  const [opened, setOpened] = useState<TradeDTO | null>(null);
   const isPhone = !Grid.useBreakpoint().sm;
 
   useEffect(() => {
@@ -42,6 +44,13 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
         rowKey="id"
         dataSource={trades}
         pagination={false}
+        onRow={(trade) => ({
+          style: { cursor: 'pointer' },
+          // The close button keeps its own meaning.
+          onClick: (e) => {
+            if (!(e.target as HTMLElement).closest('button,a')) setOpened(trade);
+          },
+        })}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<><div>{t('trades.noOpen')}</div><div style={{ fontSize: 12 }}>{t('trades.noOpenHint')}</div></>} /> }}
         columns={stackColumns<TradeDTO>([
           { title: t('trades.colSymbol'), dataIndex: 'symbol', render: (s: string) => instrumentName(s) },
@@ -72,6 +81,7 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
           { title: '', key: 'close', render: (_: unknown, trade: TradeDTO) => <ClosePositionButton strategy={trade.strategy as StrategyId} symbol={trade.symbol} size="small" /> },
         ])}
       />
+      <TradeDetail trade={opened} onClose={() => setOpened(null)} />
     </Card>
   );
 }

@@ -1,3 +1,5 @@
+import { tradeWindow } from './marketdata/tradeWindow';
+import { fetchCandles } from './marketdata/derivClient';
 import { marketState } from './ai/marketHours';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -25,7 +27,7 @@ import { clearTelegramToken, describeTelegram, listChats, saveTelegram, sendBrie
 import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
 import { AI_LONG_STRATEGY, AI_STRATEGY, FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, parseStrategies, parseStrategy } from './strategies';
-import { getAllClosedTrades, getClosedTradesInRange, getOpenTrades, listTrades, type TradeDTO, type TradeFilters } from './db/tradeRepository';
+import { getAllClosedTrades, getClosedTradesInRange, getOpenTrades, getTradeById, listTrades, type TradeDTO, type TradeFilters } from './db/tradeRepository';
 import { computeByDayOfWeek, computeByDirection, computePnlCurve, computeStopLossStats, computeSummary } from './stats/computeStats';
 import { Hub } from './ws/hub';
 import { hashPassword, verifyPassword } from './auth/password';
@@ -709,6 +711,20 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     }
     await setActivation(accountOf(res).id, activationKey(id, symbol), enabled);
     res.json({ activation: await getActivationMap(accountOf(res).id) });
+  }));
+
+  /** One trade with the candles around it, for its detail view. Own trades only (the super admin may open any). */
+  app.get('/api/trades/:id/chart', route(async (req, res) => {
+    const account = accountOf(res);
+    const trade = await getTradeById(String(req.params.id));
+    if (!trade || (trade.accountId !== account.id && account.role !== 'SUPERADMIN')) return void res.status(404).json({ error: 'NOT_FOUND' });
+    const { granularity, count, endEpoch } = tradeWindow(trade.confirmationTime, trade.exitTime, trade.timeframe, Date.now());
+    const candles = await fetchCandles(trade.symbol, granularity, count, endEpoch).catch((err) => {
+      console.error('[trade-chart] candles failed:', err instanceof Error ? err.message : err);
+      return null;
+    });
+    if (!candles) return void res.status(502).json({ error: 'NO_DATA' });
+    res.json({ granularity, candles: candles.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })) });
   }));
 
   app.get('/api/trades/open', route(async (req, res) => {

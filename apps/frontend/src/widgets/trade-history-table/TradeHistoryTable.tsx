@@ -1,3 +1,4 @@
+import { TradeDetail } from '../trade-detail/TradeDetail';
 import { useState } from 'react';
 import { Button, Card, DatePicker, Empty, Grid, Select, Space, Table } from 'antd';
 import { useTradesQuery } from '../../entities/trade/api/queries';
@@ -18,6 +19,7 @@ interface TradeHistoryTableProps {
 export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProps = {}) {
   const [ownFilters, setFilters] = useState<TradeFilters>({});
   const filters = fixedFilters ?? ownFilters;
+  const [opened, setOpened] = useState<TradeDTO | null>(null);
   const t = useT();
   const columns = useTradeHistoryColumns();
   const isSuperAdmin = useMeQuery().data?.role === 'SUPERADMIN';
@@ -101,7 +103,15 @@ export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProp
         pagination={{ pageSize: 15 }}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<><div>{t('trades.noData')}</div><div style={{ fontSize: 12 }}>{t('trades.noDataHint')}</div></>} /> }}
         columns={stackColumns(columns)}
+        onRow={(trade) => ({
+          style: { cursor: 'pointer' },
+          // A click on a button in the row (close, export) keeps its own meaning.
+          onClick: (e) => {
+            if (!(e.target as HTMLElement).closest('button,a')) setOpened(trade);
+          },
+        })}
       />
+      <TradeDetail trade={opened} onClose={() => setOpened(null)} />
     </Card>
   );
 }

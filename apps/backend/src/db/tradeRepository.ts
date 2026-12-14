@@ -209,6 +209,11 @@ export async function closeTradeManually(signalId: string, accountId: string, ex
   return trade.count > 0;
 }
 
+export async function getTradeById(id: string): Promise<TradeDTO | null> {
+  const trade = await prisma.trade.findUnique({ where: { id } });
+  return trade && toDTO(trade);
+}
+
 /** Open or not: whether this signal was ever traded. */
 export async function countTradesForSignal(signalId: string): Promise<number> {
   return prisma.trade.count({ where: { signalId } });

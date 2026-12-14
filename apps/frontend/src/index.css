@@ -1851,6 +1851,8 @@ html, body {
   border-radius: 14px; border: 1px solid var(--border); border-inline-start: 4px solid var(--border-strong);
   background: var(--card);
 }
+.feed-card--open { cursor: pointer; transition: border-color 0.2s ease, transform 0.2s ease; }
+.feed-card--open:hover, .feed-card--open:focus-visible { border-color: var(--accent); transform: translateY(-2px); }
 .feed-card--pos { border-inline-start-color: var(--pos); }
 .feed-card--neg { border-inline-start-color: var(--neg); }
 .feed-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

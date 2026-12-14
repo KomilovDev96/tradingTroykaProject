@@ -7,7 +7,9 @@ import { useTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO, TradeFilters } from '../../entities/trade/model/types';
 import { FIBO_QM, strategyHex, strategyNameKey } from '../../entities/strategy/model/types';
 import { exportTradesCsv } from '../../features/export-trades/model/useExportTrades';
-import { useT, type TranslationKey } from '../../shared/i18n';
+import { useT } from '../../shared/i18n';
+import { outcomeKey } from '../../entities/trade/model/outcome';
+import { TradeDetail } from '../trade-detail/TradeDetail';
 import { formatTime } from '../../shared/lib/time';
 import { priceText, toPoints } from '../../shared/lib/instrument';
 
@@ -19,16 +21,7 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(2)}`;
 const pts = (x: TradeDTO) => toPoints(x.pnlPoints ?? 0, x.symbol);
 const tone = (n: number) => (n > 0 ? 'pos' : n < 0 ? 'neg' : 'zero');
 
-/** What happened to the trade, in plain words (the raw result code alone says nothing about a trailing stop in profit). */
-function outcomeKey(trade: TradeDTO): TranslationKey {
-  const pnl = trade.pnlPoints ?? 0;
-  if (trade.result === 'PROFIT') return 'feed.res.target';
-  if (trade.result === 'MANUAL_CLOSE') return 'feed.res.manual';
-  if (pnl < 0) return 'feed.res.stop';
-  return pnl === 0 ? 'feed.res.be' : 'feed.res.stopPlus';
-}
-
-function TradeCard({ trade }: { trade: TradeDTO }) {
+function TradeCard({ trade, onOpen }: { trade: TradeDTO; onOpen: () => void }) {
   const t = useT();
   const timezone = useMarketStore((s) => s.timezone);
   const pnl = pts(trade);
@@ -43,7 +36,17 @@ function TradeCard({ trade }: { trade: TradeDTO }) {
           ? t('feed.durHour', { h: Math.floor(minutes / 60), m: minutes % 60 })
           : t('feed.durDay', { d: Math.floor(minutes / 1440), h: Math.floor((minutes % 1440) / 60) });
   return (
-    <article className={`feed-card feed-card--${tone(pnl)}`}>
+    <article
+      className={`feed-card feed-card--open feed-card--${tone(pnl)}`}
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        onOpen();
+      }}
+    >
       <header className="feed-card__head">
         <span className={`feed-dir feed-dir--${buy ? 'buy' : 'sell'}`}>
           {buy ? <ArrowUpOutlined /> : <ArrowDownOutlined />}
@@ -97,6 +100,7 @@ export function TradeFeed({ filters, title }: { filters: TradeFilters; title: st
   const query = useTradesQuery(filters);
   const [filter, setFilter] = useState<Filter>('all');
   const [shown, setShown] = useState(PAGE);
+  const [opened, setOpened] = useState<TradeDTO | null>(null);
 
   const trades = useMemo(() => [...(query.data ?? [])].filter((x) => x.exitTime !== null).sort((a, b) => (b.exitTime ?? 0) - (a.exitTime ?? 0)), [query.data]);
   const wins = trades.filter((x) => (x.pnlPoints ?? 0) > 0).length;
@@ -183,7 +187,7 @@ export function TradeFeed({ filters, title }: { filters: TradeFilters; title: st
                 </h3>
                 <div className="feed-grid">
                   {g.items.map((x) => (
-                    <TradeCard key={x.id} trade={x} />
+                    <TradeCard key={x.id} trade={x} onOpen={() => setOpened(x)} />
                   ))}
                 </div>
               </div>
@@ -199,6 +203,7 @@ export function TradeFeed({ filters, title }: { filters: TradeFilters; title: st
           )}
         </>
       )}
+      <TradeDetail trade={opened} onClose={() => setOpened(null)} />
     </section>
   );
 }
