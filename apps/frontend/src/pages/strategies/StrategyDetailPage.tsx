@@ -12,6 +12,7 @@ import { AiLongPage } from '../ai-long/AiLongPage';
 import { HowItWorks } from './HowItWorks';
 import { useGoldOnly } from '../../widgets/pair-switch/PairSwitch';
 import { StrategySwitch } from '../../widgets/strategy-activation/StrategyActivation';
+import { FiboQmReplay } from '../../widgets/strategy-replay/FiboQmReplay';
 
 /** One strategy: who wrote it, what it is, then three tabs — Analysis (what the market shows), Entries (when to enter, stop, take) and How it works (the rules in plain words). */
 export function StrategyDetailPage() {
@@ -61,6 +62,7 @@ export function StrategyDetailPage() {
           <Typography.Text type="secondary" className="sd-desc">{t(strategy.descKey)}</Typography.Text>
         </div>
         {!locked && <StrategySwitch strategy={strategy.id} />}
+        {isAdmin && strategy.id === 'FIBO_QM' && <FiboQmReplay />}
         {locked ? (
           <Alert type="info" showIcon title={t('strat.locked.title')} description={t('strat.locked.text')} />
         ) : (
@@ -110,6 +112,7 @@ export function StrategyDetailPage() {
       </div>
 
       {!locked && <StrategySwitch strategy={strategy.id} />}
+      {isAdmin && strategy.id === 'FIBO_QM' && <FiboQmReplay />}
 
       {locked ? (
         <Alert type="info" showIcon title={t('strat.locked.title')} description={t('strat.locked.text')} />

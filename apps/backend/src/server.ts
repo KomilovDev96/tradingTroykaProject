@@ -11,6 +11,7 @@ import type { EngineRunner } from './engine/runner';
 import type { LongTermRunner } from './engine/longTermRunner';
 import type { FiboQmRunner } from './engine/fiboQmRunner';
 import type { SrZoneRunner } from './engine/srZoneRunner';
+import { FIBO_QM_REPLAY_MAX_DAYS, FiboQmReplayError, replayFiboQm } from './engine/fiboQmReplay';
 import type { AiRunner } from './engine/aiRunner';
 import type { AiLongRunner } from './engine/aiLongRunner';
 import { parseAuthorInput } from './db/authorValidation';
@@ -713,6 +714,35 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     }
     await setActivation(accountOf(res).id, activationKey(id, symbol), enabled);
     res.json({ activation: await getActivationMap(accountOf(res).id) });
+  }));
+
+  /**
+   * Super admin, for testing: switches Fibo QM on and plays it from a past date (`from`, ms) until now, writing this
+   * account's trades as they would have happened. The live engine then continues from where the past ended.
+   */
+  app.post('/api/strategies/FIBO_QM/replay', requireSuperAdmin, route(async (req, res) => {
+    const from = Number(req.body?.from);
+    const now = Date.now();
+    if (!Number.isFinite(from) || from >= now || now - from > FIBO_QM_REPLAY_MAX_DAYS * 86_400_000) {
+      res.status(400).json({ error: 'INVALID_REQUEST' });
+      return;
+    }
+    const symbol = typeof req.body?.symbol === 'string' ? req.body.symbol : env.instrument;
+    const market = registry.get(symbol);
+    if (!market) {
+      res.status(400).json({ error: 'INVALID_REQUEST' });
+      return;
+    }
+    const account = accountOf(res);
+    await setActivation(account.id, activationKey(FIBO_QM_STRATEGY, symbol), true);
+    try {
+      const summary = await replayFiboQm(market.fiboQmRunner, market.fiboQmRunner.config, from, [account.id]);
+      console.log(`[fibo-qm] Replay from ${new Date(from).toISOString()} for ${account.id}:`, summary);
+      res.json({ summary, activation: await getActivationMap(account.id) });
+    } catch (err) {
+      if (err instanceof FiboQmReplayError) return void res.status(409).json({ error: err.code });
+      throw err;
+    }
   }));
 
   /** One trade with the candles around it, for its detail view. Own trades only (the super admin may open any). */

@@ -53,7 +53,7 @@ export class FiboQmRunner {
   readonly candleStore = new CandleStore(FIBO_QM_TIMEFRAME_MS);
 
   constructor(
-    private readonly config: EngineRunnerConfig,
+    readonly config: EngineRunnerConfig,
     private readonly onUpdate: (output: FiboQmOutput) => void,
   ) {}
 
@@ -117,7 +117,8 @@ export class FiboQmRunner {
           const signalId = buildSignalId(this.config.strategy, this.config.symbol, event.position.signalTime, event.position.direction);
           // A recovered entry this setup already has trades for (closed by hand, or finished) stays as it is.
           if (!(event.recovered && (await countTradesForSignal(signalId)) > 0)) {
-            await this.persistSignal(event.position, currentTime, event.recovered ? event.position.confirmationTime : undefined);
+            const accountIds = await listRecipientIds(this.config.strategy, this.config.symbol, event.recovered ? event.position.confirmationTime : undefined);
+            await persistFiboQmSignal(this.config, event.position, currentTime, accountIds);
           }
           this.openTradeSignalId = buildSignalId(this.config.strategy, this.config.symbol, event.position.signalTime, event.position.direction);
           if ((await countOpenTradesForSignal(this.openTradeSignalId)) === 0) {
@@ -150,48 +151,6 @@ export class FiboQmRunner {
     this.latest = result.output;
     await this.flushPendingCloses();
     this.onUpdate(result.output);
-  }
-
-  /** `enabledBefore`: for a recovered entry only the accounts whose switch was already on at that moment. */
-  private async persistSignal(position: FiboQmPosition, currentTime: number, enabledBefore?: number) {
-    const buy = position.direction === 'BUY';
-    const range = {
-      rangeStart: position.signalTime,
-      rangeEnd: currentTime,
-      highDemand: Math.max(position.fibZero, position.fibOne),
-      lowDemand: Math.min(position.fibZero, position.fibOne),
-      rangePoints: Math.abs(position.fibOne - position.fibZero),
-      upperLevel: buy ? position.takeProfit2 : position.stopLoss,
-      lowerLevel: buy ? position.stopLoss : position.takeProfit2,
-    };
-    const session = await createTradingSession(this.config.symbol, this.config.strategy, range);
-    const accountIds = await listRecipientIds(this.config.strategy, this.config.symbol, enabledBefore);
-    await createTradesForSignal(
-      {
-        userId: this.config.userId,
-        symbol: this.config.symbol,
-        strategy: this.config.strategy,
-        timeframe: this.config.timeframe,
-        sessionId: session.id,
-        direction: position.direction,
-        ...range,
-        movementStartTime: position.signalTime,
-        movementStartPrice: position.oldLevel,
-        confirmationTime: position.confirmationTime,
-        entryPrice: position.entryPrice,
-        stopLoss: position.stopLoss,
-        longTerm: {
-          dailySpeed: range.rangePoints,
-          breakevenStep: Math.abs(position.takeProfit1 - position.entryPrice),
-          takeProfit1: position.takeProfit1,
-          takeProfit2: position.takeProfit2,
-          takeProfit3: position.takeProfit2,
-          stage: 0,
-          targetsHit: 0,
-        },
-      },
-      accountIds,
-    );
   }
 
   private async flushPendingCloses() {
@@ -234,4 +193,65 @@ export class FiboQmRunner {
   getLatest() {
     return this.latest;
   }
+
+  /** Runs `task` between two ticks: no tick or manual close touches the engine meanwhile. */
+  exclusive<T>(task: () => Promise<T>): Promise<T> {
+    return this.enqueue(task);
+  }
+
+  /** Engine state as of the last tick (read it inside `exclusive` to act on it). */
+  getState(): FiboQmState {
+    return this.state;
+  }
+
+  /** Call inside `exclusive`: a replay of the past hands over where it ended (a waiting setup or an open position). */
+  adoptState(state: FiboQmState, openTradeSignalId: string | null) {
+    this.state = state;
+    this.openTradeSignalId = openTradeSignalId;
+  }
+}
+
+/**
+ * One Trade row per given account for a confirmed entry. `createdAt` dates a replayed row when the entry happened.
+ * Shared by the live runner and the replay of the past.
+ */
+export async function persistFiboQmSignal(config: EngineRunnerConfig, position: FiboQmPosition, currentTime: number, accountIds: string[], createdAt?: number) {
+  const buy = position.direction === 'BUY';
+  const range = {
+    rangeStart: position.signalTime,
+    rangeEnd: currentTime,
+    highDemand: Math.max(position.fibZero, position.fibOne),
+    lowDemand: Math.min(position.fibZero, position.fibOne),
+    rangePoints: Math.abs(position.fibOne - position.fibZero),
+    upperLevel: buy ? position.takeProfit2 : position.stopLoss,
+    lowerLevel: buy ? position.stopLoss : position.takeProfit2,
+  };
+  const session = await createTradingSession(config.symbol, config.strategy, range);
+  await createTradesForSignal(
+    {
+      userId: config.userId,
+      symbol: config.symbol,
+      strategy: config.strategy,
+      timeframe: config.timeframe,
+      sessionId: session.id,
+      direction: position.direction,
+      ...range,
+      movementStartTime: position.signalTime,
+      movementStartPrice: position.oldLevel,
+      confirmationTime: position.confirmationTime,
+      entryPrice: position.entryPrice,
+      stopLoss: position.stopLoss,
+      createdAt,
+      longTerm: {
+        dailySpeed: range.rangePoints,
+        breakevenStep: Math.abs(position.takeProfit1 - position.entryPrice),
+        takeProfit1: position.takeProfit1,
+        takeProfit2: position.takeProfit2,
+        takeProfit3: position.takeProfit2,
+        stage: 0,
+        targetsHit: 0,
+      },
+    },
+    accountIds,
+  );
 }
