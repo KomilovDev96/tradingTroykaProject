@@ -405,6 +405,14 @@ export function FiboQmAnalysisTab() {
       ];
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      {s ? (
+        <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('fibo.d.analysisTitle')} drawing={<>
+          <FiboQmDrawing candles={candles} setup={s} mode="analysis" levels={levels} />
+          <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.d.analysisLegend')}</Typography.Paragraph>
+        </>} />
+      ) : (
+        <StrategyChart native="M30" liveCandles={candles} levels={levels} />
+      )}
       <StatRow
         stats={[
           { label: t('strat.a.price'), value: fmt(o.currentPrice) },
@@ -458,14 +466,6 @@ export function FiboQmAnalysisTab() {
             </Col>
           </Row>
         </>
-      )}
-      {s ? (
-        <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('fibo.d.analysisTitle')} drawing={<>
-          <FiboQmDrawing candles={candles} setup={s} mode="analysis" levels={levels} />
-          <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.d.analysisLegend')}</Typography.Paragraph>
-        </>} />
-      ) : (
-        <StrategyChart native="M30" liveCandles={candles} levels={levels} />
       )}
     </Space>
   );
