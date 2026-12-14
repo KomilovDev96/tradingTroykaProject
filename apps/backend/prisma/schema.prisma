@@ -153,6 +153,8 @@ model Account {
   /// The version of the terms and privacy policy this account accepted (null = not yet: the app asks before use).
   termsVersion    String?
   termsAcceptedAt DateTime?
+  /// Optional small picture (data URL), set by the super admin.
+  avatar          String?
   createdAt      DateTime               @default(now())
   sessions       AuthSession[]
   trades         Trade[]

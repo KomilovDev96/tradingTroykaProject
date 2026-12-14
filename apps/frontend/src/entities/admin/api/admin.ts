@@ -14,6 +14,7 @@ export interface AdminUser {
   lastLoginAt: number | null;
   stats: SummaryStats;
   openPositions: number;
+  avatar: string | null;
 }
 
 export interface AdminOverview {
@@ -51,6 +52,7 @@ export interface UserInput {
   phone: string;
   password?: string;
   analysisPaused?: boolean;
+  avatar?: string | null;
 }
 
 const ADMIN_KEY = 'admin';

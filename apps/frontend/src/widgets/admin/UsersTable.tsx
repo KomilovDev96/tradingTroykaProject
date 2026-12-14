@@ -1,5 +1,6 @@
+import { formatPhone } from '../../shared/lib/phone';
 import { DeleteOutlined } from '@ant-design/icons';
-import { App, Button, Card, Grid, Input, Popconfirm, Select, Space, Table, Tag, Tooltip } from 'antd';
+import { Avatar, App, Button, Card, Grid, Input, Popconfirm, Select, Space, Table, Tag, Tooltip } from 'antd';
 import { useMemo, useState } from 'react';
 import { useDeleteUser, type AdminUser } from '../../entities/admin/api/admin';
 import { useMarketStore } from '../../entities/market/model/store';
@@ -109,10 +110,22 @@ export function UsersTable({
         locale={{ emptyText: t('trades.noData') }}
         onRow={(user) => ({ onDoubleClick: () => onView(user) })}
         columns={stackColumns<AdminUser>([
-          { title: t('admin.colName'), dataIndex: 'name', sorter: (a, b) => a.name.localeCompare(b.name) },
+          {
+            title: t('admin.colName'),
+            dataIndex: 'name',
+            sorter: (a, b) => a.name.localeCompare(b.name),
+            render: (name: string, u) => (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <Avatar size={28} src={u.avatar ?? undefined} style={{ flexShrink: 0 }}>
+                  {name.slice(0, 2).toUpperCase()}
+                </Avatar>
+                {name}
+              </span>
+            ),
+          },
           { title: t('auth.login'), dataIndex: 'login' },
           { title: t('admin.colEmail'), dataIndex: 'email', render: (e: string | null) => e ?? '—' },
-          { title: t('admin.colPhone'), dataIndex: 'phone', render: (p: string | null) => p ?? '—' },
+          { title: t('admin.colPhone'), dataIndex: 'phone', render: (p: string | null) => (p ? <span style={{ whiteSpace: 'nowrap' }}>{formatPhone(p)}</span> : '—') },
           { title: t('admin.colTrades'), render: (_, u) => u.stats.trades, sorter: (a, b) => a.stats.trades - b.stats.trades },
           {
             title: t('admin.colWinRate'),

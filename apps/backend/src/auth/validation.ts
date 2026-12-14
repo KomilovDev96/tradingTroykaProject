@@ -12,6 +12,7 @@ export type AuthErrorCode =
   | 'WRONG_CURRENT_PASSWORD'
   | 'TOO_MANY_ATTEMPTS'
   | 'TERMS_REQUIRED'
+  | 'AVATAR_INVALID'
   | 'UNAUTHORIZED'
   | 'FORBIDDEN';
 
@@ -92,11 +93,18 @@ export function validateRegistration(body: Record<string, unknown>): { ok: true;
   return { ok: true, value: { name: name.value, login: login.value, email: email.value, phone: phone.value, password: password.value } };
 }
 
+/** Optional small picture as a data URL; null removes it. */
+export function checkAvatar(raw: unknown): Field<string | null> {
+  if (raw === null || raw === undefined) return { ok: true, value: null };
+  const fine = typeof raw === 'string' && raw.length <= 60_000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(raw);
+  return fine ? { ok: true, value: raw } : { ok: false, error: 'AVATAR_INVALID' };
+}
+
 /** Admin "edit user": only the fields present are validated and changed; an empty password means "keep". */
 export function validateAccountUpdate(
   body: Record<string, unknown>,
-): { ok: true; value: Partial<AccountInput> & { analysisPaused?: boolean } } | { ok: false; error: AuthErrorCode } {
-  const value: Partial<AccountInput> & { analysisPaused?: boolean } = {};
+): { ok: true; value: Partial<AccountInput> & { analysisPaused?: boolean; avatar?: string | null } } | { ok: false; error: AuthErrorCode } {
+  const value: Partial<AccountInput> & { analysisPaused?: boolean; avatar?: string | null } = {};
   for (const [key, check] of [
     ['name', checkName],
     ['login', checkLogin],
@@ -114,5 +122,10 @@ export function validateAccountUpdate(
     value.password = password.value;
   }
   if (typeof body.analysisPaused === 'boolean') value.analysisPaused = body.analysisPaused;
+  if (body.avatar !== undefined) {
+    const avatar = checkAvatar(body.avatar);
+    if (!avatar.ok) return avatar;
+    value.avatar = avatar.value;
+  }
   return { ok: true, value };
 }

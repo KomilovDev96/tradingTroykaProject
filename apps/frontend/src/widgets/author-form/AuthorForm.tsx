@@ -9,6 +9,7 @@ import {
   type SocialKey,
 } from '../../entities/author/api/authors';
 import { useT } from '../../shared/i18n';
+import { resizeImage } from '../../shared/lib/image';
 import { normalizeSocial } from '../../shared/lib/socials';
 import { SOCIAL_ICONS, SOCIAL_LABEL } from '../author-socials/SocialLinks';
 
@@ -16,29 +17,6 @@ export const BIO_MAX = 160;
 export const ABOUT_MAX = 1000;
 
 export const authorInitials = (name: string) => name.trim().slice(0, 2).toUpperCase() || '?';
-
-/** Square 128px JPEG data URL: small enough to live in the database. */
-function resizeImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const size = 128;
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const side = Math.min(img.width, img.height);
-      canvas.getContext('2d')?.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
-      URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL('image/jpeg', 0.85));
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('bad image'));
-    };
-    img.src = url;
-  });
-}
 
 type FormValues = { name: string; bio?: string; about?: string; color: string; socials?: Partial<Record<SocialKey, string>> };
 

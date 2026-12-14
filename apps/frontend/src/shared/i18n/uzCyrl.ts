@@ -589,6 +589,7 @@ export const uzCyrl: Dictionary = {
   'terms.decline': "Рози эмасман — чиқиш",
   'terms.back': "Орқага",
   'error.TERMS_REQUIRED': "Фойдаланиш шартларини қабул қилиш керак",
+  'error.AVATAR_INVALID': "Расм мос эмас",
   'mini.more': "Яна",
   'mini.hint': "Бу Telegram’даги мини-илова: сайтдаги билан бир хил аккаунт.",
   'multi.add': "График қўшиш",

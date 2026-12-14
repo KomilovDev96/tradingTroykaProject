@@ -1,6 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { hashPassword } from '../auth/password';
-import { validateAccountUpdate, validateRegistration } from '../auth/validation';
+import { checkAvatar, validateAccountUpdate, validateRegistration } from '../auth/validation';
 import type { AccountDTO } from '../db/accountRepository';
 import {
   createAccount,
@@ -96,8 +96,13 @@ export function createAdminRouter(): Router {
       res.status(400).json({ error: input.error });
       return;
     }
+    const avatar = checkAvatar(req.body?.avatar);
+    if (!avatar.ok) {
+      res.status(400).json({ error: avatar.error });
+      return;
+    }
     const { password, ...rest } = input.value;
-    const created = await createAccount({ ...rest, passwordHash: await hashPassword(password) });
+    const created = await createAccount({ ...rest, avatar: avatar.value, passwordHash: await hashPassword(password) });
     if (!created.ok) {
       res.status(409).json({ error: created.error });
       return;

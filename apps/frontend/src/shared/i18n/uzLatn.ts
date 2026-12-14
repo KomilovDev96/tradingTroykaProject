@@ -589,6 +589,7 @@ export const uzLatn: Dictionary = {
   'terms.decline': "Rozi emasman — çiqiş",
   'terms.back': "Orqaga",
   'error.TERMS_REQUIRED': "Foydalaniş şartlarini qabul qiliş kerak",
+  'error.AVATAR_INVALID': "Rasm mos emas",
   'mini.more': "Yana",
   'mini.hint': "Bu Telegram’dagi mini-ilova: saytdagi bilan bir xil akkaunt.",
   'multi.add': "Grafik qöşiş",

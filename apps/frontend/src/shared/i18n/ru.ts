@@ -587,6 +587,7 @@ export const ru = {
   'terms.decline': "Не согласен — выйти",
   'terms.back': "Назад",
   'error.TERMS_REQUIRED': "Нужно принять условия использования",
+  'error.AVATAR_INVALID': "Аватарка не подходит",
   'mini.more': "Ещё",
   'mini.hint': "Это мини-приложение в Telegram: тот же аккаунт, что и на сайте.",
   'multi.add': "Добавить график",
