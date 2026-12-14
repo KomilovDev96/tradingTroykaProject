@@ -154,11 +154,6 @@ h1.ant-typography, h2.ant-typography, h3.ant-typography, h4.ant-typography,
   box-sizing: border-box;
 }
 
-/* Very wide screens: keep content readable instead of stretching edge to edge. */
-.page {
-  max-width: 1600px;
-  margin-inline: auto;
-}
 .page.ant-space {
   display: flex;
 }
