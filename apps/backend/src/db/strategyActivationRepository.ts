@@ -29,8 +29,9 @@ export async function setActivation(accountId: string, strategy: string, enabled
 }
 
 /** Accounts that get a NEW position of this strategy right now. Open positions are never filtered by this. */
-export async function listRecipientIds(strategy: string, symbol?: string): Promise<string[]> {
-  const rows = await prisma.strategyActivation.findMany({ where: { strategy: activationKey(strategy, symbol), enabled: true }, select: { accountId: true } });
+export async function listRecipientIds(strategy: string, symbol?: string, enabledBefore?: number): Promise<string[]> {
+  const since = enabledBefore === undefined ? {} : { updatedAt: { lte: new Date(enabledBefore) } };
+  const rows = await prisma.strategyActivation.findMany({ where: { strategy: activationKey(strategy, symbol), enabled: true, ...since }, select: { accountId: true } });
   if (rows.length === 0) return [];
   const accounts = await prisma.account.findMany({
     where: { id: { in: rows.map((r) => r.accountId) } },

@@ -307,4 +307,19 @@ describe('Fibo QM engine', () => {
     const first = tick(createFiboQmState(), HISTORY, 117, closedAt(HISTORY[14]));
     expect(stepFiboQm(first.state, { currentPrice: 124, currentTime: closedAt(BREAK), candles: BUY, paused: true }).output.pending).toBeNull();
   });
+
+  it('takes an entry missed during a restart only while its outcome is still open', () => {
+    const entry: Candle = { time: BUY[BUY.length - 1].time + M30, open: 120, high: 125, low: 119, close: 123 };
+    const seen = [...BUY, entry];
+    const now = entry.time + 1000;
+    const restart = (candles: Candle[], price: number) => stepFiboQm(createFiboQmState(), { currentPrice: price, currentTime: now, candles }).output;
+
+    const taken = restart(seen, 123);
+    expect(taken.events[0]).toMatchObject({ type: 'SIGNAL_CONFIRMED', recovered: true });
+    expect(taken.position).toMatchObject({ entryPrice: 124, stopLoss: 98, confirmationTime: entry.time });
+    // Stop or TP1 already passed: the result is known, so nothing is opened afterwards.
+    expect(restart(seen, 97).position).toBeNull();
+    expect(restart(seen, 141).position).toBeNull();
+    expect(restart([...BUY, { ...entry, high: 141 }], 123).position).toBeNull();
+  });
 });

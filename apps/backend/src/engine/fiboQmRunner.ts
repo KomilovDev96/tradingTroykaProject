@@ -16,6 +16,7 @@ import {
   closeTradeByTakeProfit,
   closeTradeManually,
   countOpenTradesForSignal,
+  countTradesForSignal,
   createTradesForSignal,
   markTargetsHit,
   moveStopLoss,
@@ -113,7 +114,11 @@ export class FiboQmRunner {
     try {
       for (const event of result.output.events) {
         if (event.type === 'SIGNAL_CONFIRMED') {
-          await this.persistSignal(event.position, currentTime);
+          const signalId = buildSignalId(this.config.strategy, this.config.symbol, event.position.signalTime, event.position.direction);
+          // A recovered entry this setup already has trades for (closed by hand, or finished) stays as it is.
+          if (!(event.recovered && (await countTradesForSignal(signalId)) > 0)) {
+            await this.persistSignal(event.position, currentTime, event.recovered ? event.position.confirmationTime : undefined);
+          }
           this.openTradeSignalId = buildSignalId(this.config.strategy, this.config.symbol, event.position.signalTime, event.position.direction);
           if ((await countOpenTradesForSignal(this.openTradeSignalId)) === 0) {
             // Nobody has the strategy ON: don't let an unowned position block the next setup.
@@ -147,7 +152,8 @@ export class FiboQmRunner {
     this.onUpdate(result.output);
   }
 
-  private async persistSignal(position: FiboQmPosition, currentTime: number) {
+  /** `enabledBefore`: for a recovered entry only the accounts whose switch was already on at that moment. */
+  private async persistSignal(position: FiboQmPosition, currentTime: number, enabledBefore?: number) {
     const buy = position.direction === 'BUY';
     const range = {
       rangeStart: position.signalTime,
@@ -159,7 +165,7 @@ export class FiboQmRunner {
       lowerLevel: buy ? position.stopLoss : position.takeProfit2,
     };
     const session = await createTradingSession(this.config.symbol, this.config.strategy, range);
-    const accountIds = await listRecipientIds(this.config.strategy, this.config.symbol);
+    const accountIds = await listRecipientIds(this.config.strategy, this.config.symbol, enabledBefore);
     await createTradesForSignal(
       {
         userId: this.config.userId,

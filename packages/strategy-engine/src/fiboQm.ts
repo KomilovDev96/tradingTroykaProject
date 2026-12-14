@@ -153,7 +153,8 @@ export interface FiboQmAnalysis {
 }
 
 export type FiboQmEvent =
-  | { type: 'SIGNAL_CONFIRMED'; signalId: string; position: FiboQmPosition }
+  /** `recovered`: the entry was reached while the system was not watching; `position.confirmationTime` is that candle. */
+  | { type: 'SIGNAL_CONFIRMED'; signalId: string; position: FiboQmPosition; recovered?: boolean }
   | { type: 'TARGET_HIT'; signalId: string; target: 1; stopLoss: number }
   | {
       type: 'POSITION_CLOSED';
@@ -471,6 +472,24 @@ function closedEvent(position: FiboQmPosition, reason: 'STOP_LOSS' | 'TAKE_PROFI
   };
 }
 
+/**
+ * An entry the system missed (it was down, or had no history) and whose outcome is still open: level 1 was reached
+ * by a candle that started after the setup was already complete, and neither the stop nor TP1 was reached since.
+ * A finished or half-finished trade is never taken afterwards: its result would already be known.
+ */
+function missedEntry(candles: Candle[], currentPrice: number, currentTime: number): { setup: FiboQmSetup; time: number } | null {
+  const { setup, invalidated, entryTimes, tp1Time, exit } = analyzeFiboQm(candles, currentTime);
+  const time = entryTimes?.[0] ?? null;
+  if (!setup || invalidated || time === null || tp1Time !== null || exit) return null;
+  const buy = setup.direction === 'BUY';
+  const live = buy ? currentPrice > setup.stopLoss && currentPrice < setup.takeProfit1 : currentPrice < setup.stopLoss && currentPrice > setup.takeProfit1;
+  if (!live) return null;
+  // The order must have been there when price came: IMB and OB were known before the entry candle opened.
+  const before = candles.filter((c) => c.time + FIBO_QM_TIMEFRAME_MS <= time);
+  const index = before.findIndex((c) => c.time === setup.signalCandle.time);
+  return index >= 0 && isCompleteFiboQmSetup(detectFiboQmSetup(before, index)) ? { setup, time } : null;
+}
+
 /** The setup that became complete with the last candle of `closed`: its breaking candle is that one or one of the two before. */
 function setupCompletedAt(closed: Candle[]): FiboQmSetup | null {
   const last = closed.length - 1;
@@ -523,6 +542,12 @@ export function stepFiboQm(state: FiboQmState, input: FiboQmInput): { state: Fib
       const { setup, invalidated, entryTimes } = analyzeFiboQm(candles, currentTime);
       const waiting = setup && (setup.direction === 'BUY' ? currentPrice < setup.entries.main : currentPrice > setup.entries.main);
       if (waiting && !invalidated && entryTimes?.[0] === null) pending = setup;
+      const missed = missedEntry(candles, currentPrice, currentTime);
+      if (missed) {
+        activePosition = buildFiboQmPosition(missed.setup, missed.time);
+        pending = null;
+        events.push({ type: 'SIGNAL_CONFIRMED', signalId: activePosition.signalId, position: activePosition, recovered: true });
+      }
     }
   } else {
     for (let i = 0; i < closed.length; i++) {

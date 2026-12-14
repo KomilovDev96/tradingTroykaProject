@@ -209,6 +209,11 @@ export async function closeTradeManually(signalId: string, accountId: string, ex
   return trade.count > 0;
 }
 
+/** Open or not: whether this signal was ever traded. */
+export async function countTradesForSignal(signalId: string): Promise<number> {
+  return prisma.trade.count({ where: { signalId } });
+}
+
 export async function countOpenTradesForSignal(signalId: string): Promise<number> {
   return prisma.trade.count({ where: { signalId, status: 'OPEN' } });
 }
