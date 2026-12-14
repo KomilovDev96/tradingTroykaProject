@@ -2062,3 +2062,11 @@ html, body {
 @media (max-width: 420px) {
   .strategy-tabs .ant-tabs-nav .ant-tabs-tab { font-size: 12.5px; padding-inline: 2px; }
 }
+
+/* Super admin: Telegram channels */
+.signal-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.signal-row { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; border: 1px solid rgba(128, 128, 128, 0.25); border-radius: 12px; }
+.signal-row__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.signal-row__tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.signal-row__tags .ant-tag { margin: 0; }
+.signal-checks { display: flex; flex-direction: column; gap: 8px; }

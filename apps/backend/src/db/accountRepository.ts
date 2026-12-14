@@ -1,3 +1,4 @@
+import { CHANNEL_LOGIN } from '../signals/constants';
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma, type Role } from '@prisma/client';
 import { prisma } from './prisma';
@@ -192,7 +193,8 @@ export async function deleteSession(token: string): Promise<void> {
 // --- super admin ----------------------------------------------------------------------------
 
 export async function listAccounts(): Promise<AdminAccountDTO[]> {
-  const rows = await prisma.account.findMany({ select: ADMIN_ACCOUNT_SELECT, orderBy: { createdAt: 'desc' } });
+  // The system account of the Telegram channels is not a person.
+  const rows = await prisma.account.findMany({ where: { login: { not: CHANNEL_LOGIN } }, select: ADMIN_ACCOUNT_SELECT, orderBy: { createdAt: 'desc' } });
   return rows.map(toAdminDTO);
 }
 

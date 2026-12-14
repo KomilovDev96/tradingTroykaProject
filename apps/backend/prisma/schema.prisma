@@ -315,3 +315,39 @@ model StrategyActivation {
   @@id([accountId, strategy])
   @@index([strategy, enabled])
 }
+
+/// A Telegram channel or group that receives the signals and reports of the chosen strategies and pairs.
+model SignalChannel {
+  id          String       @id @default(cuid())
+  /// Numeric chat id as text (ids exceed 32 bits).
+  chatId      String       @unique
+  title       String
+  enabled     Boolean      @default(true)
+  /// 'uz' or 'ru'.
+  language    String       @default("uz")
+  strategies  String[]
+  symbols     String[]
+  /// Besides the entry: 'stop', 'target', 'close', and the 'weekly' / 'monthly' reports.
+  events      String[]
+  lastError   String?
+  /// Period keys already dealt with, so a report goes out once.
+  weeklySent  String?
+  monthlySent String?
+  createdAt   DateTime     @default(now())
+  posts       SignalPost[]
+}
+
+/// What has already been said in a channel about one signal, so nothing is sent twice.
+model SignalPost {
+  channelId   String
+  channel     SignalChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  signalId    String
+  messageId   Int
+  lastStop    Decimal
+  lastTargets Int
+  closed      Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+
+  @@id([channelId, signalId])
+  @@index([closed])
+}

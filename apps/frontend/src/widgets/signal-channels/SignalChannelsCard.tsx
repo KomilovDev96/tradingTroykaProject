@@ -1,0 +1,133 @@
+import { useState } from 'react';
+import { Alert, App, Button, Card, Empty, Input, Popconfirm, Space, Spin, Switch, Tag, Typography } from 'antd';
+import { useDeleteChannel, useSaveSignalToken, useSendToChannel, useSignalsQuery, useUpdateChannel, type SendKind, type SignalChannel } from '../../entities/signals/api/signals';
+import { strategyNameKey } from '../../entities/strategy/model/types';
+import { useT } from '../../shared/i18n';
+import { ChannelDrawer } from './ChannelDrawer';
+import { errorText } from './errorText';
+
+/** Super admin: the bot that posts signals and reports, and the channels and groups it posts to. */
+export function SignalChannelsCard() {
+  const t = useT();
+  const { message } = App.useApp();
+  const { data, isLoading } = useSignalsQuery();
+  const update = useUpdateChannel();
+  const remove = useDeleteChannel();
+  const send = useSendToChannel();
+  const saveToken = useSaveSignalToken();
+  const [editing, setEditing] = useState<SignalChannel | 'new' | null>(null);
+  const [token, setToken] = useState('');
+
+  const run = async (p: Promise<unknown>, done?: string) => {
+    try {
+      await p;
+      if (done) message.success(done);
+      return true;
+    } catch (e) {
+      message.error(errorText(t, e), 6);
+      return false;
+    }
+  };
+  const save = async (value: string) => {
+    if (await run(saveToken.mutateAsync(value), t('signals.saved'))) setToken('');
+  };
+  const sendButton = (c: SignalChannel, kind: SendKind) => (
+    <Button
+      size="small"
+      loading={send.isPending && send.variables?.id === c.id && send.variables.kind === kind}
+      onClick={() => void run(send.mutateAsync({ id: c.id, kind }), t('signals.sent'))}
+    >
+      {t(`signals.send.${kind}` as const)}
+    </Button>
+  );
+
+  if (isLoading || !data) return <Spin />;
+  const { bot, channels, instruments } = data;
+  const pairName = (id: string) => instruments.find((i) => i.id === id)?.name ?? id;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+      <Card title={t('signals.botTitle')}>
+        <Alert
+          showIcon
+          type={bot.username ? 'success' : 'warning'}
+          title={bot.username ? t('signals.botReady', { username: bot.username }) : bot.configured ? t('signals.botBroken') : t('signals.botMissing')}
+          description={bot.own ? t('signals.botOwn', { token: bot.tokenMask ?? '' }) : bot.configured ? t('signals.botServer') : undefined}
+          style={{ marginBottom: 16 }}
+        />
+        <Typography.Paragraph type="secondary">{t('signals.botHint')}</Typography.Paragraph>
+        <Space.Compact style={{ width: '100%', maxWidth: 520 }}>
+          <Input.Password value={token} onChange={(e) => setToken(e.target.value)} placeholder={t('signals.tokenPlaceholder')} autoComplete="new-password" />
+          <Button type="primary" disabled={!token.trim()} loading={saveToken.isPending} onClick={() => void save(token.trim())}>
+            {t('signals.save')}
+          </Button>
+        </Space.Compact>
+        {bot.own && (
+          <Popconfirm title={t('signals.tokenRemoveConfirm')} okText={t('signals.tokenRemove')} cancelText={t('signals.cancel')} onConfirm={() => void save('')}>
+            <Button type="link" style={{ paddingInline: 0, display: 'block' }}>
+              {t('signals.tokenRemove')}
+            </Button>
+          </Popconfirm>
+        )}
+      </Card>
+
+      <Card
+        title={t('signals.channelsTitle')}
+        extra={
+          <Button type="primary" size="small" disabled={!bot.configured} onClick={() => setEditing('new')}>
+            {t('signals.add')}
+          </Button>
+        }
+      >
+        <Typography.Paragraph type="secondary">{t('signals.channelsHint')}</Typography.Paragraph>
+        {channels.length === 0 ? (
+          <Empty description={t('signals.empty')} />
+        ) : (
+          <ul className="signal-rows">
+            {channels.map((c) => (
+              <li key={c.id} className="signal-row">
+                <div className="signal-row__head">
+                  <div style={{ minWidth: 0 }}>
+                    <Typography.Text strong ellipsis style={{ display: 'block' }}>
+                      {c.title}
+                    </Typography.Text>
+                    <Typography.Text type="secondary">{c.language === 'ru' ? 'Русский' : 'Özbekça'}</Typography.Text>
+                  </div>
+                  <Switch checked={c.enabled} aria-label={c.title} onChange={(enabled) => void run(update.mutateAsync({ id: c.id, enabled }))} />
+                </div>
+                <div className="signal-row__tags">
+                  {c.strategies.map((id) => (
+                    <Tag key={id} color="gold">
+                      {t(strategyNameKey(id))}
+                    </Tag>
+                  ))}
+                  {c.symbols.map((id) => (
+                    <Tag key={id}>{pairName(id)}</Tag>
+                  ))}
+                </div>
+                <Typography.Text type="secondary">
+                  {[t('signals.event.entry'), ...c.events.map((e) => t(`signals.event.${e}` as const))].join(' · ')}
+                </Typography.Text>
+                {c.lastError && <Alert type="error" showIcon title={c.lastError} />}
+                <Space wrap>
+                  {sendButton(c, 'test')}
+                  {sendButton(c, 'week')}
+                  {sendButton(c, 'month')}
+                  <Button size="small" onClick={() => setEditing(c)}>
+                    {t('signals.edit')}
+                  </Button>
+                  <Popconfirm title={t('signals.deleteConfirm')} okText={t('signals.delete')} cancelText={t('signals.cancel')} onConfirm={() => void run(remove.mutateAsync(c.id))}>
+                    <Button size="small" danger>
+                      {t('signals.delete')}
+                    </Button>
+                  </Popconfirm>
+                </Space>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      <ChannelDrawer channel={editing} state={data} onClose={() => setEditing(null)} />
+    </div>
+  );
+}

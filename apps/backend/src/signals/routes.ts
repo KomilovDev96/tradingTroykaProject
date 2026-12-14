@@ -1,0 +1,132 @@
+import { Router, type Request, type Response, type NextFunction } from 'express';
+import { listEnabledInstrumentIds } from '../db/instrumentRepository';
+import { prisma } from '../db/prisma';
+import { STRATEGY_IDS } from '../db/strategyActivationRepository';
+import { INSTRUMENTS } from '../instruments/catalog';
+import { callBot, listSeenChats, saveSignalToken, signalToken } from './bot';
+import { syncChannelSwitches } from './channelAccount';
+import { buildReport } from './publisher';
+
+type Handler = (req: Request, res: Response) => Promise<unknown>;
+const route = (handler: Handler) => (req: Request, res: Response, next: NextFunction) => {
+  handler(req, res).catch(next);
+};
+
+const EVENTS = ['stop', 'target', 'close', 'weekly', 'monthly'];
+const only = (value: unknown, allowed: readonly string[]) => (Array.isArray(value) ? [...new Set(value.filter((x): x is string => allowed.includes(x as string)))] : null);
+
+/** The fields present in the body, cleaned; null = something is not acceptable. */
+function parseChannel(body: Record<string, unknown>) {
+  const out: { enabled?: boolean; language?: string; strategies?: string[]; symbols?: string[]; events?: string[] } = {};
+  if (typeof body.enabled === 'boolean') out.enabled = body.enabled;
+  if (body.language !== undefined) {
+    if (body.language !== 'uz' && body.language !== 'ru') return null;
+    out.language = body.language;
+  }
+  for (const [key, allowed] of [['strategies', STRATEGY_IDS], ['symbols', INSTRUMENTS.map((x) => x.id)], ['events', EVENTS]] as const) {
+    if (body[key] === undefined) continue;
+    const list = only(body[key], allowed);
+    if (!list || (key !== 'events' && list.length === 0)) return null;
+    out[key] = list;
+  }
+  return out;
+}
+
+const fail = (res: Response, err: unknown) => res.status(400).json({ error: 'TELEGRAM_FAILED', detail: err instanceof Error ? err.message : String(err) });
+
+/** Super admin only (mounted inside the admin router). The token is write-only: never sent back. */
+export function createSignalRouter(): Router {
+  const router = Router();
+
+  router.get('/', route(async (_req, res) => {
+    const { token, own } = await signalToken();
+    const username = token ? await callBot<{ username: string }>(token, 'getMe').then((m) => m.username, () => null) : null;
+    const enabled = new Set(await listEnabledInstrumentIds());
+    res.json({
+      bot: { configured: token !== null, own, username, tokenMask: token ? `${token.split(':')[0]}:••••${token.slice(-3)}` : null },
+      channels: await prisma.signalChannel.findMany({ orderBy: { createdAt: 'asc' } }),
+      strategies: STRATEGY_IDS,
+      instruments: INSTRUMENTS.filter((x) => enabled.has(x.id)).map((x) => ({ id: x.id, name: x.name })),
+      seenChats: own ? [] : await listSeenChats(),
+    });
+  }));
+
+  router.put('/token', route(async (req, res) => {
+    const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+    // Empty = go back to the server's bot.
+    if (token) {
+      try {
+        await callBot(token, 'getMe');
+      } catch (err) {
+        return void fail(res, err);
+      }
+    }
+    await saveSignalToken(token);
+    res.json({ ok: true });
+  }));
+
+  router.post('/channels', route(async (req, res) => {
+    const input = parseChannel(req.body ?? {});
+    const chat = typeof req.body?.chatId === 'string' ? req.body.chatId.trim() : '';
+    if (!chat || !input?.strategies || !input.symbols) return void res.status(400).json({ error: 'INVALID_REQUEST' });
+    const { token } = await signalToken();
+    if (!token) return void fail(res, new Error('Токен бота не задан'));
+    let found: { id: number; title?: string; type: string };
+    try {
+      found = await callBot(token, 'getChat', { chat_id: chat });
+      if (found.type === 'private') throw new Error('Это личный чат, нужен канал или группа');
+      const me = await callBot<{ id: number }>(token, 'getMe');
+      const member = await callBot<{ status: string }>(token, 'getChatMember', { chat_id: found.id, user_id: me.id });
+      if (found.type === 'channel' && member.status !== 'administrator') throw new Error('Добавьте бота в канал администратором');
+      if (member.status === 'left' || member.status === 'kicked') throw new Error('Бот не состоит в этой группе');
+    } catch (err) {
+      return void fail(res, err);
+    }
+    const chatId = String(found.id);
+    if (await prisma.signalChannel.findUnique({ where: { chatId } })) return void res.status(409).json({ error: 'CHANNEL_EXISTS' });
+    const channel = await prisma.signalChannel.create({
+      data: { chatId, title: found.title ?? chat, language: input.language ?? 'uz', strategies: input.strategies, symbols: input.symbols, events: input.events ?? ['target', 'close', 'weekly', 'monthly'] },
+    });
+    await syncChannelSwitches();
+    res.status(201).json(channel);
+  }));
+
+  router.patch('/channels/:id', route(async (req, res) => {
+    const input = parseChannel(req.body ?? {});
+    if (!input) return void res.status(400).json({ error: 'INVALID_REQUEST' });
+    const { count } = await prisma.signalChannel.updateMany({ where: { id: String(req.params.id) }, data: input });
+    if (count === 0) return void res.status(404).json({ error: 'NOT_FOUND' });
+    await syncChannelSwitches();
+    res.json({ ok: true });
+  }));
+
+  router.delete('/channels/:id', route(async (req, res) => {
+    const { count } = await prisma.signalChannel.deleteMany({ where: { id: String(req.params.id) } });
+    if (count === 0) return void res.status(404).json({ error: 'NOT_FOUND' });
+    await syncChannelSwitches();
+    res.json({ ok: true });
+  }));
+
+  /** `kind` = 'test' (a hello), 'week' or 'month' (the report of the last finished period, sent now). */
+  router.post('/channels/:id/send', route(async (req, res) => {
+    const channel = await prisma.signalChannel.findUnique({ where: { id: String(req.params.id) } });
+    if (!channel) return void res.status(404).json({ error: 'NOT_FOUND' });
+    const kind = req.body?.kind;
+    if (kind !== 'test' && kind !== 'week' && kind !== 'month') return void res.status(400).json({ error: 'INVALID_REQUEST' });
+    const { token } = await signalToken();
+    if (!token) return void fail(res, new Error('Токен бота не задан'));
+    const text =
+      kind === 'test'
+        ? channel.language === 'ru' ? '✅ Проверка связи: сюда будут приходить сигналы VantoraFX.' : '✅ Aloqa tekşiruvi: bu yerga VantoraFX signallari keladi.'
+        : (await buildReport(channel, kind)).text;
+    if (!text) return void res.status(409).json({ error: 'NOTHING_TO_REPORT' });
+    try {
+      await callBot(token, 'sendMessage', { chat_id: channel.chatId, text, parse_mode: 'HTML' });
+    } catch (err) {
+      return void fail(res, err);
+    }
+    res.json({ ok: true });
+  }));
+
+  return router;
+}

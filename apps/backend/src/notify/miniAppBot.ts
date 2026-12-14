@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { env } from '../env';
+import { rememberChat } from '../signals/bot';
 
 /**
  * The Mini App bot: answers any message with a button that opens the app. Telegram pushes updates to a webhook
@@ -34,11 +35,18 @@ const TEXTS: Record<'ru' | 'uz', { text: string; button: string }> = {
 };
 
 interface Update {
+  my_chat_member?: { chat: { id: number; type: string; title?: string }; new_chat_member: { status: string } };
   message?: { chat: { id: number; type: string }; from?: { language_code?: string }; text?: string };
 }
 
 /** Any private message → a short greeting and the button that opens the Mini App. */
 export async function handleBotUpdate(update: Update): Promise<void> {
+  const membership = update.my_chat_member;
+  if (membership && membership.chat.type !== 'private') {
+    const present = !['left', 'kicked'].includes(membership.new_chat_member.status);
+    await rememberChat({ id: String(membership.chat.id), title: membership.chat.title ?? String(membership.chat.id) }, present);
+    return;
+  }
   const message = update.message;
   if (!message || message.chat.type !== 'private') return;
   const lang = message.from?.language_code?.startsWith('ru') ? 'ru' : 'uz';
@@ -58,7 +66,7 @@ export async function registerBotWebhook(): Promise<void> {
     await api('setWebhook', {
       url: `${env.frontendOrigin}${WEBHOOK_PATH}`,
       secret_token: webhookSecret(),
-      allowed_updates: ['message'],
+      allowed_updates: ['message', 'my_chat_member'],
       drop_pending_updates: true,
     });
     console.log('[telegram] Mini App bot webhook registered');

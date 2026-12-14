@@ -9,6 +9,8 @@ import { startCalendar } from './marketdata/calendar';
 import { startNews } from './marketdata/news';
 import { loadTelegram, startTelegramNotifier } from './notify/telegram';
 import { registerBotWebhook } from './notify/miniAppBot';
+import { syncChannelSwitches } from './signals/channelAccount';
+import { startSignalPublisher } from './signals/publisher';
 import { BRIEFING_MAX_AGE_MS, briefingAgeMs, loadBriefing, refreshBriefing, releasedSince } from './ai/briefing';
 import { computeContext, formatContext } from './ai/marketContext';
 import { loadAiConfig } from './ai/aiConfig';
@@ -109,6 +111,8 @@ async function main() {
   await loadAiConfig();
   startCalendar();
   startNews();
+  await syncChannelSwitches().catch((err) => console.error('[signals] switch sync failed:', err));
+  startSignalPublisher();
   void registerBotWebhook();
   await loadBriefing();
   await loadTelegram();

@@ -10,6 +10,7 @@ import { TelegramMiniAppCard } from '../../widgets/admin/TelegramMiniAppCard';
 import { UserDetailDrawer } from '../../widgets/admin/UserDetailDrawer';
 import { UserFormModal } from '../../widgets/admin/UserFormModal';
 import { UsersTable } from '../../widgets/admin/UsersTable';
+import { SignalChannelsCard } from '../../widgets/signal-channels/SignalChannelsCard';
 import { useT } from '../../shared/i18n';
 
 /** The super admin's own window: every account's results, user management and password-reset requests. */
@@ -57,6 +58,7 @@ export function AdminPage() {
                 />
               ),
             },
+            { key: 'telegram', label: 'Telegram', children: <SignalChannelsCard /> },
             { key: 'authors', label: t('admin.tabAuthors'), children: <AuthorsCard /> },
             { key: 'instruments', label: t('admin.tabInstruments'), children: <InstrumentsCard /> },
             { key: 'banners', label: t('admin.tabBanners'), children: <BannersCard /> },

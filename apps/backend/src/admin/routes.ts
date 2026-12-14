@@ -13,6 +13,7 @@ import {
 } from '../db/accountRepository';
 import { countOpenTradesByAccount, getAllClosedTrades, listTrades, type TradeDTO } from '../db/tradeRepository';
 import { env } from '../env';
+import { createSignalRouter } from '../signals/routes';
 import { computeByDirection, computeSummary } from '../stats/computeStats';
 
 type Handler = (req: Request, res: Response) => Promise<unknown>;
@@ -44,6 +45,7 @@ function groupByAccount(trades: TradeDTO[]): Map<string, TradeDTO[]> {
 export function createAdminRouter(): Router {
   const router = Router();
   router.use(requireSuperAdmin);
+  router.use('/signals', createSignalRouter());
 
   /** What the admin card needs to set up the Mini App; never the token itself. */
   router.get('/telegram-miniapp', (_req, res) => {

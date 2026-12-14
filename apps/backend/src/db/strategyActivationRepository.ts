@@ -1,6 +1,7 @@
 import { prisma } from './prisma';
 import { selectRecipients } from './strategyActivation';
 import { env } from '../env';
+import { CHANNEL_LOGIN } from '../signals/constants';
 import { AI_LONG_STRATEGY, AI_STRATEGY, FIBO_QM_STRATEGY } from '../strategies';
 
 export const STRATEGY_IDS = ['TROYKA', 'TROYKA_H1', AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY] as const;
@@ -35,7 +36,9 @@ export async function listRecipientIds(strategy: string, symbol?: string, enable
   if (rows.length === 0) return [];
   const accounts = await prisma.account.findMany({
     where: { id: { in: rows.map((r) => r.accountId) } },
-    select: { id: true, role: true, analysisPaused: true },
+    select: { id: true, role: true, analysisPaused: true, login: true },
   });
+  // The Telegram channels' account may hold AI positions too: only the super admin can point a channel at them.
+  for (const a of accounts) if (a.login === CHANNEL_LOGIN) a.role = 'SUPERADMIN';
   return selectRecipients(accounts, new Set(rows.map((r) => r.accountId)), SUPERADMIN_ONLY.has(strategy));
 }
