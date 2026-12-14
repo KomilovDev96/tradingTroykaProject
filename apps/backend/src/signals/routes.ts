@@ -3,9 +3,11 @@ import { listEnabledInstrumentIds } from '../db/instrumentRepository';
 import { prisma } from '../db/prisma';
 import { STRATEGY_IDS } from '../db/strategyActivationRepository';
 import { INSTRUMENTS } from '../instruments/catalog';
-import { callBot, listSeenChats, saveSignalToken, signalToken } from './bot';
+import { callBot, listSeenChats, saveSignalToken, sendPhoto, signalToken } from './bot';
 import { syncChannelSwitches } from './channelAccount';
 import { buildReport } from './publisher';
+import { signalChart } from './signalChart';
+import type { Language } from './messages';
 
 type Handler = (req: Request, res: Response) => Promise<unknown>;
 const route = (handler: Handler) => (req: Request, res: Response, next: NextFunction) => {
@@ -121,7 +123,10 @@ export function createSignalRouter(): Router {
         : (await buildReport(channel, kind)).text;
     if (!text) return void res.status(409).json({ error: 'NOTHING_TO_REPORT' });
     try {
-      await callBot(token, 'sendMessage', { chat_id: channel.chatId, text, parse_mode: 'HTML' });
+      // The test also shows that pictures get through: the market right now, without any signal on it.
+      const picture = kind === 'test' ? await signalChart(channel.symbols[0]!, '5m', null, channel.language as Language) : null;
+      if (picture) await sendPhoto(token, { chat_id: channel.chatId, caption: text, parse_mode: 'HTML' }, picture);
+      else await callBot(token, 'sendMessage', { chat_id: channel.chatId, text, parse_mode: 'HTML' });
     } catch (err) {
       return void fail(res, err);
     }

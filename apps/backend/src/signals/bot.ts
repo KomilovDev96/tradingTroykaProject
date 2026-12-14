@@ -14,14 +14,21 @@ export const saveSignalToken = (token: string) => writeSetting(TOKEN_KEY, token)
 
 /** One Bot API call. The error text is Telegram's own description and never contains the token. */
 export async function callBot<T>(token: string, method: string, body: Record<string, unknown> = {}): Promise<T> {
+  return request<T>(token, method, { headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify(body) });
+}
+
+/** A picture with its text under it. */
+export function sendPhoto<T>(token: string, fields: Record<string, unknown>, png: Buffer): Promise<T> {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) form.set(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
+  form.set('photo', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'chart.png');
+  return request<T>(token, 'sendPhoto', { body: form });
+}
+
+async function request<T>(token: string, method: string, init: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json; charset=utf-8' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
-    });
+    res = await fetch(`https://api.telegram.org/bot${token}/${method}`, { ...init, method: 'POST', signal: AbortSignal.timeout(30_000) });
   } catch {
     throw new Error('Не удалось связаться с Telegram');
   }

@@ -382,6 +382,11 @@ function progressOf(closed: Candle[], setup: FiboQmSetup | null, live: boolean, 
     : { direction: 'BUY', done: buy!.done, level: buy!.level };
 }
 
+/** How close the NEXT setup is, leaving out the newest one: for when that one is already finished for the viewer. */
+export function fiboQmNextProgress(candles: Candle[], currentTime: number): FiboQmProgress | null {
+  return progressOf(candles.filter((c) => c.time + FIBO_QM_TIMEFRAME_MS <= currentTime), null, false, false);
+}
+
 /** Analysis section: structure, last swings, the newest setup and which entries were reached. */
 export function analyzeFiboQm(candles: Candle[], currentTime: number): FiboQmAnalysis {
   const closed = candles.filter((c) => c.time + FIBO_QM_TIMEFRAME_MS <= currentTime);

@@ -1,9 +1,10 @@
 import type { SignalChannel } from '@prisma/client';
 import { prisma } from '../db/prisma';
-import { callBot, signalToken } from './bot';
+import { callBot, sendPhoto, signalToken } from './bot';
 import { CHANNEL_LOGIN } from './constants';
 import { entryMessage, followUps, type Language, type SignalTrade } from './messages';
 import { lastPeriod, reportMessage, type ReportKind } from './report';
+import { signalChart } from './signalChart';
 
 /**
  * Says in the channels what happens to the system account's positions. It reads the database instead of hooking
@@ -36,13 +37,11 @@ function toSignal(row: TradeRow): SignalTrade {
   };
 }
 
-async function send(token: string, chatId: string, text: string, replyTo?: number): Promise<number> {
-  const message = await callBot<{ message_id: number }>(token, 'sendMessage', {
-    chat_id: chatId,
-    text,
-    parse_mode: 'HTML',
-    ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}),
-  });
+async function send(token: string, chatId: string, text: string, replyTo?: number, picture?: Buffer | null): Promise<number> {
+  const common = { chat_id: chatId, parse_mode: 'HTML', ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}) };
+  const message = picture
+    ? await sendPhoto<{ message_id: number }>(token, { ...common, caption: text }, picture)
+    : await callBot<{ message_id: number }>(token, 'sendMessage', { ...common, text });
   await new Promise((r) => setTimeout(r, SEND_GAP_MS));
   return message.message_id;
 }
@@ -89,7 +88,10 @@ async function publishChannel(channel: SignalChannel, token: string, accountId: 
     const trade = toSignal(row);
     // The stop the signal was given with: it may already have moved.
     const given = { ...trade, stopLoss: row.initialStopLoss?.toNumber() ?? trade.stopLoss };
-    const messageId = await send(token, channel.chatId, entryMessage(given, channel.language as Language));
+    const lang = channel.language as Language;
+    // The entry picture is the moment of the entry, even if the trade has moved on since.
+    const picture = await signalChart(row.symbol, row.timeframe, { ...given, status: 'OPEN', exitPrice: null, exitTime: null, pnlPoints: null }, lang);
+    const messageId = await send(token, channel.chatId, entryMessage(given, lang), undefined, picture);
     await prisma.signalPost.create({ data: { channelId: channel.id, signalId: row.signalId, messageId, lastStop: given.stopLoss, lastTargets: 0 } });
   }
 
@@ -103,7 +105,14 @@ async function publishChannel(channel: SignalChannel, token: string, accountId: 
     if (!row) continue;
     const before = { lastStop: post.lastStop.toNumber(), lastTargets: post.lastTargets, closed: post.closed };
     const { texts, next } = followUps(toSignal(row), before, channel.events, channel.language as Language);
-    for (const text of texts) await send(token, channel.chatId, text, post.messageId);
+    for (const [i, text] of texts.entries()) {
+      // The last message of a finished trade is its close: it gets the picture of the whole trade.
+      const picture =
+        next.closed && i === texts.length - 1 && channel.events.includes('close')
+          ? await signalChart(row.symbol, row.timeframe, { ...toSignal(row), exitTime: row.exitTime?.getTime() ?? null }, channel.language as Language)
+          : null;
+      await send(token, channel.chatId, text, post.messageId, picture);
+    }
     if (next.lastStop !== before.lastStop || next.lastTargets !== before.lastTargets || next.closed !== before.closed) {
       await prisma.signalPost.update({ where: { channelId_signalId: { channelId: channel.id, signalId: post.signalId } }, data: next });
     }

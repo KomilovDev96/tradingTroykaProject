@@ -1,11 +1,12 @@
 import { ClosePositionButton } from '../../features/close-position/ui/ClosePositionButton';
 import { fiboQmLevels, fiboQmPnl, type FiboQmProgress } from '@troyka/strategy-engine';
+import { useFiboQmView } from '../../entities/strategy/model/fiboQmView';
 import { Alert, Card, Col, Empty, Progress, Row, Space, Tag, Typography, Descriptions } from 'antd';
 import { useAiStatus } from '../../entities/ai/api/ai';
 import { useAiLongStatus } from '../../entities/ai-long/api/aiLong';
 import { useMarketStore } from '../../entities/market/model/store';
 import { AI, AI_LONG, FIBO_QM, LONG_TERM, SCALPING } from '../../entities/strategy/model/types';
-import { useOpenTradesQuery, useTradesQuery } from '../../entities/trade/api/queries';
+import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import { useStrategyActivation } from '../../entities/strategy/api/activation';
 import { useT } from '../../shared/i18n';
 import type { TradeDTO } from '../../entities/trade/model/types';
@@ -382,9 +383,9 @@ export function FiboQmAnalysisTab() {
   const o = useMarketStore((s) => s.fiboQmOutput);
   const candles = useMarketStore((s) => s.fiboQmCandles);
   const timezone = useMarketStore((s) => s.timezone);
+  const { setup: s } = useFiboQmView();
   if (!o) return <Waiting />;
   const a = o.analysis;
-  const s = a.setup;
   const buy = s?.direction === 'BUY';
   const brokenLabel = t(buy ? 'fibo.a.brokenHigh' : 'fibo.a.brokenLow');
   const levels: ChartLevel[] = s
@@ -427,7 +428,6 @@ export function FiboQmAnalysisTab() {
         <Alert type="warning" showIcon title={t('fibo.a.noSetup')} />
       ) : (
         <>
-          {a.invalidated && <Alert type="warning" showIcon title={t('fibo.a.invalidated')} />}
           <Row gutter={[16, 16]}>
             <Col xs={24} lg={12}>
               <Card size="small" title={t('fibo.a.fibTitle')} extra={<Tag color={buy ? 'success' : 'error'}>{buy ? t('strat.e.buy') : t('strat.e.sell')}</Tag>}>
@@ -514,11 +514,10 @@ export function FiboQmEntriesTab() {
   const o = useMarketStore((s) => s.fiboQmOutput);
   const candles = useMarketStore((s) => s.fiboQmCandles);
   const mine = useOpenTradesQuery(FIBO_QM).data?.[0] ?? null;
-  const closedTrades = useTradesQuery({ strategy: FIBO_QM, closedOnly: true }).data;
+  const view = useFiboQmView();
   const timezone = useMarketStore((s) => s.timezone);
-  const latest = o?.analysis.setup && !o.analysis.invalidated ? o.analysis.setup : null;
   // An open trade shows its own setup; otherwise the one waiting for entry, else the newest live one.
-  const candidate = o?.pending ?? latest;
+  const candidate = o?.pending ?? view.setup;
   const setup = mine ? (o?.analysis.setup?.signalCandle.time === mine.movementStartTime ? o.analysis.setup : null) : candidate;
   const buy = mine ? mine.direction === 'BUY' : setup?.direction === 'BUY';
   const current = !!setup && setup.signalId === o?.analysis.setup?.signalId;
@@ -559,9 +558,8 @@ export function FiboQmEntriesTab() {
   const rr = risk > 0 && entry !== null && tp1 !== null && tp2 !== null ? (Math.abs(tp1 - entry) + Math.abs(tp2 - entry)) / 2 / risk : null;
   const dir = mine?.direction ?? setup?.direction ?? null;
   // What happened to THIS setup for THIS account: an open trade, a closed one, or nothing (it was over, or started, before the strategy was on).
-  const closed = !mine && setup ? (closedTrades?.find((x) => x.movementStartTime === setup.signalCandle.time) ?? null) : null;
-  const enteredInHistory = !mine && !closed && current && touched?.[0] === true;
-  const state: 'OPEN' | 'CLOSED' | 'MISSED' | 'PENDING' | 'NONE' = mine ? 'OPEN' : closed ? 'CLOSED' : enteredInHistory ? 'MISSED' : setup ? 'PENDING' : 'NONE';
+  const enteredInHistory = !mine && current && touched?.[0] === true;
+  const state: PositionState = mine ? 'OPEN' : enteredInHistory ? 'MISSED' : setup ? 'PENDING' : 'NONE';
   const history = state === 'MISSED' ? t('fibo.q.touched') : undefined;
   if (history) for (const r of rows) r.doneLabel = history;
   const reached = (row: PlanRow | undefined) => row?.done && <Tag color="success" style={{ margin: '0 0 0 8px' }}>{row.doneLabel ?? t('strat.reached')}</Tag>;
@@ -581,7 +579,6 @@ export function FiboQmEntriesTab() {
       <FiboQmSignalCard
         state={state}
         mine={mine}
-        closed={closed}
         setup={setup}
         now={o?.currentPrice ?? null}
         pnl={pnl}
@@ -592,12 +589,10 @@ export function FiboQmEntriesTab() {
         tp1={tp1}
         tp2={tp2}
         direction={dir}
-        progress={o?.analysis.progress ?? null}
-        exit={exit}
+        progress={view.progress}
         enteredAt={o?.analysis.entryTimes?.[0] ?? null}
         timezone={timezone}
       />
-      {exit && !mine && state !== 'MISSED' && <Alert type={exit.reason === 'TAKE_PROFIT' ? 'success' : exit.reason === 'BREAKEVEN' ? 'warning' : 'error'} showIcon title={t(exit.reason === 'TAKE_PROFIT' ? 'fibo.e.doneTp' : exit.reason === 'BREAKEVEN' ? 'fibo.e.doneBe' : 'fibo.e.doneStop')} />}
       {!exit && !mine && tp1Time && <Alert type="success" showIcon title={t('fibo.e.halfDone')} />}
 
       <Card title={t('fibo.e.entriesTitle')}>
@@ -605,7 +600,7 @@ export function FiboQmEntriesTab() {
           <Typography.Text type="secondary">{t('fibo.e.noSetup')}</Typography.Text>
         ) : (
           <>
-            {!mine && o?.pending && !exit && <Alert type="info" showIcon title={t('fibo.e.pending')} style={{ marginBottom: 16 }} />}
+            {!mine && o?.pending && <Alert type="info" showIcon title={t('fibo.e.pending')} style={{ marginBottom: 16 }} />}
             <Descriptions column={{ xs: 1, sm: 2 }} size="small" bordered>
               {rows.map((r, i) => (
                 <Descriptions.Item key={r.label} label={r.label}>
@@ -636,13 +631,12 @@ export function FiboQmEntriesTab() {
   );
 }
 
-type PositionState = 'OPEN' | 'CLOSED' | 'MISSED' | 'PENDING' | 'NONE';
+type PositionState = 'OPEN' | 'MISSED' | 'PENDING' | 'NONE';
 
 /** The one place that says where the Fibo QM position stands, whatever the chart shows. «Закрыть позицию» is always here. */
 function FiboQmSignalCard(p: {
   state: PositionState;
   mine: TradeDTO | null;
-  closed: TradeDTO | null;
   setup: FiboQmSetup | null;
   now: number | null;
   pnl: number | null;
@@ -655,7 +649,6 @@ function FiboQmSignalCard(p: {
   tp2: number | null;
   direction: 'BUY' | 'SELL' | null;
   progress: FiboQmProgress | null;
-  exit: { reason: 'TAKE_PROFIT' | 'STOP_LOSS' | 'BREAKEVEN' } | null;
   enteredAt: number | null;
   timezone: string;
 }) {
@@ -663,7 +656,6 @@ function FiboQmSignalCard(p: {
   const act = useStrategyActivation(FIBO_QM);
   const signed = (v: number) => `${v >= 0 ? '+' : ''}${priceText(v)}`;
   const nowText = p.now === null ? '—' : priceText(p.now);
-  const reason = (r: 'TAKE_PROFIT' | 'STOP_LOSS' | 'BREAKEVEN') => t(r === 'TAKE_PROFIT' ? 'fibo.q.rTp' : r === 'BREAKEVEN' ? 'fibo.q.rBe' : 'fibo.q.rSl');
   let body: React.ReactNode;
   if (p.state === 'OPEN' && p.mine) {
     body = (
@@ -674,16 +666,6 @@ function FiboQmSignalCard(p: {
         description={t(p.half ? 'fibo.q.half' : 'fibo.q.full')}
       />
     );
-  } else if (p.state === 'CLOSED' && p.closed) {
-    const c = p.closed;
-    const r = c.result === 'STOP_LOSS' ? 'STOP_LOSS' : c.result === 'MANUAL_CLOSE' ? null : p.exit?.reason ?? 'TAKE_PROFIT';
-    body = (
-      <Alert
-        type={(c.pnlPoints ?? 0) >= 0 ? 'success' : 'error'}
-        showIcon
-        title={t('fibo.q.closedBy', { reason: r ? reason(r) : t('fibo.q.rMan'), pnl: signed(c.pnlPoints ?? 0) })}
-      />
-    );
   } else if (p.state === 'MISSED') {
     body = (
       <Space orientation="vertical" size={6} style={{ width: '100%' }}>
@@ -692,7 +674,6 @@ function FiboQmSignalCard(p: {
           showIcon
           title={t('fibo.q.missed', { time: p.enteredAt ? formatDateTime(p.enteredAt, p.timezone) : '—', now: nowText })}
         />
-        {p.exit && <Typography.Text type="secondary">{t('fibo.q.missedOver', { reason: reason(p.exit.reason) })}</Typography.Text>}
         {act.enabled === false && <Typography.Text type="secondary">{t('act.off.text')}</Typography.Text>}
       </Space>
     );
