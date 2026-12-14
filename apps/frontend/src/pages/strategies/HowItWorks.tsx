@@ -10,6 +10,7 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   AI: { prefix: 'how.ai', steps: 4, stop: 3, take: 2, none: 7 },
   AI_LONG: { prefix: 'how.aiLong', steps: 5, stop: 4, take: 3, none: 7 },
   FIBO_QM: { prefix: 'how.fibo', steps: 5, stop: 2, take: 2, none: 5 },
+  SR_ZONE: { prefix: 'how.sr', steps: 5, stop: 2, take: 2, none: 5 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>
@@ -87,6 +88,17 @@ const DIAGRAMS: Record<StrategyId, Diagram> = {
       { y: 156, kind: 'stop', label: 'how.d.level0' },
     ],
   },
+  // BUY geometry: price falls into support, a hammer forms there, the target is the resistance above.
+  SR_ZONE: {
+    candles: [[84, 104], [104, 122], [126, 118]],
+    path: '72,118 96,104 112,110 140,82 160,88 196,56 222,40',
+    levels: [
+      { y: 40, kind: 'tp', label: 'how.d.resistance' },
+      { y: 118, kind: 'entry', label: 'how.d.entry' },
+      { y: 134, kind: 'moved', label: 'how.d.support' },
+      { y: 158, kind: 'stop', label: 'how.d.stop' },
+    ],
+  },
 };
 
 /** Fibo QM trades both ways: its sell example is the buy one turned upside down. */
@@ -95,7 +107,7 @@ function upsideDown(d: (typeof DIAGRAMS)[StrategyId]): (typeof DIAGRAMS)[Strateg
   return {
     candles: d.candles.map(([o, c]) => [flip(o), flip(c)] as (typeof d.candles)[number]),
     path: d.path.split(' ').map((p) => p.split(',')).map(([x, y]) => `${x},${flip(Number(y))}`).join(' '),
-    levels: d.levels.map((l) => ({ ...l, y: flip(l.y), label: l.label === 'how.d.oldHigh' ? 'how.d.oldLow' : l.label })),
+    levels: d.levels.map((l) => ({ ...l, y: flip(l.y), label: l.label === 'how.d.oldHigh' ? 'how.d.oldLow' : l.label === 'how.d.support' ? 'how.d.resistance' : l.label === 'how.d.resistance' ? 'how.d.support' : l.label })),
   };
 }
 
@@ -176,7 +188,7 @@ export function HowItWorks({ strategy }: { strategy: StrategyId }) {
 
       <section className="how-card">
         <h3 className="how-h">{t('how.example')}</h3>
-        {strategy === 'FIBO_QM' ? (
+        {strategy === 'FIBO_QM' || strategy === 'SR_ZONE' ? (
           <>
             <ExampleDiagram strategy={strategy} side="BUY" />
             <ExampleDiagram strategy={strategy} side="SELL" />

@@ -11,6 +11,7 @@ export function useMarketSocket() {
   const applyUpdate = useMarketStore((s) => s.applyUpdate);
   const applyLongTermUpdate = useMarketStore((s) => s.applyLongTermUpdate);
   const applyFiboQmUpdate = useMarketStore((s) => s.applyFiboQmUpdate);
+  const applySrUpdate = useMarketStore((s) => s.applySrUpdate);
   const setConnectionStatus = useMarketStore((s) => s.setConnectionStatus);
   const symbol = useMarketStore((s) => s.symbol);
   const socketRef = useRef<WebSocket | null>(null);
@@ -45,6 +46,7 @@ export function useMarketSocket() {
             output: message.output ?? null,
             longTerm: message.longTerm,
             fiboQm: message.fiboQm,
+            srZone: message.srZone,
           });
         } else if (message.type === 'update') {
           applyUpdate({ output: message.output, candles: message.candles ?? [] });
@@ -52,6 +54,8 @@ export function useMarketSocket() {
           applyLongTermUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'update-fibo-qm') {
           applyFiboQmUpdate({ output: message.output, candles: message.candles ?? [] });
+        } else if (message.type === 'update-sr-zone') {
+          applySrUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'trades-changed') {
           // Section 41: dashboard/trade journal refresh automatically, no manual reload.
           queryClient.invalidateQueries({ predicate: (q) => ['open-trades', 'trades', 'stats'].includes(q.queryKey[0] as string) });
@@ -74,7 +78,7 @@ export function useMarketSocket() {
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       socket?.close();
     };
-  }, [applySnapshot, applyUpdate, applyLongTermUpdate, applyFiboQmUpdate, setConnectionStatus, queryClient]);
+  }, [applySnapshot, applyUpdate, applyLongTermUpdate, applyFiboQmUpdate, applySrUpdate, setConnectionStatus, queryClient]);
 
   // Switching the pair: tell the server which one to stream.
   useEffect(() => {

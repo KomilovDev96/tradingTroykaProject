@@ -1,6 +1,6 @@
 const STEPS = [300, 900, 1800, 3600, 14_400, 86_400];
 /** The finest candles worth showing for a strategy's own timeframe. */
-const FINEST: Record<string, number> = { '30m': 1800, '1h': 3600, '4h': 3600 };
+const FINEST: Record<string, number> = { '15m': 900, '30m': 1800, '1h': 3600, '4h': 3600 };
 const BEFORE = 45;
 const AFTER = 25;
 

@@ -1,10 +1,11 @@
 import { getOpenTrades, type TradeDTO } from '../db/tradeRepository';
 import type { Instrument } from '../instruments/catalog';
 import { fetchCandles, streamPrices } from '../marketdata/derivClient';
-import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY } from '../strategies';
+import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY } from '../strategies';
 import { FiboQmRunner } from './fiboQmRunner';
 import { LongTermRunner } from './longTermRunner';
 import { EngineRunner } from './runner';
+import { SrZoneRunner } from './srZoneRunner';
 
 const GRANULARITY_SECONDS = 300; // 5 minutes
 const HISTORY_COUNT = 200;
@@ -14,6 +15,9 @@ const M30_SECONDS = 1800;
 /** 30m history for Fibo QM: 300 bars ≈ 6 trading days of context for swings and the old high. */
 const M30_HISTORY_COUNT = 300;
 const M30_RECONCILE_INTERVAL_MS = 5 * 60 * 1000;
+const M15_SECONDS = 900;
+/** 500 quarter hours ≈ 5 trading days: ~125 H1 candles to build the zones from. */
+const M15_HISTORY_COUNT = 500;
 const DAY_SECONDS = 86400;
 /** Deriv counts calendar days/hours (weekends included): ~11 trading days of H1, 16 days → ≥8 completed daily bars. */
 const H1_HISTORY_COUNT = 400;
@@ -26,12 +30,13 @@ export interface MarketHub {
   broadcastFor: (symbol: string, message: unknown) => void;
 }
 
-/** The three rule-based strategies running on one instrument, with their candles and price stream. */
+/** The rule-based strategies running on one instrument, with their candles and price stream. */
 export interface Market {
   instrument: Instrument;
   runner: EngineRunner;
   longTermRunner: LongTermRunner;
   fiboQmRunner: FiboQmRunner;
+  srZoneRunner: SrZoneRunner;
   /** Positions that were still open when the market started (restored from Postgres). */
   restored: TradeDTO[];
   /** Wall-clock time of the last price tick (null until the first one). Tells an open market from a closed one. */
@@ -139,6 +144,25 @@ export class MarketRegistry {
       ),
     );
 
+    const srZoneRunner: SrZoneRunner = new SrZoneRunner({ userId, symbol, strategy: SR_ZONE_STRATEGY, timeframe: '15m', unit }, (output) => {
+      hub()?.broadcastFor(symbol, { type: 'update-sr-zone', symbol, output, candles: srZoneRunner.candleStore.getCandles() });
+      if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+    });
+    // Like Fibo QM's history: asked again until it arrives, and never a reason for the other strategies not to start.
+    let m15HistoryLoaded = false;
+    srZoneRunner.candleStore.seedFromHistory(
+      await fetchCandles(symbol, M15_SECONDS, M15_HISTORY_COUNT).then(
+        (candles) => {
+          m15HistoryLoaded = true;
+          return candles;
+        },
+        (err) => {
+          console.error(`${tag} 15m history load failed (will retry):`, err instanceof Error ? err.message : err);
+          return [];
+        },
+      ),
+    );
+
     // Section 46: restore open positions across restarts from Postgres, not memory.
     // Only positions someone actually holds (legacy rows without an account are closed by migration).
     const restored: TradeDTO[] = [];
@@ -152,6 +176,7 @@ export class MarketRegistry {
     await restore(SCALPING_STRATEGY, (t) => runner.hydrateFromOpenTrade(t));
     await restore(LONG_TERM_STRATEGY, (t) => longTermRunner.hydrateFromOpenTrade(t));
     await restore(FIBO_QM_STRATEGY, (t) => fiboQmRunner.hydrateFromOpenTrade(t));
+    await restore(SR_ZONE_STRATEGY, (t) => srZoneRunner.hydrateFromOpenTrade(t));
 
     const timers = [
       setInterval(async () => {
@@ -182,6 +207,14 @@ export class MarketRegistry {
       }, M30_RECONCILE_INTERVAL_MS),
       setInterval(async () => {
         try {
+          srZoneRunner.candleStore.reconcile(await fetchCandles(symbol, M15_SECONDS, m15HistoryLoaded ? 8 : M15_HISTORY_COUNT));
+          m15HistoryLoaded = true;
+        } catch (err) {
+          console.error(`${tag} 15m candle reconciliation failed:`, err);
+        }
+      }, RECONCILE_INTERVAL_MS),
+      setInterval(async () => {
+        try {
           longTermRunner.setDailyCandles(await fetchCandles(symbol, DAY_SECONDS, DAILY_HISTORY_COUNT));
         } catch (err) {
           console.error(`${tag} Daily candle refresh failed:`, err);
@@ -196,6 +229,7 @@ export class MarketRegistry {
         void runner.tick(tick.price, tick.time);
         void longTermRunner.tick(tick.price, tick.time);
         void fiboQmRunner.tick(tick.price, tick.time);
+        void srZoneRunner.tick(tick.price, tick.time);
         for (const listener of this.tickListeners.get(symbol) ?? []) listener(tick.price, tick.time);
       },
       (err) => console.error(`${tag} Price stream error (will retry):`, err.message),
@@ -206,6 +240,7 @@ export class MarketRegistry {
       runner,
       longTermRunner,
       fiboQmRunner,
+      srZoneRunner,
       restored,
       lastTickAt: Date.now(),
       stop: () => {
