@@ -18,6 +18,8 @@ export interface CalendarEvent {
 }
 
 let events: CalendarEvent[] = [];
+/** Every currency, for the News page; `events` stays USD-only (blackout, AI prompts, reminders). */
+let worldEvents: CalendarEvent[] = [];
 let lastOk: number | null = null;
 let lastError: string | null = null;
 
@@ -47,7 +49,9 @@ export async function refreshCalendar(): Promise<void> {
     console.error('[calendar] Refresh failed:', lastError);
     return;
   }
-  events = ok.flatMap((r) => r.value).filter(goldRelevant).sort((a, b) => a.time - b.time);
+  const all = ok.flatMap((r) => r.value).sort((a, b) => a.time - b.time);
+  events = all.filter(goldRelevant);
+  worldEvents = all.filter((e) => e.impact === 'High' || e.impact === 'Medium');
   lastOk = Date.now();
   lastError = null;
 }
@@ -62,6 +66,11 @@ export const calendarStatus = () => ({ events: events.length, lastOk, lastError 
 /** Events from `pastHours` ago to `aheadHours` ahead. */
 export function eventsAround(now: number, pastHours: number, aheadHours: number): CalendarEvent[] {
   return events.filter((e) => e.time >= now - pastHours * 3_600_000 && e.time <= now + aheadHours * 3_600_000);
+}
+
+/** The same window over every currency. */
+export function worldEventsAround(now: number, pastHours: number, aheadHours: number): CalendarEvent[] {
+  return worldEvents.filter((e) => e.time >= now - pastHours * 3_600_000 && e.time <= now + aheadHours * 3_600_000);
 }
 
 export interface Blackout {

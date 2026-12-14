@@ -23,8 +23,9 @@ import { createAuthor, deleteAuthor, listAuthors, readAssignments, saveAssignmen
 import { listPlansPage } from './db/aiLongRepository';
 import { askClaude } from './ai/claudeClient';
 import { briefingState, type Briefing } from './ai/briefing';
-import { getHeadlines, newsStatus } from './marketdata/news';
-import { eventsAround } from './marketdata/calendar';
+import { getHeadlines, getPageHeadlines, newsStatus } from './marketdata/news';
+import { eventsAround, worldEventsAround } from './marketdata/calendar';
+import { classifyHeadline, eventPairs } from './marketdata/newsClassify';
 import { clearTelegramToken, describeTelegram, listChats, saveTelegram, sendBriefingNow, sendHeadlinesNow, sendTest } from './notify/telegram';
 import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
@@ -532,9 +533,15 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
   }));
 
   // --- News page and Telegram (super admin only) ---
-  app.get('/api/news', requireSuperAdmin, (_req, res) =>
-    res.json({ ...briefingState(), news: newsStatus(), headlines: getHeadlines(Date.now(), 36, 80), events: eventsAround(Date.now(), 6, 96) }),
-  );
+  app.get('/api/news', requireSuperAdmin, (_req, res) => {
+    const now = Date.now();
+    res.json({
+      ...briefingState(),
+      news: newsStatus(),
+      headlines: getPageHeadlines(now, 200).map((h) => ({ ...h, ...classifyHeadline(h.title) })),
+      events: worldEventsAround(now, 48, 120).map((e) => ({ ...e, pairs: eventPairs(e.country) })),
+    });
+  });
   app.get('/api/news/telegram', requireSuperAdmin, (_req, res) => res.json(describeTelegram()));
   app.put('/api/news/telegram', requireSuperAdmin, route(async (req, res) => {
     const b = (req.body ?? {}) as Record<string, unknown>;

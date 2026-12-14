@@ -2,7 +2,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getJson, postJson, sendJson } from '../../../shared/api/httpClient';
 import type { AiBriefingState } from '../../ai/api/ai';
 
-export type NewsState = AiBriefingState;
+export type NewsCategory = 'metals' | 'rates' | 'data' | 'geo' | 'crypto' | 'currency' | 'other';
+export type NewsLevel = 'high' | 'medium' | 'low';
+
+export type NewsHeadline = AiBriefingState['headlines'][number] & { category: NewsCategory; level: NewsLevel; pairs: string[] };
+/** Calendar events of every currency, with the pairs they move. */
+export type NewsEvent = AiBriefingState['events'][number] & { country: string; pairs: string[] };
+
+export type NewsState = Omit<AiBriefingState, 'headlines' | 'events'> & { headlines: NewsHeadline[]; events: NewsEvent[] };
 
 export function useNews() {
   return useQuery({ queryKey: ['news'], queryFn: () => getJson<NewsState>('/api/news'), refetchInterval: 30000 });
