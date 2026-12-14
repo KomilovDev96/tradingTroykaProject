@@ -10,6 +10,7 @@ import { useT } from '../../shared/i18n';
 import { instrumentName, pointsText, priceText } from '../../shared/lib/instrument';
 import { formatDateTime } from '../../shared/lib/time';
 import { TradingChart, type ChartLevel, type ChartMarker } from '../trading-chart/TradingChart';
+import { EntryReasons } from './EntryReasons';
 
 const GREEN = '#26a69a';
 const RED = '#ef5350';
@@ -135,6 +136,7 @@ export function TradeDetail({ trade, onClose }: { trade: TradeDTO | null; onClos
             <Tag style={{ margin: 0 }}>{t(outcomeKey(trade))}</Tag>
           </div>
           {ready ? <TradeChart trade={trade} /> : <Skeleton active paragraph={{ rows: 7 }} />}
+          {ready && <EntryReasons key={trade.id} trade={trade} />}
           <Details trade={trade} />
         </div>
       )}

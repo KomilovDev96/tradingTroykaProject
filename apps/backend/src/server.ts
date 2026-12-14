@@ -1,4 +1,5 @@
 import { tradeWindow } from './marketdata/tradeWindow';
+import { entryReasons } from './marketdata/entryReasons';
 import { fetchCandles } from './marketdata/derivClient';
 import { marketState } from './ai/marketHours';
 import cors from 'cors';
@@ -727,6 +728,19 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     });
     if (!candles) return void res.status(502).json({ error: 'NO_DATA' });
     res.json({ granularity, candles: candles.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })) });
+  }));
+
+  /** Why it was opened: what the strategy saw at that moment. Same access rule as the chart. */
+  app.get('/api/trades/:id/why', route(async (req, res) => {
+    const account = accountOf(res);
+    const trade = await getTradeById(String(req.params.id));
+    if (!trade || (trade.accountId !== account.id && account.role !== 'SUPERADMIN')) return void res.status(404).json({ error: 'NOT_FOUND' });
+    const reasons = await entryReasons(trade).catch((err) => {
+      console.error('[trade-why] failed:', err instanceof Error ? err.message : err);
+      return null;
+    });
+    if (!reasons) return void res.status(502).json({ error: 'NO_DATA' });
+    res.json(reasons);
   }));
 
   app.get('/api/trades/open', route(async (req, res) => {

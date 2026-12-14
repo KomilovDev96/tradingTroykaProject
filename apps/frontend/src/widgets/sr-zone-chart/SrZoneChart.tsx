@@ -2,14 +2,14 @@ import type { ReactNode } from 'react';
 import type { SrTrendLine, SrZone } from '@troyka/strategy-engine';
 import type { Candle } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
-import { TradingChart, type ChartLevel, type Projector } from '../trading-chart/TradingChart';
+import { TradingChart, type ChartLevel, type ChartMarker, type Projector } from '../trading-chart/TradingChart';
 
 /** Candles shown at once and the empty room on the right. */
 const SHOWN = 130;
 const FUTURE = 12;
 
 /** «Klassik zona» on the live chart: support and resistance as rectangles, the trend lines over the swings. */
-export function SrZoneChart({ candles, zones, lines, levels }: { candles: Candle[]; zones: SrZone[]; lines: SrTrendLine[]; levels: ChartLevel[] }) {
+export function SrZoneChart({ candles, zones, lines, levels, symbol, height, markers }: { candles: Candle[]; zones: SrZone[]; lines: SrTrendLine[]; levels: ChartLevel[]; symbol?: string; height?: number; markers?: ChartMarker[] }) {
   const t = useT();
   const price = candles.at(-1)?.close ?? 0;
   const indexFrom = (time: number) => Math.max(0, candles.findIndex((c) => c.time >= time));
@@ -43,6 +43,9 @@ export function SrZoneChart({ candles, zones, lines, levels }: { candles: Candle
 
   return (
     <TradingChart
+      symbol={symbol}
+      height={height}
+      markers={markers}
       candles={candles}
       levels={levels}
       drawing={markup}
