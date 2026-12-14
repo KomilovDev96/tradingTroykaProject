@@ -1004,7 +1004,7 @@ export const uzLatn: Dictionary = {
   "fibo.q.rSl": "stop işladi",
   "fibo.q.rBe": "zararsiz darajaga qaytdi",
   "fibo.q.rMan": "qölda yopilgan",
-  "fibo.q.missed": "1-darajada kiriş {time} da bölgan, lekin sizda öşanda pozitsiya yöq edi (strategiya öçiq edi yoki tizim işlamagan). Bitim yöq. Hozirgi narx {now}.",
+  "fibo.q.missed": "Narx {time} da 1-darajaga yetdi, lekin bitim oçilmadi: öşanda strategiya öçirilgan edi, server işlamayotgan yoki şamlar tarixini hali olmagan edi. Hozirgi narx {now}.",
   "fibo.q.missedOver": "Setap allaqaçon tugagan: {reason}. Bitim yöq — kiriş strategiya yoqilişidan oldin bölgan.",
   "fibo.q.live": "Narx va grafik real vaqtda yangilanadi",
   "fibo.q.totals": "Yopilgan bitimlar",

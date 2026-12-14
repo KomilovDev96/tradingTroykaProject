@@ -123,12 +123,20 @@ export class MarketRegistry {
       hub()?.broadcastFor(symbol, { type: 'update-fibo-qm', symbol, output, candles: fiboQmRunner.candleStore.getCandles() });
       if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
     });
-    // Deriv being unreachable for this extra history must not stop the other strategies: Fibo QM then starts empty.
+    // Deriv being unreachable for this extra history must not stop the other strategies: Fibo QM then starts empty
+    // and the reconciliation below keeps asking for the whole history until it has it (without it no setup is ever seen).
+    let m30HistoryLoaded = false;
     fiboQmRunner.candleStore.seedFromHistory(
-      await fetchCandles(symbol, M30_SECONDS, M30_HISTORY_COUNT).catch((err) => {
-        console.error(`${tag} 30m history load failed:`, err instanceof Error ? err.message : err);
-        return [];
-      }),
+      await fetchCandles(symbol, M30_SECONDS, M30_HISTORY_COUNT).then(
+        (candles) => {
+          m30HistoryLoaded = true;
+          return candles;
+        },
+        (err) => {
+          console.error(`${tag} 30m history load failed (will retry):`, err instanceof Error ? err.message : err);
+          return [];
+        },
+      ),
     );
 
     // Section 46: restore open positions across restarts from Postgres, not memory.
@@ -162,7 +170,12 @@ export class MarketRegistry {
       }, H1_RECONCILE_INTERVAL_MS),
       setInterval(async () => {
         try {
-          fiboQmRunner.candleStore.reconcile(await fetchCandles(symbol, M30_SECONDS, 6));
+          fiboQmRunner.candleStore.reconcile(await fetchCandles(symbol, M30_SECONDS, m30HistoryLoaded ? 6 : M30_HISTORY_COUNT));
+          if (!m30HistoryLoaded) {
+            m30HistoryLoaded = true;
+            await fiboQmRunner.onHistoryBackfilled();
+            console.log(`${tag} 30m history loaded on retry.`);
+          }
         } catch (err) {
           console.error(`${tag} 30m candle reconciliation failed:`, err);
         }

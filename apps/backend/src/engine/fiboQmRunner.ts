@@ -81,6 +81,16 @@ export class FiboQmRunner {
     this.state = { ...createFiboQmState(), phase: buy ? 'BUY_ACTIVE' : 'SELL_ACTIVE', activePosition: position };
   }
 
+  /**
+   * The history arrived after ticks had already started: let the next tick look at it as a first tick does, so a
+   * setup still waiting for its entry is picked up. Never touches an open position and never replays past candles into trades.
+   */
+  onHistoryBackfilled(): Promise<void> {
+    return this.enqueue(async () => {
+      this.state = { ...this.state, lastClosedCandleTime: null };
+    });
+  }
+
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     const run = this.queue.then(task);
     this.queue = run.catch(() => undefined);
