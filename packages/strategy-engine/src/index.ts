@@ -4,3 +4,4 @@ export * from './longTerm';
 export * from './fiboQm';
 export * from './srZone';
 export * from './zonaSham';
+export * from './book';

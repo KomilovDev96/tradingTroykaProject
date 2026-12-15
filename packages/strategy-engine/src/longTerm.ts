@@ -9,7 +9,8 @@
  *   hourly speed = daily / 24; Step = daily / 3; TP1/TP2/TP3 = 1x/2x/3x daily speed from entry.
  * - Breakeven steps (section 4): price reaches Step 1 → SL to entry; Step 2 → SL to the Step 1 price.
  *   TP3 closes the whole position.
- * - Single Active Trade (section 6): no new troika is tracked while a position is open.
+ * - Single Active Trade (section 6): this engine holds ONE position and tracks no new troika while it is open; the runner
+ *   gets several positions at once by wrapping it in a book (book.ts), one engine state per position.
  */
 import type { Candle } from './types';
 
@@ -142,6 +143,8 @@ export interface LongTermOutput {
   pnlPoints: number | null;
   /** Reward:risk to TP3 from the initial stop — section 7's R:R box. */
   riskReward: number | null;
+  /** How many positions are open at once (see book.ts); `position` is the newest. */
+  openPositions?: number;
   events: LongTermEvent[];
   state: LongTermState;
 }

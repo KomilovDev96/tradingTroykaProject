@@ -198,8 +198,20 @@ export class MarketRegistry {
       hydrate(open);
       restored.push(open);
     };
-    await restore(SCALPING_STRATEGY, (t) => runner.hydrateFromOpenTrade(t));
-    await restore(LONG_TERM_STRATEGY, (t) => longTermRunner.hydrateFromOpenTrade(t));
+    // The two Troika strategies can hold several positions at once: every open signal is put back, oldest first.
+    const restoreAll = async (strategy: string, hydrate: (trade: TradeDTO) => void) => {
+      const open = (await getOpenTrades(symbol, undefined, strategy)).filter((t) => t.accountId !== null);
+      const seen = new Set<string>();
+      for (const trade of open.sort((a, b) => a.confirmationTime - b.confirmationTime)) {
+        if (seen.has(trade.signalId)) continue;
+        seen.add(trade.signalId);
+        console.log(`${tag} Restoring open ${strategy} ${trade.direction} trade from ${new Date(trade.confirmationTime).toISOString()}`);
+        hydrate(trade);
+        restored.push(trade);
+      }
+    };
+    await restoreAll(SCALPING_STRATEGY, (t) => runner.hydrateFromOpenTrade(t));
+    await restoreAll(LONG_TERM_STRATEGY, (t) => longTermRunner.hydrateFromOpenTrade(t));
     await restore(FIBO_QM_STRATEGY, (t) => fiboQmRunner.hydrateFromOpenTrade(t));
     await restore(SR_ZONE_STRATEGY, (t) => srZoneRunner.hydrateFromOpenTrade(t));
     await restore(ZONA_SHAM_STRATEGY, (t) => zonaShamRunner.hydrateFromOpenTrade(t));

@@ -76,7 +76,7 @@ export function MarketHeader({ strategy = SCALPING }: { strategy?: StrategyId } 
             {closed ? (
               <MarketStatus market={market} />
             ) : (
-              <Badge status={PHASE_COLOR[phase] as any} text={<Typography.Text strong>{t(`phase.${phase}` as TranslationKey)}</Typography.Text>} />
+              <Badge status={PHASE_COLOR[phase] as any} text={<Typography.Text strong>{t(`phase.${phase}` as TranslationKey)}{phase.endsWith('_ACTIVE') && (openTrades?.length ?? 0) > 1 ? ` × ${openTrades!.length}` : ''}</Typography.Text>} />
             )}
           </div>
         </div>

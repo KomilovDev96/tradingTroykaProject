@@ -159,6 +159,8 @@ export interface EngineOutput {
   stopLoss: number | null;
 
   phase: StrategyPhase;
+  /** How many positions are open at once (see book.ts); the fields above describe the newest. */
+  openPositions?: number;
   paused: boolean;
   events: EngineEvent[];
   state: StrategyEngineState;

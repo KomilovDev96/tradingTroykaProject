@@ -1,15 +1,17 @@
 import {
-  closeLongTermPosition,
   computeSpeedometer,
-  createLongTermState,
+  createLongTermBook,
+  longTermBookWith,
+  longTermBookWithout,
   ONE_DAY_MS,
   ONE_HOUR_MS,
   SPEEDOMETER_LOOKBACK_DAYS,
-  stepLongTerm,
+  stepLongTermBook,
   type Candle,
+  type LongTermBook,
+  type LongTermInput,
   type LongTermOutput,
   type LongTermPosition,
-  type LongTermState,
 } from '@troyka/strategy-engine';
 import { listRecipientIds } from '../db/strategyActivationRepository';
 import { createTradingSession } from '../db/sessionRepository';
@@ -38,12 +40,15 @@ interface PendingClose {
 /**
  * The long-term «Troika» (H1 candles, speedometer targets) — same lifecycle as EngineRunner:
  * one shared signal, one Trade row per non-paused account, SL/TP3 close everyone, a manual close
- * only the caller. Postgres is the source of truth; ticks and closes run strictly one at a time.
+ * only the caller. Several troikas can be open at once (each with its own stop and targets).
+ * Postgres is the source of truth; ticks and closes run strictly one at a time.
  */
 export class LongTermRunner {
-  private state: LongTermState = createLongTermState();
+  private book: LongTermBook = createLongTermBook();
   private latest: LongTermOutput | null = null;
-  private openTradeSignalId: string | null = null;
+  private lastInput: LongTermInput | null = null;
+  /** Engine signal id → DB signalId of every open position. */
+  private openSignals = new Map<string, string>();
   private pendingCloses: PendingClose[] = [];
   private queue: Promise<unknown> = Promise.resolve();
   private dailyCandles: Candle[] = [];
@@ -68,7 +73,6 @@ export class LongTermRunner {
       console.error(`[troyka-h1] Open trade ${trade.id} has no speedometer targets — not restored`);
       return;
     }
-    this.openTradeSignalId = trade.signalId;
     const sign = trade.direction === 'BUY' ? 1 : -1;
     const position: LongTermPosition = {
       signalId: `${trade.movementStartTime}-${trade.direction === 'BUY' ? 'UP' : 'DOWN'}`,
@@ -91,7 +95,8 @@ export class LongTermRunner {
       troikaHigh: trade.highDemand,
       troikaLow: trade.lowDemand,
     };
-    this.state = { ...createLongTermState(), phase: trade.direction === 'BUY' ? 'BUY_ACTIVE' : 'SELL_ACTIVE', activePosition: position };
+    this.openSignals.set(position.signalId, trade.signalId);
+    this.book = longTermBookWith(this.book, position);
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -111,34 +116,33 @@ export class LongTermRunner {
 
     this.candleStore.applyTick({ time: currentTime, price: currentPrice });
     const speedometer = computeSpeedometer(this.dailyCandles, currentTime);
-    const result = stepLongTerm(this.state, { currentPrice, currentTime, candles: this.candleStore.getCandles(), speedometer, unit: this.config.unit });
+    const input: LongTermInput = { currentPrice, currentTime, candles: this.candleStore.getCandles(), speedometer, unit: this.config.unit };
+    const result = stepLongTermBook(this.book, input);
+    let book = result.book;
+    let output = result.output;
 
     // Any failed write drops the whole step: the next tick recomputes the same events and retries.
+    const opened = new Map<string, string>();
+    const unowned: string[] = [];
+    const closes: Array<PendingClose & { engineId: string }> = [];
+    const dbIdOf = (engineId: string) => opened.get(engineId) ?? this.openSignals.get(engineId);
     try {
-      for (const event of result.output.events) {
+      for (const event of output.events) {
         if (event.type === 'SIGNAL_CONFIRMED') {
           await this.persistSignal(event.position, currentTime);
-          this.openTradeSignalId = buildSignalId(this.config.strategy, this.config.symbol, event.position.movementStartTime, event.position.direction);
-          if ((await countOpenTradesForSignal(this.openTradeSignalId)) === 0) {
-            // Nobody received it (everyone paused): don't let an unowned position block the next troika.
-            result.state = closeLongTermPosition(result.state, currentPrice, currentTime).state;
-            result.output = { ...result.output, phase: result.state.phase, signal: 'WAIT', position: null, pnlPoints: null, riskReward: null, state: result.state };
-            this.openTradeSignalId = null;
-            break;
-          }
-        } else if (event.type === 'STOP_LOSS_MOVED' && this.openTradeSignalId) {
-          await moveStopLoss(this.openTradeSignalId, event.stopLoss, event.stage);
-        } else if (event.type === 'TARGET_REACHED' && this.openTradeSignalId) {
-          await markTargetsHit(this.openTradeSignalId, event.target);
-        } else if (event.type === 'POSITION_CLOSED' && event.reason !== 'MANUAL' && this.openTradeSignalId) {
-          this.pendingCloses.push({
-            signalId: this.openTradeSignalId,
-            reason: event.reason,
-            exitPrice: event.exitPrice,
-            exitTime: event.exitTime,
-            pnlPoints: event.pnlPoints,
-          });
-          this.openTradeSignalId = null;
+          const dbId = buildSignalId(this.config.strategy, this.config.symbol, event.position.movementStartTime, event.position.direction);
+          // Nobody received it (everyone paused): don't keep an unowned position.
+          if ((await countOpenTradesForSignal(dbId)) === 0) unowned.push(event.signalId);
+          else opened.set(event.signalId, dbId);
+        } else if (event.type === 'STOP_LOSS_MOVED') {
+          const dbId = dbIdOf(event.signalId);
+          if (dbId) await moveStopLoss(dbId, event.stopLoss, event.stage);
+        } else if (event.type === 'TARGET_REACHED') {
+          const dbId = dbIdOf(event.signalId);
+          if (dbId) await markTargetsHit(dbId, event.target);
+        } else if (event.type === 'POSITION_CLOSED' && event.reason !== 'MANUAL') {
+          const dbId = dbIdOf(event.signalId);
+          if (dbId) closes.push({ engineId: event.signalId, signalId: dbId, reason: event.reason, exitPrice: event.exitPrice, exitTime: event.exitTime, pnlPoints: event.pnlPoints });
         }
       }
     } catch (err) {
@@ -146,10 +150,23 @@ export class LongTermRunner {
       return;
     }
 
-    this.state = result.state;
-    this.latest = result.output;
+    if (unowned.length > 0) {
+      book = longTermBookWithout(book, unowned, 'WAITING');
+      output = { ...stepLongTermBook(book, input).output, events: output.events };
+    }
+    for (const [engineId, dbId] of opened) {
+      if (book.slots.some((s) => s.activePosition?.signalId === engineId)) this.openSignals.set(engineId, dbId);
+    }
+    for (const { engineId, ...close } of closes) {
+      this.pendingCloses.push(close);
+      this.openSignals.delete(engineId);
+    }
+
+    this.book = book;
+    this.lastInput = input;
+    this.latest = output;
     await this.flushPendingCloses();
-    this.onUpdate(result.output);
+    this.onUpdate(output);
   }
 
   private async persistSignal(position: LongTermPosition, currentTime: number) {
@@ -209,22 +226,32 @@ export class LongTermRunner {
     }
   }
 
-  /** «Закрыть позицию» for one account; the engine is released once nobody holds the position. */
+  /** «Закрыть позицию» for one account: all of the caller's open troikas at the current price. */
   closePositionFor(accountId: string, currentPrice: number, currentTime: number) {
     return this.enqueue(async () => {
-      const position = this.state.activePosition;
-      const signalId = this.openTradeSignalId;
-      if (!position || !signalId) return null;
+      let pnlPoints = 0;
+      let closedAny = false;
+      const released: string[] = [];
+      for (const slot of this.book.slots) {
+        const position = slot.activePosition;
+        const dbId = position ? this.openSignals.get(position.signalId) : undefined;
+        if (!position || !dbId) continue;
 
-      const pnlPoints = position.direction === 'BUY' ? currentPrice - position.entryPrice : position.entryPrice - currentPrice;
-      const closed = await closeTradeManually(signalId, accountId, currentPrice, currentTime, pnlPoints);
-      if (!closed) return null;
+        const pnl = position.direction === 'BUY' ? currentPrice - position.entryPrice : position.entryPrice - currentPrice;
+        if (!(await closeTradeManually(dbId, accountId, currentPrice, currentTime, pnl))) continue;
+        closedAny = true;
+        pnlPoints += pnl;
+        if ((await countOpenTradesForSignal(dbId)) === 0) released.push(position.signalId);
+      }
+      if (!closedAny) return null;
 
-      if ((await countOpenTradesForSignal(signalId)) === 0) {
-        this.state = closeLongTermPosition(this.state, currentPrice, currentTime).state;
-        this.openTradeSignalId = null;
-        if (this.latest) {
-          this.latest = { ...this.latest, phase: this.state.phase, signal: 'WAIT', position: null, pnlPoints: null, riskReward: null, events: [], state: this.state };
+      if (released.length > 0) {
+        this.book = longTermBookWithout(this.book, released, 'CLOSED');
+        for (const id of released) this.openSignals.delete(id);
+        if (this.lastInput) {
+          const result = stepLongTermBook(this.book, this.lastInput);
+          this.book = result.book;
+          this.latest = { ...result.output, events: [] };
           this.onUpdate(this.latest);
         }
       }

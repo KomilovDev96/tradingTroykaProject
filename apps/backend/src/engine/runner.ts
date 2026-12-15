@@ -1,10 +1,12 @@
 import {
-  closeActivePosition,
-  createInitialState,
-  step,
+  createScalpingBook,
+  scalpingBookWith,
+  scalpingBookWithout,
+  stepScalpingBook,
   type EngineEvent,
+  type EngineInput,
   type EngineOutput,
-  type StrategyEngineState,
+  type ScalpingBook,
 } from '@troyka/strategy-engine';
 import { listRecipientIds } from '../db/strategyActivationRepository';
 import { createTradingSession } from '../db/sessionRepository';
@@ -38,17 +40,18 @@ interface PendingStopLoss {
 }
 
 /**
- * Owns the one, server-side instance of the strategy engine for an instrument. The engine's
- * signal is shared by everyone; each confirmed signal opens one Trade row per non-paused
- * account (sections 27-41). A stop loss closes all of them; a manual close only the caller's,
- * and the engine is released for the next signal once nobody holds the position any more.
+ * Owns the one, server-side instance of the strategy for an instrument. The signal is shared by everyone; each
+ * confirmed signal opens one Trade row per non-paused account (sections 27-41). Several signals can be open at once:
+ * the detector keeps reading candles while older positions run (see the book in the engine package), and every
+ * position has its own stop. A stop loss closes that position for all accounts; a manual close only the caller's.
  * PostgreSQL, not in-memory state, is the source of truth (section 46).
  */
 export class EngineRunner {
-  private state: StrategyEngineState = createInitialState();
+  private book: ScalpingBook = createScalpingBook();
   private latest: EngineOutput | null = null;
-  /** DB signalId (strategy|symbol|movementStartTime|direction) of the engine's current position, if any. */
-  private openTradeSignalId: string | null = null;
+  private lastInput: EngineInput | null = null;
+  /** Engine signal id → DB signalId (strategy|symbol|movementStartTime|direction) of every open position. */
+  private openSignals = new Map<string, string>();
   private pendingStopLosses: PendingStopLoss[] = [];
   /**
    * Ticks and manual closes run strictly one at a time: each finishes its DB writes before the
@@ -62,24 +65,19 @@ export class EngineRunner {
     private readonly onUpdate: (output: EngineOutput) => void,
   ) {}
 
-  /** Section 46: rebuild the engine's position from any still-open Trade row of the signal. */
+  /** Section 46: put an open position back, from any still-open Trade row of its signal (call once per signal). */
   hydrateFromOpenTrade(trade: TradeDTO) {
-    this.openTradeSignalId = trade.signalId ?? buildSignalId(trade.strategy, trade.symbol, trade.movementStartTime, trade.direction);
-    this.state = {
-      phase: trade.direction === 'BUY' ? 'BUY_ACTIVE' : 'SELL_ACTIVE',
-      streak: null,
-      activePosition: {
-        signalId: `${trade.movementStartTime}-${trade.direction === 'BUY' ? 'UP' : 'DOWN'}`,
-        direction: trade.direction,
-        entryPrice: trade.entryPrice,
-        stopLoss: trade.stopLoss,
-        movementStartTime: trade.movementStartTime,
-        movementStartPrice: trade.movementStartPrice,
-        confirmationTime: trade.confirmationTime,
-      },
-      lastClosedCandleTime: null,
-      signalHistory: [],
+    const position = {
+      signalId: `${trade.movementStartTime}-${trade.direction === 'BUY' ? 'UP' : 'DOWN'}`,
+      direction: trade.direction,
+      entryPrice: trade.entryPrice,
+      stopLoss: trade.stopLoss,
+      movementStartTime: trade.movementStartTime,
+      movementStartPrice: trade.movementStartPrice,
+      confirmationTime: trade.confirmationTime,
     };
+    this.openSignals.set(position.signalId, trade.signalId ?? buildSignalId(trade.strategy, trade.symbol, trade.movementStartTime, trade.direction));
+    this.book = scalpingBookWith(this.book, position);
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -99,50 +97,59 @@ export class EngineRunner {
     await this.flushPendingStopLosses();
 
     this.candleStore.applyTick({ time: currentTime, price: currentPrice });
-    const result = step(this.state, { currentPrice, currentTime, candles: this.candleStore.getCandles(), unit: this.config.unit });
+    const input: EngineInput = { currentPrice, currentTime, candles: this.candleStore.getCandles(), unit: this.config.unit };
+    const result = stepScalpingBook(this.book, input);
+    let book = result.book;
+    let output = result.output;
 
-    for (const event of result.output.events) {
+    // Nothing below is kept until every write has succeeded: a failure drops the whole step and the next tick
+    // computes the same events again (every write is idempotent per signal and account).
+    const opened = new Map<string, string>();
+    const unowned: string[] = [];
+    const closes: Array<PendingStopLoss & { engineId: string }> = [];
+    for (const event of output.events) {
       if (event.type === 'SIGNAL_CONFIRMED') {
         try {
-          await this.persistSignal(event, result.output);
+          await this.persistSignal(event, output);
         } catch (err) {
           // Section 46: Postgres is the source of truth — never hold a position it doesn't know about.
-          // Drop this step entirely; the next tick re-evaluates the same closed candles and retries
-          // (createTradesForSignal is idempotent per signal and account, so a half-applied attempt is safe).
           console.error('[troyka] Failed to persist confirmed signal, will retry on next tick:', err);
           return;
         }
-        this.openTradeSignalId = buildSignalId(this.config.strategy, this.config.symbol, event.movementStartTime, event.direction);
-        // Nobody received it (everyone paused, or no users yet): don't let an unowned position
-        // block the next signal — release it right away.
-        if ((await countOpenTradesForSignal(this.openTradeSignalId)) === 0) {
-          result.state = closeActivePosition(result.state, currentPrice, currentTime).state;
-          result.output = { ...result.output, phase: result.state.phase, signal: 'WAIT', entryPrice: null, stopLoss: null, state: result.state };
-          this.openTradeSignalId = null;
-        }
-      } else if (event.type === 'STOP_LOSS_MOVED' && this.openTradeSignalId) {
+        const dbId = buildSignalId(this.config.strategy, this.config.symbol, event.movementStartTime, event.direction);
+        // Nobody received it (everyone paused, or no users yet): don't keep an unowned position.
+        if ((await countOpenTradesForSignal(dbId)) === 0) unowned.push(event.signalId);
+        else opened.set(event.signalId, dbId);
+      } else if (event.type === 'STOP_LOSS_MOVED') {
+        const dbId = this.openSignals.get(event.signalId);
+        if (!dbId) continue;
         try {
-          await moveStopLoss(this.openTradeSignalId, event.stopLoss);
+          await moveStopLoss(dbId, event.stopLoss);
         } catch (err) {
-          // Same as a failed signal: drop the step, the next tick computes the same move and retries.
           console.error('[troyka] Failed to persist trailing stop, will retry on next tick:', err);
           return;
         }
-      } else if (event.type === 'STOP_LOSS_HIT' && this.openTradeSignalId) {
-        this.pendingStopLosses.push({
-          signalId: this.openTradeSignalId,
-          exitPrice: event.exitPrice,
-          exitTime: event.exitTime,
-          pnlPoints: event.pnlPoints,
-        });
-        this.openTradeSignalId = null;
+      } else if (event.type === 'STOP_LOSS_HIT') {
+        const dbId = this.openSignals.get(event.signalId);
+        if (dbId) closes.push({ engineId: event.signalId, signalId: dbId, exitPrice: event.exitPrice, exitTime: event.exitTime, pnlPoints: event.pnlPoints });
       }
     }
 
-    this.state = result.state;
-    this.latest = result.output;
+    if (unowned.length > 0) {
+      book = scalpingBookWithout(book, unowned, 'WAITING');
+      output = { ...stepScalpingBook(book, input).output, events: output.events };
+    }
+    for (const [engineId, dbId] of opened) this.openSignals.set(engineId, dbId);
+    for (const { engineId, ...close } of closes) {
+      this.pendingStopLosses.push(close);
+      this.openSignals.delete(engineId);
+    }
+
+    this.book = book;
+    this.lastInput = input;
+    this.latest = output;
     await this.flushPendingStopLosses();
-    this.onUpdate(result.output);
+    this.onUpdate(output);
   }
 
   private async persistSignal(event: Extract<EngineEvent, { type: 'SIGNAL_CONFIRMED' }>, output: EngineOutput) {
@@ -192,28 +199,36 @@ export class EngineRunner {
   }
 
   /**
-   * «Закрыть позицию» for one account. Returns null when that account holds no open position.
-   * When the last holder closes, the engine's own position is released so the next signal can fire.
+   * «Закрыть позицию» for one account: closes all of the caller's open positions of this strategy at the current price.
+   * Returns null when that account holds none. A position nobody holds any more is released from the engine.
    */
   closePositionFor(accountId: string, currentPrice: number, currentTime: number) {
     return this.enqueue(async () => {
-      const position = this.state.activePosition;
-      const signalId = this.openTradeSignalId;
-      if (!position || !signalId) return null;
+      let pnlPoints = 0;
+      let closedAny = false;
+      const released: string[] = [];
+      for (const slot of this.book.slots) {
+        const position = slot.activePosition;
+        const dbId = position ? this.openSignals.get(position.signalId) : undefined;
+        if (!position || !dbId) continue;
 
-      const pnlPoints = position.direction === 'BUY' ? currentPrice - position.entryPrice : position.entryPrice - currentPrice;
-      const closed = await closeTradeManually(signalId, accountId, currentPrice, currentTime, pnlPoints);
-      if (!closed) return null;
+        const pnl = position.direction === 'BUY' ? currentPrice - position.entryPrice : position.entryPrice - currentPrice;
+        if (!(await closeTradeManually(dbId, accountId, currentPrice, currentTime, pnl))) continue;
+        closedAny = true;
+        pnlPoints += pnl;
+        if ((await countOpenTradesForSignal(dbId)) === 0) released.push(position.signalId);
+      }
+      if (!closedAny) return null;
 
-      if ((await countOpenTradesForSignal(signalId)) === 0) {
-        this.state = closeActivePosition(this.state, currentPrice, currentTime).state;
-        this.openTradeSignalId = null;
-        if (this.latest) {
-          // Same price/time as the last tick: just republishes the released (CLOSED) phase.
-          const result = step(this.state, { currentPrice: this.latest.currentPrice, currentTime: this.latest.rangeEnd, candles: this.candleStore.getCandles(), unit: this.config.unit });
-          this.state = result.state;
-          this.latest = result.output;
-          this.onUpdate(result.output);
+      if (released.length > 0) {
+        this.book = scalpingBookWithout(this.book, released, 'CLOSED');
+        for (const id of released) this.openSignals.delete(id);
+        if (this.lastInput) {
+          // Same price and time as the last tick: just republishes the state without the released positions.
+          const result = stepScalpingBook(this.book, this.lastInput);
+          this.book = result.book;
+          this.latest = { ...result.output, events: [] };
+          this.onUpdate(this.latest);
         }
       }
       return { exitPrice: currentPrice, exitTime: currentTime, pnlPoints };
