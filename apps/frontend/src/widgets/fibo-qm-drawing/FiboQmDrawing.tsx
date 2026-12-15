@@ -18,6 +18,9 @@ interface Props {
   /** Candle that reached TP1, where half of the position closes. */
   tp1Time?: number | null;
   exit?: { time: number; price: number; reason: 'TAKE_PROFIT' | 'STOP_LOSS' | 'BREAKEVEN' } | null;
+  /** For a chart of another pair than the one on screen, or with a fixed height. */
+  symbol?: string;
+  height?: number;
 }
 
 /** Candles shown before the first drawn swing, the fewest shown at once, and the empty room on the right for the price labels. */
@@ -31,7 +34,7 @@ const GOLD = '#e0a62b';
 const OB_COLOR = '#9254de';
 const IMB_COLOR = '#13c2c2';
 
-export function FiboQmDrawing({ candles, setup, mode, levels, entryTimes = null, tp1Time = null, exit = null }: Props) {
+export function FiboQmDrawing({ candles, setup, mode, levels, entryTimes = null, tp1Time = null, exit = null, symbol, height }: Props) {
   const t = useT();
   const buy = setup.direction === 'BUY';
   // A backend that has not been restarted yet sends a setup without the drawing points.
@@ -40,7 +43,7 @@ export function FiboQmDrawing({ candles, setup, mode, levels, entryTimes = null,
 
   const drawnFrom = outdated ? -1 : indexOf(Math.min(setup.priorHigh.time, setup.priorLow.time));
   const signal = indexOf(setup.signalCandle.time);
-  if (outdated || signal < 0) return <TradingChart candles={candles} levels={levels} />;
+  if (outdated || signal < 0) return <TradingChart candles={candles} levels={levels} symbol={symbol} height={height} />;
   // In the analysis drawing IMB and OB are boxes already, their price lines would only repeat them.
   const lines = mode === 'analysis' ? levels.filter((x) => x.title !== 'IMB' && x.title !== 'OB') : levels;
 
@@ -200,5 +203,5 @@ export function FiboQmDrawing({ candles, setup, mode, levels, entryTimes = null,
   );
   };
 
-  return <TradingChart candles={candles} levels={lines} include={[l.l0, l.tp1, l.tp2]} focus={{ key: setup.signalCandle.time, from, to: candles.length + FUTURE }} drawing={markup} />;
+  return <TradingChart symbol={symbol} height={height} candles={candles} levels={lines} include={[l.l0, l.tp1, l.tp2]} focus={{ key: setup.signalCandle.time, from, to: candles.length + FUTURE }} drawing={markup} />;
 }

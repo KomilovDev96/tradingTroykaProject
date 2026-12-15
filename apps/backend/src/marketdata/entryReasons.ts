@@ -1,0 +1,61 @@
+import { detectFiboQmSetup, detectSrSetup, FIBO_QM_TIMEFRAME_MS, SR_TIMEFRAME_MS, type Candle, type FiboQmSetup, type SrSetup, type SrTrendLine } from '@troyka/strategy-engine';
+import { prisma } from '../db/prisma';
+import type { TradeDTO } from '../db/tradeRepository';
+import { fetchCandles } from './derivClient';
+
+/**
+ * Why a trade was opened, rebuilt for its detail view from the candles of that moment: the same detection the
+ * engine used, so the drawing shows what it saw. `candles` are the ones to draw on.
+ */
+export type EntryReasons =
+  | { kind: 'FIBO_QM'; candles: Candle[]; setup: FiboQmSetup }
+  | { kind: 'SR_ZONE'; candles: Candle[]; setup: SrSetup }
+  | { kind: 'CANDLES'; candles: Candle[]; timeframe: 'M5' | 'H1'; run: number[] }
+  | { kind: 'TEXT'; text: string; setup: string | null; confidence: number | null }
+  | { kind: 'NONE' };
+
+/** Closed candles up to (and including the one that closed at) a moment. */
+async function closedBefore(symbol: string, seconds: number, count: number, moment: number): Promise<Candle[]> {
+  const candles = await fetchCandles(symbol, seconds, count, Math.ceil(moment / 1000));
+  return candles.filter((c) => c.time + seconds * 1000 <= moment + 2000).map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close }));
+}
+
+const only = (c: { time: number; open: number; high: number; low: number; close: number }): Candle => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close });
+
+export async function entryReasons(trade: TradeDTO): Promise<EntryReasons> {
+  const { symbol, movementStartTime, confirmationTime } = trade;
+
+  if (trade.strategy === 'FIBO_QM') {
+    // movementStartTime is the breaking candle; the imbalance may have completed up to two candles later.
+    const closed = await closedBefore(symbol, FIBO_QM_TIMEFRAME_MS / 1000, 600, Math.max(confirmationTime, movementStartTime + 3 * FIBO_QM_TIMEFRAME_MS));
+    const index = closed.findIndex((c) => c.time === movementStartTime);
+    const setup = index < 0 ? null : detectFiboQmSetup(closed.slice(0, index + 3).slice(-300), index - Math.max(0, index + 3 - 300));
+    if (!setup) return { kind: 'NONE' };
+    const from = closed.findIndex((c) => c.time >= Math.min(setup.priorHigh.time, setup.priorLow.time));
+    return { kind: 'FIBO_QM', candles: closed.slice(Math.max(0, from - 12), index + 12), setup };
+  }
+
+  if (trade.strategy === 'SR_ZONE') {
+    const closed = await closedBefore(symbol, SR_TIMEFRAME_MS / 1000, 1200, movementStartTime + SR_TIMEFRAME_MS);
+    const history = closed.slice(-500);
+    const setup = history.at(-1)?.time === movementStartTime ? detectSrSetup(history) : null;
+    if (!setup) return { kind: 'NONE' };
+    return { kind: 'SR_ZONE', candles: history.slice(-160), setup };
+  }
+
+  if (trade.strategy === 'TROYKA' || trade.strategy === 'TROYKA_H1') {
+    const h1 = trade.strategy === 'TROYKA_H1';
+    const seconds = h1 ? 3600 : 300;
+    const candles = (await fetchCandles(symbol, seconds, 200, Math.ceil((confirmationTime + 12 * seconds * 1000) / 1000))).map(only);
+    const first = candles.findIndex((c) => c.time === movementStartTime);
+    if (first < 0) return { kind: 'NONE' };
+    return { kind: 'CANDLES', candles: candles.slice(Math.max(0, first - 40)), timeframe: h1 ? 'H1' : 'M5', run: candles.slice(first, first + 3).map((c) => c.time) };
+  }
+
+  if (trade.strategy === 'AI_LONG') {
+    const plan = await prisma.aiLongPlan.findFirst({ where: { signalId: trade.signalId } });
+    return plan ? { kind: 'TEXT', text: plan.thesis, setup: plan.setup, confidence: plan.confidence } : { kind: 'NONE' };
+  }
+  const analysis = await prisma.aiAnalysis.findFirst({ where: { signalId: trade.signalId, setup: { not: 'postmortem' } }, orderBy: { createdAt: 'asc' } });
+  return analysis ? { kind: 'TEXT', text: analysis.analysis, setup: analysis.setup, confidence: analysis.confidence } : { kind: 'NONE' };
+}

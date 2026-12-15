@@ -1,4 +1,5 @@
 import { tradeWindow } from './marketdata/tradeWindow';
+import { entryReasons } from './marketdata/entryReasons';
 import { fetchCandles } from './marketdata/derivClient';
 import { marketState } from './ai/marketHours';
 import cors from 'cors';
@@ -23,8 +24,9 @@ import { createAuthor, deleteAuthor, listAuthors, readAssignments, saveAssignmen
 import { listPlansPage } from './db/aiLongRepository';
 import { askClaude } from './ai/claudeClient';
 import { briefingState, type Briefing } from './ai/briefing';
-import { getHeadlines, newsStatus } from './marketdata/news';
-import { eventsAround } from './marketdata/calendar';
+import { getHeadlines, getPageHeadlines, newsStatus } from './marketdata/news';
+import { eventsAround, worldEventsAround } from './marketdata/calendar';
+import { classifyHeadline, eventPairs } from './marketdata/newsClassify';
 import { clearTelegramToken, describeTelegram, listChats, saveTelegram, sendBriefingNow, sendHeadlinesNow, sendTest } from './notify/telegram';
 import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
@@ -533,9 +535,15 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
   }));
 
   // --- News page and Telegram (super admin only) ---
-  app.get('/api/news', requireSuperAdmin, (_req, res) =>
-    res.json({ ...briefingState(), news: newsStatus(), headlines: getHeadlines(Date.now(), 36, 80), events: eventsAround(Date.now(), 6, 96) }),
-  );
+  app.get('/api/news', requireSuperAdmin, (_req, res) => {
+    const now = Date.now();
+    res.json({
+      ...briefingState(),
+      news: newsStatus(),
+      headlines: getPageHeadlines(now, 200).map((h) => ({ ...h, ...classifyHeadline(h.title) })),
+      events: worldEventsAround(now, 48, 120).map((e) => ({ ...e, pairs: eventPairs(e.country) })),
+    });
+  });
   app.get('/api/news/telegram', requireSuperAdmin, (_req, res) => res.json(describeTelegram()));
   app.put('/api/news/telegram', requireSuperAdmin, route(async (req, res) => {
     const b = (req.body ?? {}) as Record<string, unknown>;
@@ -729,6 +737,19 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     });
     if (!candles) return void res.status(502).json({ error: 'NO_DATA' });
     res.json({ granularity, candles: candles.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })) });
+  }));
+
+  /** Why it was opened: what the strategy saw at that moment. Same access rule as the chart. */
+  app.get('/api/trades/:id/why', route(async (req, res) => {
+    const account = accountOf(res);
+    const trade = await getTradeById(String(req.params.id));
+    if (!trade || (trade.accountId !== account.id && account.role !== 'SUPERADMIN')) return void res.status(404).json({ error: 'NOT_FOUND' });
+    const reasons = await entryReasons(trade).catch((err) => {
+      console.error('[trade-why] failed:', err instanceof Error ? err.message : err);
+      return null;
+    });
+    if (!reasons) return void res.status(502).json({ error: 'NO_DATA' });
+    res.json(reasons);
   }));
 
   app.get('/api/trades/open', route(async (req, res) => {

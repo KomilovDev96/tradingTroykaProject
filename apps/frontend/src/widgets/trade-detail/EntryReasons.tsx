@@ -1,0 +1,161 @@
+import type { ReactNode } from 'react';
+import { Alert, Skeleton, Tag, Typography } from 'antd';
+import { useQuery } from '@tanstack/react-query';
+import type { SrSetup } from '@troyka/strategy-engine';
+import { useMarketStore } from '../../entities/market/model/store';
+import type { Candle, FiboQmSetup } from '../../entities/strategy/model/types';
+import type { TradeDTO } from '../../entities/trade/model/types';
+import { getJson } from '../../shared/api/httpClient';
+import { useT } from '../../shared/i18n';
+import { priceText } from '../../shared/lib/instrument';
+import { formatDateTime } from '../../shared/lib/time';
+import { FiboQmDrawing } from '../fibo-qm-drawing/FiboQmDrawing';
+import { SrZoneChart } from '../sr-zone-chart/SrZoneChart';
+import { TradingChart, type ChartLevel, type Projector } from '../trading-chart/TradingChart';
+
+type Why =
+  | { kind: 'FIBO_QM'; candles: Candle[]; setup: FiboQmSetup }
+  | { kind: 'SR_ZONE'; candles: Candle[]; setup: SrSetup }
+  | { kind: 'CANDLES'; candles: Candle[]; timeframe: 'M5' | 'H1'; run: number[] }
+  | { kind: 'TEXT'; text: string; setup: string | null; confidence: number | null }
+  | { kind: 'NONE' };
+
+const RED = '#ef5350';
+const GREEN = '#26a69a';
+const BLUE = '#5b9bff';
+const GOLD = '#e0a62b';
+const HEIGHT = 340;
+
+/** The reasons of the entry: a drawing of what the strategy saw and the same in numbered words. */
+export function EntryReasons({ trade }: { trade: TradeDTO }) {
+  const t = useT();
+  const timezone = useMarketStore((s) => s.timezone);
+  const query = useQuery({
+    queryKey: ['trade-why', trade.id],
+    queryFn: () => getJson<Why>(`/api/trades/${trade.id}/why`),
+    staleTime: Infinity,
+  });
+  const why = query.data;
+  const price = (v: number) => priceText(v, trade.symbol);
+  const time = (v: number) => formatDateTime(v, timezone);
+  const zone = (z: { top: number; bottom: number }) => `${price(z.bottom)} – ${price(z.top)}`;
+  const buy = trade.direction === 'BUY';
+
+  let drawing: ReactNode = null;
+  let steps: string[] = [];
+
+  if (why?.kind === 'FIBO_QM') {
+    const s = why.setup;
+    const l = s.levels;
+    const levels: ChartLevel[] = [
+      { price: s.oldLevel, color: RED, title: t(buy ? 'fibo.a.brokenHigh' : 'fibo.a.brokenLow'), lineStyle: 0 },
+      { price: l.l1, color: BLUE, title: '1' },
+      { price: l.l618, color: GOLD, title: '0.618' },
+      { price: l.l50, color: GOLD, title: '0.5' },
+      { price: l.l0, color: GOLD, title: '0' },
+      { price: l.tp1, color: GREEN, title: '1.618' },
+    ];
+    drawing = <FiboQmDrawing candles={why.candles} setup={s} mode="analysis" levels={levels} symbol={trade.symbol} height={HEIGHT} />;
+    steps = [
+      t(buy ? 'why.fibo.trendBuy' : 'why.fibo.trendSell', { price: price(s.oldLevel), time: time(s.oldLevelTime) }),
+      t(buy ? 'why.fibo.extremeBuy' : 'why.fibo.extremeSell', { price: price(s.fibZero), time: time(s.fibZeroTime) }),
+      t('why.fibo.break', { time: time(s.signalCandle.time) }),
+      t('why.fibo.zones', { imb: s.entries.imb ? zone(s.entries.imb) : '—', ob: s.entries.ob ? zone(s.entries.ob) : '—' }),
+      t('why.fibo.entry', { entry: price(l.l1), stop: price(l.l0), tp1: price(l.tp1), tp2: price(l.tp2) }),
+    ];
+  } else if (why?.kind === 'SR_ZONE') {
+    const s = why.setup;
+    const levels: ChartLevel[] = [
+      { price: trade.entryPrice, color: BLUE, title: t('feed.entry'), lineStyle: 0 },
+      { price: s.stopLoss, color: RED, title: t('feed.stop') },
+      { price: s.takeProfit, color: GREEN, title: 'TP' },
+    ];
+    drawing = (
+      <SrZoneChart
+        candles={why.candles}
+        zones={s.zone ? [s.zone] : []}
+        lines={[]}
+        levels={levels}
+        symbol={trade.symbol}
+        height={HEIGHT}
+        markers={[{ time: s.candleTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: GOLD, text: t(`sr.pattern.${s.pattern}` as const) }]}
+      />
+    );
+    steps = [
+      s.zone ? t(buy ? 'why.sr.zoneBuy' : 'why.sr.zoneSell', { zone: zone(s.zone), n: s.zone.touches }) : t('why.sr.retest'),
+      t('why.sr.pattern', { pattern: t(`sr.pattern.${s.pattern}` as const), time: time(s.candleTime) }),
+      t('why.sr.rr', { rr: s.riskReward.toFixed(1), stop: price(s.stopLoss), target: price(s.takeProfit) }),
+      `${s.fibConfluence ? '✓' : '✗'} ${t('sr.fib')} · ${s.h1Confirmed ? '✓' : '✗'} ${t('sr.h1')}`,
+    ];
+  } else if (why?.kind === 'CANDLES') {
+    const h1 = why.timeframe === 'H1';
+    const levels: ChartLevel[] = [
+      ...(h1 ? [] : [{ price: trade.highDemand, color: RED, title: t('strat.a.max') }, { price: trade.lowDemand, color: GOLD, title: t('strat.a.min') }]),
+      { price: trade.entryPrice, color: BLUE, title: t('feed.entry'), lineStyle: 0 },
+      { price: trade.initialStopLoss ?? (h1 ? trade.stopLoss : trade.movementStartPrice), color: RED, title: t('feed.stop'), lineStyle: 0 },
+    ];
+    // A frame around the three candles, each numbered.
+    const frame = ({ x, y, step }: Projector): ReactNode => {
+      const run = why.run.map((at) => why.candles.findIndex((c) => c.time === at)).filter((i) => i >= 0);
+      if (run.length === 0) return null;
+      const top = y(Math.max(...run.map((i) => why.candles[i]!.high)));
+      const bottom = y(Math.min(...run.map((i) => why.candles[i]!.low)));
+      return (
+        <g>
+          <rect x={x(run[0]!) - step / 2 - 3} y={top - 6} width={step * run.length + 6} height={bottom - top + 12} rx={6} fill={GOLD} fillOpacity={0.14} stroke={GOLD} strokeWidth={1.5} />
+          {run.map((i, n) => (
+            <text key={i} x={x(i)} y={top - 11} textAnchor="middle" fill={GOLD} fontSize={12} fontWeight={800}>
+              {n + 1}
+            </text>
+          ))}
+        </g>
+      );
+    };
+    const first = why.candles.findIndex((c) => c.time === why.run[0]);
+    drawing = (
+      <TradingChart
+        symbol={trade.symbol}
+        candles={why.candles}
+        levels={levels}
+        drawing={frame}
+        height={HEIGHT}
+        focus={{ key: 1, from: Math.max(0, first - 30), to: Math.min(why.candles.length, first + 18) }}
+      />
+    );
+    const stop = price(trade.initialStopLoss ?? (h1 ? trade.stopLoss : trade.movementStartPrice));
+    steps = [
+      t(buy ? 'why.run.up' : 'why.run.down', { tf: why.timeframe, time: time(trade.movementStartTime) }),
+      ...(h1 ? [] : [t('why.run.range', { max: price(trade.highDemand), min: price(trade.lowDemand) })]),
+      t('why.run.entry', { entry: price(trade.entryPrice), time: time(trade.confirmationTime) }),
+      t(h1 ? 'why.run.stopH1' : 'why.run.stop', { stop }),
+    ];
+  }
+
+  return (
+    <section>
+      <Typography.Title level={5} style={{ marginTop: 0 }}>
+        {t('why.title')}
+      </Typography.Title>
+      {query.isLoading ? (
+        <Skeleton active paragraph={{ rows: 5 }} />
+      ) : why?.kind === 'TEXT' ? (
+        <>
+          {why.setup && <Tag color="gold">{why.setup}</Tag>}
+          {why.confidence !== null && <Tag>{why.confidence} / 5</Tag>}
+          <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', margin: '8px 0 0' }}>{why.text}</Typography.Paragraph>
+        </>
+      ) : !why || why.kind === 'NONE' ? (
+        <Alert type="info" showIcon title={t('why.none')} />
+      ) : (
+        <>
+          <div style={{ minWidth: 0, marginBottom: 12 }}>{drawing}</div>
+          <ol style={{ margin: 0, paddingInlineStart: 20, display: 'grid', gap: 6 }}>
+            {steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </>
+      )}
+    </section>
+  );
+}
