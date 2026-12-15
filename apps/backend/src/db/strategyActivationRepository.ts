@@ -2,9 +2,9 @@ import { prisma } from './prisma';
 import { selectRecipients } from './strategyActivation';
 import { env } from '../env';
 import { CHANNEL_LOGIN } from '../signals/constants';
-import { AI_LONG_STRATEGY, AI_STRATEGY, FIBO_QM_STRATEGY, SR_ZONE_STRATEGY } from '../strategies';
+import { AI_LONG_STRATEGY, AI_STRATEGY, FIBO_QM_STRATEGY, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY } from '../strategies';
 
-export const STRATEGY_IDS = ['TROYKA', 'TROYKA_H1', AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY, SR_ZONE_STRATEGY] as const;
+export const STRATEGY_IDS = ['TROYKA', 'TROYKA_H1', AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY] as const;
 const SUPERADMIN_ONLY = new Set<string>([AI_STRATEGY, AI_LONG_STRATEGY]);
 
 /**

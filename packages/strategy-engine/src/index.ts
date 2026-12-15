@@ -3,3 +3,4 @@ export { createInitialState, step, closeActivePosition, trailingStopLoss } from 
 export * from './longTerm';
 export * from './fiboQm';
 export * from './srZone';
+export * from './zonaSham';

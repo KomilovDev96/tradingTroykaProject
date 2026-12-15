@@ -1,11 +1,12 @@
 import { getOpenTrades, type TradeDTO } from '../db/tradeRepository';
 import type { Instrument } from '../instruments/catalog';
 import { fetchCandles, streamPrices } from '../marketdata/derivClient';
-import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY } from '../strategies';
+import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY } from '../strategies';
 import { FiboQmRunner } from './fiboQmRunner';
 import { LongTermRunner } from './longTermRunner';
 import { EngineRunner } from './runner';
 import { SrZoneRunner } from './srZoneRunner';
+import { ZonaShamRunner } from './zonaShamRunner';
 
 const GRANULARITY_SECONDS = 300; // 5 minutes
 const HISTORY_COUNT = 200;
@@ -18,6 +19,9 @@ const M30_RECONCILE_INTERVAL_MS = 5 * 60 * 1000;
 const M15_SECONDS = 900;
 /** 500 quarter hours ≈ 5 trading days: ~125 H1 candles to build the zones from. */
 const M15_HISTORY_COUNT = 500;
+/** Zona + Sham: 400 half hours ≈ 8 trading days for the global zones; 60 daily candles for the trend. */
+const ZS_M30_HISTORY_COUNT = 400;
+const ZS_DAILY_HISTORY_COUNT = 60;
 const DAY_SECONDS = 86400;
 /** Deriv counts calendar days/hours (weekends included): ~11 trading days of H1, 16 days → ≥8 completed daily bars. */
 const H1_HISTORY_COUNT = 400;
@@ -37,6 +41,7 @@ export interface Market {
   longTermRunner: LongTermRunner;
   fiboQmRunner: FiboQmRunner;
   srZoneRunner: SrZoneRunner;
+  zonaShamRunner: ZonaShamRunner;
   /** Positions that were still open when the market started (restored from Postgres). */
   restored: TradeDTO[];
   /** Wall-clock time of the last price tick (null until the first one). Tells an open market from a closed one. */
@@ -163,6 +168,26 @@ export class MarketRegistry {
       ),
     );
 
+    const zonaShamRunner: ZonaShamRunner = new ZonaShamRunner({ userId, symbol, strategy: ZONA_SHAM_STRATEGY, timeframe: '30m', unit }, (output) => {
+      hub()?.broadcastFor(symbol, { type: 'update-zona-sham', symbol, output, candles: zonaShamRunner.candleStore.getCandles() });
+      if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+    });
+    // Both histories are asked again until they arrive, and are never a reason for the other strategies not to start.
+    let zsHistoryLoaded = false;
+    const [zsM30, zsDaily] = await Promise.all([
+      fetchCandles(symbol, M30_SECONDS, ZS_M30_HISTORY_COUNT).catch((err) => {
+        console.error(`${tag} Zona + Sham 30m history load failed (will retry):`, err instanceof Error ? err.message : err);
+        return null;
+      }),
+      fetchCandles(symbol, DAY_SECONDS, ZS_DAILY_HISTORY_COUNT).catch((err) => {
+        console.error(`${tag} Zona + Sham daily history load failed (will retry):`, err instanceof Error ? err.message : err);
+        return null;
+      }),
+    ]);
+    if (zsM30) zonaShamRunner.candleStore.seedFromHistory(zsM30);
+    if (zsDaily) zonaShamRunner.setDailyCandles(zsDaily);
+    zsHistoryLoaded = !!zsM30 && !!zsDaily;
+
     // Section 46: restore open positions across restarts from Postgres, not memory.
     // Only positions someone actually holds (legacy rows without an account are closed by migration).
     const restored: TradeDTO[] = [];
@@ -177,6 +202,7 @@ export class MarketRegistry {
     await restore(LONG_TERM_STRATEGY, (t) => longTermRunner.hydrateFromOpenTrade(t));
     await restore(FIBO_QM_STRATEGY, (t) => fiboQmRunner.hydrateFromOpenTrade(t));
     await restore(SR_ZONE_STRATEGY, (t) => srZoneRunner.hydrateFromOpenTrade(t));
+    await restore(ZONA_SHAM_STRATEGY, (t) => zonaShamRunner.hydrateFromOpenTrade(t));
 
     const timers = [
       setInterval(async () => {
@@ -215,6 +241,22 @@ export class MarketRegistry {
       }, RECONCILE_INTERVAL_MS),
       setInterval(async () => {
         try {
+          zonaShamRunner.candleStore.reconcile(await fetchCandles(symbol, M30_SECONDS, zsHistoryLoaded ? 6 : ZS_M30_HISTORY_COUNT));
+          if (!zsHistoryLoaded || zonaShamRunner.getDailyCandles().length === 0) zonaShamRunner.setDailyCandles(await fetchCandles(symbol, DAY_SECONDS, ZS_DAILY_HISTORY_COUNT));
+          zsHistoryLoaded = true;
+        } catch (err) {
+          console.error(`${tag} Zona + Sham candle reconciliation failed:`, err);
+        }
+      }, M30_RECONCILE_INTERVAL_MS),
+      setInterval(async () => {
+        try {
+          zonaShamRunner.setDailyCandles(await fetchCandles(symbol, DAY_SECONDS, ZS_DAILY_HISTORY_COUNT));
+        } catch (err) {
+          console.error(`${tag} Zona + Sham daily refresh failed:`, err);
+        }
+      }, DAILY_REFRESH_INTERVAL_MS),
+      setInterval(async () => {
+        try {
           longTermRunner.setDailyCandles(await fetchCandles(symbol, DAY_SECONDS, DAILY_HISTORY_COUNT));
         } catch (err) {
           console.error(`${tag} Daily candle refresh failed:`, err);
@@ -230,6 +272,7 @@ export class MarketRegistry {
         void longTermRunner.tick(tick.price, tick.time);
         void fiboQmRunner.tick(tick.price, tick.time);
         void srZoneRunner.tick(tick.price, tick.time);
+        void zonaShamRunner.tick(tick.price, tick.time);
         for (const listener of this.tickListeners.get(symbol) ?? []) listener(tick.price, tick.time);
       },
       (err) => console.error(`${tag} Price stream error (will retry):`, err.message),
@@ -241,6 +284,7 @@ export class MarketRegistry {
       longTermRunner,
       fiboQmRunner,
       srZoneRunner,
+      zonaShamRunner,
       restored,
       lastTickAt: Date.now(),
       stop: () => {

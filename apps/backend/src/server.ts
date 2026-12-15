@@ -11,6 +11,7 @@ import type { EngineRunner } from './engine/runner';
 import type { LongTermRunner } from './engine/longTermRunner';
 import type { FiboQmRunner } from './engine/fiboQmRunner';
 import type { SrZoneRunner } from './engine/srZoneRunner';
+import type { ZonaShamRunner } from './engine/zonaShamRunner';
 import type { AiRunner } from './engine/aiRunner';
 import type { AiLongRunner } from './engine/aiLongRunner';
 import { parseAuthorInput } from './db/authorValidation';
@@ -27,7 +28,7 @@ import { eventsAround } from './marketdata/calendar';
 import { clearTelegramToken, describeTelegram, listChats, saveTelegram, sendBriefingNow, sendHeadlinesNow, sendTest } from './notify/telegram';
 import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
-import { AI_LONG_STRATEGY, AI_STRATEGY, FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, parseStrategies, parseStrategy, SR_ZONE_STRATEGY } from './strategies';
+import { AI_LONG_STRATEGY, AI_STRATEGY, FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, parseStrategies, parseStrategy, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY } from './strategies';
 import { getAllClosedTrades, getClosedTradesInRange, getOpenTrades, getTradeById, listTrades, type TradeDTO, type TradeFilters } from './db/tradeRepository';
 import { computeByDayOfWeek, computeByDirection, computePnlCurve, computeStopLossStats, computeSummary } from './stats/computeStats';
 import { Hub } from './ws/hub';
@@ -297,6 +298,7 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
       longTerm: { output: market.longTermRunner.getLatest(), candles: market.longTermRunner.candleStore.getCandles() },
       fiboQm: { output: market.fiboQmRunner.getLatest(), candles: market.fiboQmRunner.candleStore.getCandles() },
       srZone: { output: market.srZoneRunner.getLatest(), candles: market.srZoneRunner.candleStore.getCandles() },
+      zonaSham: { output: market.zonaShamRunner.getLatest(), candles: market.zonaShamRunner.candleStore.getCandles() },
     };
   };
 
@@ -312,7 +314,7 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
   app.get('/api/pair-view', route(async (req, res) => {
     const market = marketOf(req.query.symbol);
     const strategy = String(req.query.strategy ?? 'TROYKA');
-    const runner = strategy === 'TROYKA_H1' ? market.longTermRunner : strategy === 'FIBO_QM' ? market.fiboQmRunner : strategy === 'SR_ZONE' ? market.srZoneRunner : market.runner;
+    const runner = strategy === 'TROYKA_H1' ? market.longTermRunner : strategy === 'FIBO_QM' ? market.fiboQmRunner : strategy === 'SR_ZONE' ? market.srZoneRunner : strategy === 'ZONA_SHAM' ? market.zonaShamRunner : market.runner;
     res.json({ symbol: market.instrument.id, output: runner.getLatest(), candles: runner.candleStore.getCandles(), market: marketStatus(market) });
   }));
 
@@ -333,8 +335,8 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     const strategy = req.body?.strategy;
     // The AI modules work on the main instrument only; the rule-based strategies run per instrument (`symbol`).
     const market = marketOf(req.body?.symbol);
-    const target = strategy === SR_ZONE_STRATEGY ? market.srZoneRunner : strategy === FIBO_QM_STRATEGY ? market.fiboQmRunner : strategy === AI_LONG_STRATEGY ? aiLongRunner : strategy === AI_STRATEGY ? aiRunner : strategy === LONG_TERM_STRATEGY ? market.longTermRunner : market.runner;
-    const price = target === aiRunner || target === aiLongRunner ? (target as AiRunner | AiLongRunner).getStatus().price : ((target as EngineRunner | LongTermRunner | FiboQmRunner | SrZoneRunner).getLatest()?.currentPrice ?? null);
+    const target = strategy === ZONA_SHAM_STRATEGY ? market.zonaShamRunner : strategy === SR_ZONE_STRATEGY ? market.srZoneRunner : strategy === FIBO_QM_STRATEGY ? market.fiboQmRunner : strategy === AI_LONG_STRATEGY ? aiLongRunner : strategy === AI_STRATEGY ? aiRunner : strategy === LONG_TERM_STRATEGY ? market.longTermRunner : market.runner;
+    const price = target === aiRunner || target === aiLongRunner ? (target as AiRunner | AiLongRunner).getStatus().price : ((target as EngineRunner | LongTermRunner | FiboQmRunner | SrZoneRunner | ZonaShamRunner).getLatest()?.currentPrice ?? null);
     if (price === null) {
       res.status(409).json({ error: 'NO_DATA' });
       return;

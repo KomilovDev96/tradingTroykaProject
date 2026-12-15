@@ -11,6 +11,7 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   AI_LONG: { prefix: 'how.aiLong', steps: 5, stop: 4, take: 3, none: 7 },
   FIBO_QM: { prefix: 'how.fibo', steps: 5, stop: 2, take: 2, none: 5 },
   SR_ZONE: { prefix: 'how.sr', steps: 5, stop: 2, take: 2, none: 5 },
+  ZONA_SHAM: { prefix: 'how.zs', steps: 7, stop: 4, take: 3, none: 6 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>
@@ -90,6 +91,17 @@ const DIAGRAMS: Record<StrategyId, Diagram> = {
   },
   // BUY geometry: price falls into support, a hammer forms there, the target is the resistance above.
   SR_ZONE: {
+    candles: [[84, 104], [104, 122], [126, 118]],
+    path: '72,118 96,104 112,110 140,82 160,88 196,56 222,40',
+    levels: [
+      { y: 40, kind: 'tp', label: 'how.d.resistance' },
+      { y: 118, kind: 'entry', label: 'how.d.entry' },
+      { y: 134, kind: 'moved', label: 'how.d.support' },
+      { y: 158, kind: 'stop', label: 'how.d.stop' },
+    ],
+  },
+  // BUY geometry: a candle signal at the support, the stop at its low, the target at the resistance above.
+  ZONA_SHAM: {
     candles: [[84, 104], [104, 122], [126, 118]],
     path: '72,118 96,104 112,110 140,82 160,88 196,56 222,40',
     levels: [
@@ -188,7 +200,7 @@ export function HowItWorks({ strategy }: { strategy: StrategyId }) {
 
       <section className="how-card">
         <h3 className="how-h">{t('how.example')}</h3>
-        {strategy === 'FIBO_QM' || strategy === 'SR_ZONE' ? (
+        {strategy === 'FIBO_QM' || strategy === 'SR_ZONE' || strategy === 'ZONA_SHAM' ? (
           <>
             <ExampleDiagram strategy={strategy} side="BUY" />
             <ExampleDiagram strategy={strategy} side="SELL" />

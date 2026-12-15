@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button, Card, DatePicker, Empty, Grid, Select, Space, Table } from 'antd';
 import { useTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO, TradeFilters } from '../../entities/trade/model/types';
-import { AI, AI_LONG, FIBO_QM, LONG_TERM, SCALPING, SR_ZONE } from '../../entities/strategy/model/types';
+import { AI, AI_LONG, FIBO_QM, LONG_TERM, SCALPING, SR_ZONE, ZONA_SHAM } from '../../entities/strategy/model/types';
 import { exportTradesCsv } from '../../features/export-trades/model/useExportTrades';
 import { useMeQuery } from '../../entities/session/api/session';
 import { useT } from '../../shared/i18n';
@@ -56,6 +56,7 @@ export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProp
             { value: LONG_TERM, label: t('strategyName.longTerm') },
             { value: FIBO_QM, label: t('strategyName.fiboQm') },
             { value: SR_ZONE, label: t('strategyName.srZone') },
+            { value: ZONA_SHAM, label: t('strategyName.zonaSham') },
             ...(isSuperAdmin ? [{ value: AI, label: t('strategyName.ai') }, { value: AI_LONG, label: t('strategyName.aiLong') }] : []),
           ]}
           onChange={(v) => setFilters((f) => ({ ...f, strategy: v }))}

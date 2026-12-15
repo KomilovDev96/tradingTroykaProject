@@ -36,6 +36,7 @@ const STRATEGY: Record<string, Record<Language, string>> = {
   TROYKA_H1: { uz: 'Uzoq muddat H1', ru: 'Долгосрок H1' },
   FIBO_QM: { uz: 'Fibo QM', ru: 'Fibo QM' },
   SR_ZONE: { uz: 'Klassik zona', ru: 'Классика: зоны' },
+  ZONA_SHAM: { uz: 'Zona + Sham', ru: 'Зона + Свеча' },
   AI: { uz: 'AI-strategiya', ru: 'ИИ-стратегия' },
   AI_LONG: { uz: 'AI uzoq muddat', ru: 'ИИ долгосрок' },
 };

@@ -44,7 +44,7 @@ export function MiniHome() {
   const trades = useOpenTradesQuery().data ?? [];
   const open = trades.length;
   const activation = useActivationQuery().data;
-  const running = activation ? ['TROYKA', 'TROYKA_H1', 'FIBO_QM', 'SR_ZONE'].filter((id) => activation[id] === true).length : null;
+  const running = activation ? ['TROYKA', 'TROYKA_H1', 'FIBO_QM', 'SR_ZONE', 'ZONA_SHAM'].filter((id) => activation[id] === true).length : null;
   const [guideHidden, setGuideHidden] = useState(() => localStorage.getItem('bkx.mini.guide') === '1');
   const hideGuide = () => {
     localStorage.setItem('bkx.mini.guide', '1');
