@@ -9,7 +9,8 @@ import { pointsText } from '../../shared/lib/instrument';
 /** On top of the chart: «Закрыть позицию» for everyone, plus direction and live P&L while this account holds a position. */
 export function ChartPositionOverlay({ strategy }: { strategy: StrategyId }) {
   const t = useT();
-  const myPosition = useOpenTradesQuery(strategy).data?.[0] ?? null;
+  const positions = useOpenTradesQuery(strategy).data ?? [];
+  const myPosition = positions[0] ?? null;
   const currentPrice = useMarketStore((s) => (strategy === LONG_TERM ? s.longTermOutput : s.output)?.currentPrice ?? null);
 
   const pnl =
@@ -24,7 +25,7 @@ export function ChartPositionOverlay({ strategy }: { strategy: StrategyId }) {
       {myPosition && (
         <>
           <Tag color={myPosition.direction === 'BUY' ? 'success' : 'error'} style={{ margin: 0 }}>
-            {myPosition.direction}
+            {myPosition.direction}{positions.length > 1 ? ` × ${positions.length}` : ''}
           </Tag>
           <span style={{ color: 'var(--overlay-text)' }}>
             {t('signal.pnlPoints')}:{' '}
