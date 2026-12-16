@@ -16,7 +16,7 @@ import { useMarketStore } from '../../entities/market/model/store';
 
 const STEP = 15;
 
-function OpenCard({ trade, price }: { trade: TradeDTO; price: number | null }) {
+function OpenCard({ trade, price, onOpen }: { trade: TradeDTO; price: number | null; onOpen: () => void }) {
   const t = useT();
   const half = trade.strategy === FIBO_QM && trade.targetsHit >= 1 && trade.takeProfit1 !== null;
   const pnl =
@@ -26,7 +26,7 @@ function OpenCard({ trade, price }: { trade: TradeDTO; price: number | null }) {
         ? fiboQmPnl({ direction: trade.direction, entryPrice: trade.entryPrice, takeProfit1: trade.takeProfit1!, targetsHit: 1 }, price)
         : trade.direction === 'BUY' ? price - trade.entryPrice : trade.entryPrice - price;
   return (
-    <li className="mt-open">
+    <li className="mt-open" style={{ cursor: 'pointer' }} onClick={(e) => { if (!(e.target as HTMLElement).closest('button,a')) onOpen(); }}>
       <div className="mt-open__top">
         <Tag color={trade.direction === 'BUY' ? 'success' : 'error'} style={{ margin: 0 }}>{trade.direction}</Tag>
         <b>{instrumentName(trade.symbol)}</b>
@@ -72,7 +72,7 @@ export function MiniTrades() {
       ) : (
         <ul className="mt-list">
           {open.map((x) => (
-            <OpenCard key={x.id} trade={x} price={priceOf(x.symbol)} />
+            <OpenCard key={x.id} trade={x} price={priceOf(x.symbol)} onOpen={() => setOpened(x)} />
           ))}
         </ul>
       )}

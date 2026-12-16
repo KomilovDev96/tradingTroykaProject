@@ -18,6 +18,8 @@ import type { ChartLevel } from '../../widgets/trading-chart/TradingChart';
 import { ChartPositionOverlay } from '../../widgets/trading-chart/ChartPositionOverlay';
 import { StrategyChart } from '../../widgets/strategy-chart/StrategyChart';
 import { OpenTrades } from '../../widgets/open-trades/OpenTrades';
+import { PositionPicker } from '../../widgets/position-picker/PositionPicker';
+import { usePickedPosition } from '../../widgets/position-picker/usePickedPosition';
 import { DeskResults, TradingDesk } from './desk';
 import { fmt } from './format';
 import { PlanLadder, type PlanRow, RecentTrades, StatRow, WhenCard } from './parts';
@@ -72,7 +74,7 @@ export function TroykaAnalysis() {
 export function TroykaEntries() {
   const t = useT();
   const o = useMarketStore((s) => s.output);
-  const mine = useOpenTradesQuery(SCALPING).data?.[0] ?? null;
+  const { list: openList, picked: mine, setPickedId } = usePickedPosition(useOpenTradesQuery(SCALPING).data);
   const candles = useMarketStore((s) => s.candles);
   const levels: ChartLevel[] = mine
     ? [
@@ -94,6 +96,7 @@ export function TroykaEntries() {
         </Col>
         <Col xs={24} lg={10}>
           <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+            <PositionPicker list={openList} picked={mine} onPick={setPickedId} />
             <Card size="small" title={t('strat.e.status')} extra={<Tag color={mine ? (mine.direction === 'BUY' ? 'success' : 'error') : 'default'}>{mine ? (mine.direction === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')) : t('strat.e.wait')}</Tag>}>
               {entry === null && stop === null ? (
                 <NoPosition />
@@ -165,7 +168,7 @@ export function H1Entries() {
   const t = useT();
   const o = useMarketStore((s) => s.longTermOutput);
   const candles = useMarketStore((s) => s.longTermCandles);
-  const mine = useOpenTradesQuery(LONG_TERM).data?.[0] ?? null;
+  const { list: openList, picked: mine, setPickedId } = usePickedPosition(useOpenTradesQuery(LONG_TERM).data);
   const rows = mine
     ? [
         { label: t('strat.e.entry'), price: mine.entryPrice, color: BLUE },
@@ -185,6 +188,7 @@ export function H1Entries() {
         </Col>
         <Col xs={24} lg={10}>
           <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+            <PositionPicker list={openList} picked={mine} onPick={setPickedId} />
             <Card size="small" title={t('strat.e.status')} extra={<Tag color={mine ? (mine.direction === 'BUY' ? 'success' : 'error') : 'default'}>{mine ? (mine.direction === 'BUY' ? t('strat.e.buy') : t('strat.e.sell')) : t('strat.e.wait')}</Tag>}>
               {!mine && o?.potentialStopLoss == null ? <NoPosition /> : <PlanLadder entry={mine?.entryPrice ?? null} rows={rows} />}
               {pnl !== null && (
