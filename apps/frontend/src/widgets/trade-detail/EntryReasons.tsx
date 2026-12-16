@@ -27,6 +27,13 @@ const BLUE = '#5b9bff';
 const GOLD = '#e0a62b';
 const HEIGHT = 340;
 
+/** Which picture of the pattern atlas (see PatternGuide) explains a signal candle. */
+const SHAPE_OF: Record<string, 'HAMMER' | 'INVERTED_HAMMER' | 'ENGULFING' | 'HARAMI' | 'PIERCING' | 'DOJI_STAR'> = {
+  HAMMER: 'HAMMER', SHOOTING_STAR: 'HAMMER', INVERTED_HAMMER: 'INVERTED_HAMMER', HANGING_MAN: 'INVERTED_HAMMER',
+  BULLISH_ENGULFING: 'ENGULFING', BEARISH_ENGULFING: 'ENGULFING', BULLISH_HARAMI: 'HARAMI', BEARISH_HARAMI: 'HARAMI',
+  PIERCING_LINE: 'PIERCING', DARK_CLOUD_COVER: 'PIERCING', MORNING_DOJI_STAR: 'DOJI_STAR', EVENING_DOJI_STAR: 'DOJI_STAR',
+};
+
 /** The reasons of the entry: a drawing of what the strategy saw and the same in numbered words. */
 export function EntryReasons({ trade }: { trade: TradeDTO }) {
   const t = useT();
@@ -190,6 +197,26 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
               <li key={step}>{step}</li>
             ))}
           </ol>
+          {why.kind === 'ZONES' && why.pattern && SHAPE_OF[why.pattern] && (
+            <Alert
+              style={{ marginTop: 12 }}
+              type="info"
+              showIcon
+              title={t(`zs.pattern.${why.pattern}` as const)}
+              description={
+                <>
+                  <div>
+                    <strong>{t('pg.look')}: </strong>
+                    {t(`pg.${SHAPE_OF[why.pattern]}.look` as const)}
+                  </div>
+                  <div>
+                    <strong>{t('pg.why')}: </strong>
+                    {t(`pg.${SHAPE_OF[why.pattern]}.why` as const)}
+                  </div>
+                </>
+              }
+            />
+          )}
         </>
       )}
     </section>
