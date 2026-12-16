@@ -105,6 +105,8 @@ export interface CreateTradeParams {
   stopLoss: number;
   /** Joining an existing position: reuse its id instead of rebuilding it. */
   signalId?: string;
+  /** A replayed past signal: the row is dated when it happened, not when it was written (lists sort by it). */
+  createdAt?: number;
   /** Long-term strategy: the speedometer targets frozen at entry. */
   longTerm?: {
     dailySpeed: number;
@@ -149,6 +151,7 @@ export async function createTradesForSignal(params: CreateTradeParams, accountId
       stopLoss: params.stopLoss,
       ...(params.longTerm ? { ...params.longTerm, initialStopLoss: params.longTerm.initialStopLoss ?? params.stopLoss } : {}),
       signalId,
+      ...(params.createdAt !== undefined ? { createdAt: new Date(params.createdAt) } : {}),
     })),
   });
   return count;
