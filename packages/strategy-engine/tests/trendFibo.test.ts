@@ -143,6 +143,7 @@ describe('Trend + Fibo: live step', () => {
     const { output } = stepTrendFibo(createTrendFiboState(), input(112));
     expect(output.analysis.trend).toBe('UP');
     expect(output.analysis.fibo?.direction).toBe('BUY');
+    expect(output.analysis.direction).toBe('BUY');
     expect(output.analysis.watch.done).toHaveLength(5);
     expect(Array.isArray(output.analysis.lines)).toBe(true);
     expect(output.phase).toBe('WAITING');
