@@ -1,4 +1,4 @@
-import { detectDaySetup, detectFiboQmSetup, detectScalpCandle, detectSrSetup, findZsZones, tfSignal, zsAtr, FIBO_QM_TIMEFRAME_MS, SR_TIMEFRAME_MS, type Candle, type FiboQmSetup, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
+import { DEFAULT_DO_CONFIG, makeGrid, detectDaySetup, detectFiboQmSetup, detectScalpCandle, detectSrSetup, findZsZones, tfSignal, zsAtr, FIBO_QM_TIMEFRAME_MS, SR_TIMEFRAME_MS, type Candle, type DoGrid, type FiboQmSetup, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
 import { prisma } from '../db/prisma';
 import type { TradeDTO } from '../db/tradeRepository';
 import { fetchCandles } from './derivClient';
@@ -12,6 +12,7 @@ export type EntryReasons =
   | { kind: 'SR_ZONE'; candles: Candle[]; setup: SrSetup }
   | { kind: 'CANDLES'; candles: Candle[]; timeframe: 'M5' | 'H1'; run: number[] }
   | { kind: 'ZONES'; candles: Candle[]; zones: ZsZone[]; zone: ZsZone | null; signalTime: number; pattern: string | null; variant: 'DAY' | 'SCALP' | null }
+  | { kind: 'RANGE'; candles: Candle[]; grid: DoGrid; signalTime: number; pattern: string | null }
   | { kind: 'TEXT'; text: string; setup: string | null; confidence: number | null }
   | { kind: 'NONE' };
 
@@ -78,6 +79,15 @@ export async function entryReasons(trade: TradeDTO): Promise<EntryReasons> {
     const price = trade.entryPrice;
     const near = zones.filter((z) => Math.abs((z.top + z.bottom) / 2 - price) <= Math.abs((trade.takeProfit1 ?? price) - price) * 1.2 + 1e-9 || z === zone);
     return { kind: 'ZONES', candles: closed.slice(-140), zones: near, zone, signalTime: movementStartTime, pattern, variant: trade.strategy === 'ZONA_SHAM' ? (day ? 'DAY' : 'SCALP') : null };
+  }
+
+  if (trade.strategy === 'DIAPAZON_OB') {
+    // The grid is built again from the 1-hour candles that had closed when the trade was opened; the signal candle is a 15-minute one.
+    const [h1, m15] = await Promise.all([closedBefore(symbol, 3600, 60, confirmationTime), closedBefore(symbol, 900, 300, confirmationTime)]);
+    const grid = makeGrid(h1, DEFAULT_DO_CONFIG);
+    if (!grid || m15.length < 20) return { kind: 'NONE' };
+    const pattern = tfSignal(m15.filter((c) => c.time <= movementStartTime), trade.direction)?.pattern ?? null;
+    return { kind: 'RANGE', candles: m15.slice(-140), grid, signalTime: movementStartTime, pattern };
   }
 
   if (trade.strategy === 'AI_LONG') {

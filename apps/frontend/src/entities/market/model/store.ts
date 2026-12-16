@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Candle, EngineOutput, FiboQmOutput, SrZoneOutput, ZonaShamOutput, TrendFiboOutput, LongTermOutput } from '../../strategy/model/types';
+import type { Candle, EngineOutput, FiboQmOutput, SrZoneOutput, ZonaShamOutput, TrendFiboOutput, DiapazonObOutput, LongTermOutput } from '../../strategy/model/types';
 import { GOLD, setDisplaySymbol } from '../../../shared/lib/instrument';
 import { readStoredTimezone, storeTimezone } from '../../../shared/lib/time';
 
@@ -36,6 +36,8 @@ interface MarketState {
   zsOutput: ZonaShamOutput | null;
   tfCandles: Candle[];
   tfOutput: TrendFiboOutput | null;
+  doCandles: Candle[];
+  doOutput: DiapazonObOutput | null;
   timezone: string;
 
   setConnectionStatus: (status: ConnectionStatus) => void;
@@ -49,6 +51,7 @@ interface MarketState {
     srZone?: { candles: Candle[]; output: SrZoneOutput | null };
     zonaSham?: { candles: Candle[]; output: ZonaShamOutput | null };
     trendFibo?: { candles: Candle[]; output: TrendFiboOutput | null };
+    diapazonOb?: { candles: Candle[]; output: DiapazonObOutput | null };
   }) => void;
   applyUpdate: (payload: { output: EngineOutput; candles: Candle[] }) => void;
   applyLongTermUpdate: (payload: { output: LongTermOutput; candles: Candle[] }) => void;
@@ -56,6 +59,7 @@ interface MarketState {
   applySrUpdate: (data: { output: SrZoneOutput; candles: Candle[] }) => void;
   applyZsUpdate: (data: { output: ZonaShamOutput; candles: Candle[] }) => void;
   applyTfUpdate: (data: { output: TrendFiboOutput; candles: Candle[] }) => void;
+  applyDoUpdate: (data: { output: DiapazonObOutput; candles: Candle[] }) => void;
 }
 
 /** Live engine state only. Trade history/statistics are backed by PostgreSQL — see entities/trade. */
@@ -70,7 +74,7 @@ export const useMarketStore = create<MarketState>((set, get) => ({
     }
     setDisplaySymbol(symbol);
     // The old pair's candles must not flash under the new pair's name while its snapshot is on the way.
-    set({ symbol, instrument: null, candles: [], output: null, longTermCandles: [], longTermOutput: null, fiboQmCandles: [], fiboQmOutput: null, srCandles: [], srOutput: null, zsCandles: [], zsOutput: null, tfCandles: [], tfOutput: null });
+    set({ symbol, instrument: null, candles: [], output: null, longTermCandles: [], longTermOutput: null, fiboQmCandles: [], fiboQmOutput: null, srCandles: [], srOutput: null, zsCandles: [], zsOutput: null, tfCandles: [], tfOutput: null, doCandles: [], doOutput: null });
   },
   instrument: null,
   connectionStatus: 'connecting',
@@ -86,6 +90,8 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   zsOutput: null,
   tfCandles: [],
   tfOutput: null,
+  doCandles: [],
+  doOutput: null,
   timezone: readStoredTimezone(),
 
   setConnectionStatus: (status) => set({ connectionStatus: status }),
@@ -93,12 +99,13 @@ export const useMarketStore = create<MarketState>((set, get) => ({
     storeTimezone(tz);
     set({ timezone: tz });
   },
-  applySnapshot: ({ instrument, candles, output, longTerm, fiboQm, srZone, zonaSham, trendFibo }) =>
-    set({ instrument, candles, output, longTermCandles: longTerm?.candles ?? [], longTermOutput: longTerm?.output ?? null, fiboQmCandles: fiboQm?.candles ?? [], fiboQmOutput: fiboQm?.output ?? null, srCandles: srZone?.candles ?? [], srOutput: srZone?.output ?? null, zsCandles: zonaSham?.candles ?? [], zsOutput: zonaSham?.output ?? null, tfCandles: trendFibo?.candles ?? [], tfOutput: trendFibo?.output ?? null }),
+  applySnapshot: ({ instrument, candles, output, longTerm, fiboQm, srZone, zonaSham, trendFibo, diapazonOb }) =>
+    set({ instrument, candles, output, longTermCandles: longTerm?.candles ?? [], longTermOutput: longTerm?.output ?? null, fiboQmCandles: fiboQm?.candles ?? [], fiboQmOutput: fiboQm?.output ?? null, srCandles: srZone?.candles ?? [], srOutput: srZone?.output ?? null, zsCandles: zonaSham?.candles ?? [], zsOutput: zonaSham?.output ?? null, tfCandles: trendFibo?.candles ?? [], tfOutput: trendFibo?.output ?? null, doCandles: diapazonOb?.candles ?? [], doOutput: diapazonOb?.output ?? null }),
   applyUpdate: ({ output, candles }) => set({ output, candles }),
   applyLongTermUpdate: ({ output, candles }) => set({ longTermOutput: output, longTermCandles: candles }),
   applyFiboQmUpdate: ({ output, candles }) => set({ fiboQmOutput: output, fiboQmCandles: candles }),
   applySrUpdate: ({ output, candles }) => set({ srOutput: output, srCandles: candles }),
   applyZsUpdate: ({ output, candles }) => set({ zsOutput: output, zsCandles: candles }),
   applyTfUpdate: ({ output, candles }) => set({ tfOutput: output, tfCandles: candles }),
+  applyDoUpdate: ({ output, candles }) => set({ doOutput: output, doCandles: candles }),
 }));

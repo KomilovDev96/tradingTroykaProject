@@ -16,12 +16,14 @@ export const SR_ZONE_STRATEGY = 'SR_ZONE';
 /** «Zona + Sham» (trend, zones and a candle at the zone; 30m day trading and 5m scalping) from the Brokers Killers lesson; a separate module. */
 export const ZONA_SHAM_STRATEGY = 'ZONA_SHAM';
 export const TREND_FIBO_STRATEGY = 'TREND_FIBO';
+/** «Diapazon-OB» (range grid around the hour close + reversal candle at its border + order-book filter) from the Brokers Killers lesson; a separate module. */
+export const DIAPAZON_OB_STRATEGY = 'DIAPAZON_OB';
 
 export function parseStrategy(value: unknown): string | undefined {
-  return value === SCALPING_STRATEGY || value === LONG_TERM_STRATEGY || value === AI_STRATEGY || value === AI_LONG_STRATEGY || value === FIBO_QM_STRATEGY || value === SR_ZONE_STRATEGY || value === ZONA_SHAM_STRATEGY || value === TREND_FIBO_STRATEGY ? value : undefined;
+  return value === SCALPING_STRATEGY || value === LONG_TERM_STRATEGY || value === AI_STRATEGY || value === AI_LONG_STRATEGY || value === FIBO_QM_STRATEGY || value === SR_ZONE_STRATEGY || value === ZONA_SHAM_STRATEGY || value === TREND_FIBO_STRATEGY || value === DIAPAZON_OB_STRATEGY ? value : undefined;
 }
 
-export const ALL_STRATEGIES = [SCALPING_STRATEGY, LONG_TERM_STRATEGY, AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY, TREND_FIBO_STRATEGY];
+export const ALL_STRATEGIES = [SCALPING_STRATEGY, LONG_TERM_STRATEGY, AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY, TREND_FIBO_STRATEGY, DIAPAZON_OB_STRATEGY];
 
 /**
  * `strategies=A,B` (comma list; unknown ids make the whole value invalid → `null`). Without it the

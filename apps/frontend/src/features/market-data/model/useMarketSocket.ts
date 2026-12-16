@@ -14,6 +14,7 @@ export function useMarketSocket() {
   const applySrUpdate = useMarketStore((s) => s.applySrUpdate);
   const applyZsUpdate = useMarketStore((s) => s.applyZsUpdate);
   const applyTfUpdate = useMarketStore((s) => s.applyTfUpdate);
+  const applyDoUpdate = useMarketStore((s) => s.applyDoUpdate);
   const setConnectionStatus = useMarketStore((s) => s.setConnectionStatus);
   const symbol = useMarketStore((s) => s.symbol);
   const socketRef = useRef<WebSocket | null>(null);
@@ -51,6 +52,7 @@ export function useMarketSocket() {
             srZone: message.srZone,
             zonaSham: message.zonaSham,
             trendFibo: message.trendFibo,
+            diapazonOb: message.diapazonOb,
           });
         } else if (message.type === 'update') {
           applyUpdate({ output: message.output, candles: message.candles ?? [] });
@@ -64,6 +66,8 @@ export function useMarketSocket() {
           applyZsUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'update-trend-fibo') {
           applyTfUpdate({ output: message.output, candles: message.candles ?? [] });
+        } else if (message.type === 'update-diapazon-ob') {
+          applyDoUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'trades-changed') {
           // Section 41: dashboard/trade journal refresh automatically, no manual reload.
           queryClient.invalidateQueries({ predicate: (q) => ['open-trades', 'trades', 'stats'].includes(q.queryKey[0] as string) });
@@ -86,7 +90,7 @@ export function useMarketSocket() {
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       socket?.close();
     };
-  }, [applySnapshot, applyUpdate, applyLongTermUpdate, applyFiboQmUpdate, applySrUpdate, applyZsUpdate, applyTfUpdate, setConnectionStatus, queryClient]);
+  }, [applySnapshot, applyUpdate, applyLongTermUpdate, applyFiboQmUpdate, applySrUpdate, applyZsUpdate, applyTfUpdate, applyDoUpdate, setConnectionStatus, queryClient]);
 
   // Switching the pair: tell the server which one to stream.
   useEffect(() => {

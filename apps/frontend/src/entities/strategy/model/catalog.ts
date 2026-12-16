@@ -105,6 +105,15 @@ export const CATALOG: CatalogStrategy[] = [
     adminOnly: false,
     whenKeys: ['strat.e.tf.when1', 'strat.e.tf.when2', 'strat.e.tf.when3'],
   },
+  {
+    id: 'DIAPAZON_OB',
+    authorId: 'brokers',
+    nameKey: 'strategyName.diapazonOb',
+    descKey: 'strat.do.desc',
+    tagKey: 'strat.tag.diapazonOb',
+    adminOnly: false,
+    whenKeys: ['strat.e.do.when1', 'strat.e.do.when2', 'strat.e.do.when3'],
+  },
 ];
 
 export const findAuthor = (id: string) => AUTHORS.find((a) => a.id === id);

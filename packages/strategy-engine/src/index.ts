@@ -5,4 +5,5 @@ export * from './fiboQm';
 export * from './srZone';
 export * from './zonaSham';
 export * from './trendFibo';
+export * from './diapazonOb';
 export * from './book';

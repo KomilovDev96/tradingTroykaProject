@@ -38,6 +38,7 @@ const STRATEGY: Record<string, Record<Language, string>> = {
   SR_ZONE: { uz: 'Klassik zona', ru: 'Классика: зоны' },
   ZONA_SHAM: { uz: 'Zona + Sham', ru: 'Зона + Свеча' },
   TREND_FIBO: { uz: 'Trend + Fibo', ru: 'Тренд + Фибо' },
+  DIAPAZON_OB: { uz: 'Diapazon-OB', ru: 'Диапазон + Стакан' },
   AI: { uz: 'AI-strategiya', ru: 'ИИ-стратегия' },
   AI_LONG: { uz: 'AI uzoq muddat', ru: 'ИИ долгосрок' },
 };

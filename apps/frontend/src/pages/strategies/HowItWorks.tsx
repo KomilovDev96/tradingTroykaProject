@@ -14,6 +14,7 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   SR_ZONE: { prefix: 'how.sr', steps: 5, stop: 2, take: 2, none: 5 },
   ZONA_SHAM: { prefix: 'how.zs', steps: 7, stop: 4, take: 3, none: 6 },
   TREND_FIBO: { prefix: 'how.tf', steps: 8, stop: 3, take: 3, none: 6 },
+  DIAPAZON_OB: { prefix: 'how.do', steps: 7, stop: 3, take: 3, none: 6 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>
@@ -124,6 +125,16 @@ const DIAGRAMS: Record<StrategyId, Diagram> = {
       { y: 158, kind: 'stop', label: 'how.d.stop' },
     ],
   },
+  // BUY geometry: price falls into the lower zone, a reversal candle forms there, the stop under the zone, the target at the centre L0.
+  DIAPAZON_OB: {
+    candles: [[120, 144], [146, 132], [134, 118]],
+    path: '72,100 100,120 126,146 150,128 180,96 214,70',
+    levels: [
+      { y: 70, kind: 'tp', label: 'how.d.centre' },
+      { y: 132, kind: 'entry', label: 'how.d.entry' },
+      { y: 158, kind: 'stop', label: 'how.d.stop' },
+    ],
+  },
 };
 
 /** Fibo QM trades both ways: its sell example is the buy one turned upside down. */
@@ -213,7 +224,7 @@ export function HowItWorks({ strategy }: { strategy: StrategyId }) {
 
       <section className="how-card">
         <h3 className="how-h">{t('how.example')}</h3>
-        {strategy === 'FIBO_QM' || strategy === 'SR_ZONE' || strategy === 'ZONA_SHAM' || strategy === 'TREND_FIBO' ? (
+        {strategy === 'FIBO_QM' || strategy === 'SR_ZONE' || strategy === 'ZONA_SHAM' || strategy === 'TREND_FIBO' || strategy === 'DIAPAZON_OB' ? (
           <>
             <ExampleDiagram strategy={strategy} side="BUY" />
             <ExampleDiagram strategy={strategy} side="SELL" />

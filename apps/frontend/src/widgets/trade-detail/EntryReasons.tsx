@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Alert, Skeleton, Tag, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import type { SrSetup, ZsPattern, ZsZone } from '@troyka/strategy-engine';
+import type { DoGrid, SrSetup, ZsPattern, ZsZone } from '@troyka/strategy-engine';
 import { useMarketStore } from '../../entities/market/model/store';
 import type { Candle, FiboQmSetup } from '../../entities/strategy/model/types';
 import type { TradeDTO } from '../../entities/trade/model/types';
@@ -18,6 +18,7 @@ type Why =
   | { kind: 'SR_ZONE'; candles: Candle[]; setup: SrSetup }
   | { kind: 'CANDLES'; candles: Candle[]; timeframe: 'M5' | 'H1'; run: number[] }
   | { kind: 'ZONES'; candles: Candle[]; zones: ZsZone[]; zone: ZsZone | null; signalTime: number; pattern: ZsPattern | null; variant: 'DAY' | 'SCALP' | null }
+  | { kind: 'RANGE'; candles: Candle[]; grid: DoGrid; signalTime: number; pattern: ZsPattern | null }
   | { kind: 'TEXT'; text: string; setup: string | null; confidence: number | null }
   | { kind: 'NONE' };
 
@@ -130,6 +131,47 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
       ...(tp !== null && tp !== undefined ? [t('why.zs.rr', { entry: price(trade.entryPrice), stop: price(trade.stopLoss), target: price(tp), rr: (Math.abs(tp - trade.entryPrice) / Math.max(1e-9, Math.abs(trade.entryPrice - trade.stopLoss))).toFixed(1) })] : []),
       ...(trade.exitTime !== null && trade.exitPrice !== null ? [t(hit ? 'why.zs.closedTp' : 'why.zs.closedSl', { price: price(trade.exitPrice), time: time(trade.exitTime) })] : []),
     ];
+  } else if (why?.kind === 'RANGE') {
+    const g = why.grid;
+    const tp = trade.takeProfit1;
+    const hit = tp !== null && tp !== undefined && trade.exitPrice !== null && Math.abs(trade.exitPrice - tp) < Math.abs(trade.exitPrice - trade.stopLoss);
+    const levels: ChartLevel[] = [
+      { price: g.center, color: GOLD, title: 'L0', lineStyle: 1 },
+      { price: g.upper[0], color: RED, title: 'U1', lineStyle: 1 },
+      { price: g.lower[0], color: GREEN, title: 'L1', lineStyle: 1 },
+      { price: trade.entryPrice, color: BLUE, title: t('feed.entry'), lineStyle: 0 },
+      { price: trade.stopLoss, color: RED, title: t('feed.stop'), lineStyle: 0 },
+      ...(tp !== null && tp !== undefined ? [{ price: tp, color: GREEN, title: 'TP', lineStyle: 0 }] : []),
+    ];
+    // The two zones of the grid: the buy zone under the centre, the sell zone over it.
+    const bands = ({ x, y, width }: Projector): ReactNode => (
+      <g>
+        {[{ z: g.buyZone, color: GREEN, mine: buy }, { z: g.sellZone, color: RED, mine: !buy }].map(({ z, color, mine }) => (
+          <rect key={color} x={x(0)} y={y(Math.max(z.inner, z.outer))} width={width} height={Math.max(2, Math.abs(y(z.inner) - y(z.outer)))} fill={color} fillOpacity={mine ? 0.18 : 0.07} stroke={color} strokeOpacity={0.5} />
+        ))}
+      </g>
+    );
+    const at = why.candles.findIndex((c) => c.time === why.signalTime);
+    drawing = (
+      <TradingChart
+        symbol={trade.symbol}
+        candles={why.candles}
+        levels={levels}
+        drawing={bands}
+        height={HEIGHT}
+        markers={[{ time: why.signalTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: GOLD, text: why.pattern ? t(`zs.pattern.${why.pattern}` as const) : t('feed.entry') }]}
+        focus={{ key: 1, from: Math.max(0, (at < 0 ? why.candles.length - 1 : at) - 50), to: Math.min(why.candles.length, (at < 0 ? why.candles.length - 1 : at) + 25) }}
+      />
+    );
+    const zoneOf = buy ? g.buyZone : g.sellZone;
+    steps = [
+      t('why.do.grid', { price: price(g.center), step: price(g.step), lower: price(g.lower[0]), upper: price(g.upper[0]) }),
+      t(buy ? 'why.do.zoneBuy' : 'why.do.zoneSell', { zone: zone({ top: Math.max(zoneOf.inner, zoneOf.outer), bottom: Math.min(zoneOf.inner, zoneOf.outer) }) }),
+      why.pattern ? t('why.do.pattern', { pattern: t(`zs.pattern.${why.pattern}` as const), time: time(why.signalTime) }) : t('why.do.candle', { time: time(why.signalTime) }),
+      t('why.do.book'),
+      ...(tp !== null && tp !== undefined ? [t('why.do.rr', { entry: price(trade.entryPrice), stop: price(trade.stopLoss), target: price(tp), rr: (Math.abs(tp - trade.entryPrice) / Math.max(1e-9, Math.abs(trade.entryPrice - trade.stopLoss))).toFixed(1) })] : []),
+      ...(trade.exitTime !== null && trade.exitPrice !== null ? [t(hit ? 'why.zs.closedTp' : 'why.zs.closedSl', { price: price(trade.exitPrice), time: time(trade.exitTime) })] : []),
+    ];
   } else if (why?.kind === 'CANDLES') {
     const h1 = why.timeframe === 'H1';
     const levels: ChartLevel[] = [
@@ -197,7 +239,7 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
               <li key={step}>{step}</li>
             ))}
           </ol>
-          {why.kind === 'ZONES' && why.pattern && SHAPE_OF[why.pattern] && (
+          {(why.kind === 'ZONES' || why.kind === 'RANGE') && why.pattern && SHAPE_OF[why.pattern] && (
             <Alert
               style={{ marginTop: 12 }}
               type="info"

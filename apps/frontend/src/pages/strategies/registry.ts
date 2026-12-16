@@ -1,6 +1,7 @@
 import type { StrategyId } from '../../entities/strategy/model/types';
 import { AiAnalysisTab, AiEntriesTab, AiLongAnalysisTab, AiLongEntriesTab, FiboQmAnalysisTab, FiboQmEntriesTab, H1Analysis, H1Entries, TroykaAnalysis, TroykaEntries } from './tabs';
 import { SrAnalysisTab, SrEntriesTab } from './srTabs';
+import { DoAnalysisTab, DoEntriesTab } from './doTabs';
 import { TfAnalysisTab, TfEntriesTab } from './tfTabs';
 import { ZsAnalysisTab, ZsEntriesTab } from './zsTabs';
 
@@ -13,4 +14,5 @@ export const TABS: Record<StrategyId, { analysis: () => React.JSX.Element; entri
   SR_ZONE: { analysis: SrAnalysisTab, entries: SrEntriesTab },
   ZONA_SHAM: { analysis: ZsAnalysisTab, entries: ZsEntriesTab },
   TREND_FIBO: { analysis: TfAnalysisTab, entries: TfEntriesTab },
+  DIAPAZON_OB: { analysis: DoAnalysisTab, entries: DoEntriesTab },
 };
