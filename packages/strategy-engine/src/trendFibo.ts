@@ -218,7 +218,16 @@ function fiboBuy(candles: Candle[], atr: number): { zero: number; one: number; t
   if (top.extreme - low < FIBO_MIN_ATR * atr) return null;
   // The move is dead when something already went under its start.
   if (recent.slice(top.index + 1).some((c) => c.low < low)) return null;
-  return { zero: top.extreme, one: low, time: top.time };
+  // Zero sits on the real extreme: a newer high that is not yet a confirmed swing still moves it up (the shadow counts).
+  let zero = top.extreme;
+  let zeroTime = top.time;
+  for (const c of recent.slice(top.index + 1)) {
+    if (c.high > zero) {
+      zero = c.high;
+      zeroTime = c.time;
+    }
+  }
+  return { zero, one: low, time: zeroTime };
 }
 
 /** The Fibonacci for a direction on closed 30m candles, or null. */
