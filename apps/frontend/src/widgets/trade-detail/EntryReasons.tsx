@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Alert, Skeleton, Tag, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import type { SrSetup } from '@troyka/strategy-engine';
+import type { SrSetup, ZsPattern, ZsZone } from '@troyka/strategy-engine';
 import { useMarketStore } from '../../entities/market/model/store';
 import type { Candle, FiboQmSetup } from '../../entities/strategy/model/types';
 import type { TradeDTO } from '../../entities/trade/model/types';
@@ -17,6 +17,7 @@ type Why =
   | { kind: 'FIBO_QM'; candles: Candle[]; setup: FiboQmSetup }
   | { kind: 'SR_ZONE'; candles: Candle[]; setup: SrSetup }
   | { kind: 'CANDLES'; candles: Candle[]; timeframe: 'M5' | 'H1'; run: number[] }
+  | { kind: 'ZONES'; candles: Candle[]; zones: ZsZone[]; zone: ZsZone | null; signalTime: number; pattern: ZsPattern | null; variant: 'DAY' | 'SCALP' | null }
   | { kind: 'TEXT'; text: string; setup: string | null; confidence: number | null }
   | { kind: 'NONE' };
 
@@ -86,6 +87,41 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
       t('why.sr.pattern', { pattern: t(`sr.pattern.${s.pattern}` as const), time: time(s.candleTime) }),
       t('why.sr.rr', { rr: s.riskReward.toFixed(1), stop: price(s.stopLoss), target: price(s.takeProfit) }),
       `${s.fibConfluence ? '✓' : '✗'} ${t('sr.fib')} · ${s.h1Confirmed ? '✓' : '✗'} ${t('sr.h1')}`,
+    ];
+  } else if (why?.kind === 'ZONES') {
+    const tp = trade.takeProfit1;
+    const levels: ChartLevel[] = [
+      { price: trade.entryPrice, color: BLUE, title: t('feed.entry'), lineStyle: 0 },
+      { price: trade.stopLoss, color: RED, title: t('feed.stop') },
+      ...(tp !== null && tp !== undefined ? [{ price: tp, color: GREEN, title: 'TP' }] : []),
+    ];
+    const rects = ({ x, y, width }: Projector): ReactNode => (
+      <g>
+        {why.zones.map((z) => {
+          const support = z.top <= trade.entryPrice + 1e-9 || (z.top + z.bottom) / 2 <= trade.entryPrice;
+          const color = support ? GREEN : RED;
+          return <rect key={`${z.scope}${z.bottom}`} x={x(0)} y={y(z.top)} width={width} height={Math.max(2, y(z.bottom) - y(z.top))} fill={color} fillOpacity={z === why.zone ? 0.2 : 0.09} stroke={color} strokeOpacity={0.55} strokeDasharray={z.scope === 'LOCAL' ? '5 4' : undefined} />;
+        })}
+      </g>
+    );
+    const at = why.candles.findIndex((c) => c.time <= why.signalTime && why.signalTime < c.time + 30 * 60_000);
+    drawing = (
+      <TradingChart
+        symbol={trade.symbol}
+        candles={why.candles}
+        levels={levels}
+        drawing={rects}
+        height={HEIGHT}
+        markers={[{ time: why.signalTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: GOLD, text: why.pattern ? t(`zs.pattern.${why.pattern}` as const) : t('feed.entry') }]}
+        focus={{ key: 1, from: Math.max(0, (at < 0 ? why.candles.length - 1 : at) - 50), to: Math.min(why.candles.length, (at < 0 ? why.candles.length - 1 : at) + 30) }}
+      />
+    );
+    const hit = tp !== null && tp !== undefined && trade.exitPrice !== null && Math.abs(trade.exitPrice - tp) < Math.abs(trade.exitPrice - trade.stopLoss);
+    steps = [
+      ...(why.zone ? [t('why.zs.zone', { zone: zone(why.zone), scope: t(why.zone.scope === 'GLOBAL' ? 'why.zs.global' : 'why.zs.local'), n: why.zone.touches })] : []),
+      why.variant === 'SCALP' ? t('why.zs.scalp', { time: time(why.signalTime) }) : why.pattern ? t('why.zs.pattern', { pattern: t(`zs.pattern.${why.pattern}` as const), time: time(why.signalTime) }) : t('why.zs.candle', { time: time(why.signalTime) }),
+      ...(tp !== null && tp !== undefined ? [t('why.zs.rr', { entry: price(trade.entryPrice), stop: price(trade.stopLoss), target: price(tp), rr: (Math.abs(tp - trade.entryPrice) / Math.max(1e-9, Math.abs(trade.entryPrice - trade.stopLoss))).toFixed(1) })] : []),
+      ...(trade.exitTime !== null && trade.exitPrice !== null ? [t(hit ? 'why.zs.closedTp' : 'why.zs.closedSl', { price: price(trade.exitPrice), time: time(trade.exitTime) })] : []),
     ];
   } else if (why?.kind === 'CANDLES') {
     const h1 = why.timeframe === 'H1';

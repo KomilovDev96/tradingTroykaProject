@@ -1,4 +1,4 @@
-import { detectFiboQmSetup, detectSrSetup, FIBO_QM_TIMEFRAME_MS, SR_TIMEFRAME_MS, type Candle, type FiboQmSetup, type SrSetup, type SrTrendLine } from '@troyka/strategy-engine';
+import { detectDaySetup, detectFiboQmSetup, detectSrSetup, findZsZones, FIBO_QM_TIMEFRAME_MS, SR_TIMEFRAME_MS, type Candle, type FiboQmSetup, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
 import { prisma } from '../db/prisma';
 import type { TradeDTO } from '../db/tradeRepository';
 import { fetchCandles } from './derivClient';
@@ -11,6 +11,7 @@ export type EntryReasons =
   | { kind: 'FIBO_QM'; candles: Candle[]; setup: FiboQmSetup }
   | { kind: 'SR_ZONE'; candles: Candle[]; setup: SrSetup }
   | { kind: 'CANDLES'; candles: Candle[]; timeframe: 'M5' | 'H1'; run: number[] }
+  | { kind: 'ZONES'; candles: Candle[]; zones: ZsZone[]; zone: ZsZone | null; signalTime: number; pattern: string | null; variant: 'DAY' | 'SCALP' | null }
   | { kind: 'TEXT'; text: string; setup: string | null; confidence: number | null }
   | { kind: 'NONE' };
 
@@ -50,6 +51,19 @@ export async function entryReasons(trade: TradeDTO): Promise<EntryReasons> {
     const first = candles.findIndex((c) => c.time === movementStartTime);
     if (first < 0) return { kind: 'NONE' };
     return { kind: 'CANDLES', candles: candles.slice(Math.max(0, first - 40)), timeframe: h1 ? 'H1' : 'M5', run: candles.slice(first, first + 3).map((c) => c.time) };
+  }
+
+  if (trade.strategy === 'ZONA_SHAM' || trade.strategy === 'TREND_FIBO') {
+    // The zones are found again on the 30-minute candles that had closed when the trade was opened.
+    const closed = await closedBefore(symbol, 1800, 400, confirmationTime);
+    if (closed.length < 40) return { kind: 'NONE' };
+    const zones = findZsZones(closed);
+    const distance = (z: ZsZone) => (trade.entryPrice > z.top ? trade.entryPrice - z.top : trade.entryPrice < z.bottom ? z.bottom - trade.entryPrice : 0);
+    const zone = [...zones].sort((a, b) => distance(a) - distance(b))[0] ?? null;
+    const day = trade.strategy === 'ZONA_SHAM' ? detectDaySetup(closed.filter((c) => c.time <= movementStartTime), zones) : null;
+    const price = trade.entryPrice;
+    const near = zones.filter((z) => Math.abs((z.top + z.bottom) / 2 - price) <= Math.abs((trade.takeProfit1 ?? price) - price) * 1.2 + 1e-9 || z === zone);
+    return { kind: 'ZONES', candles: closed.slice(-140), zones: near, zone, signalTime: movementStartTime, pattern: day?.pattern ?? null, variant: trade.strategy === 'ZONA_SHAM' ? (day ? 'DAY' : 'SCALP') : null };
   }
 
   if (trade.strategy === 'AI_LONG') {
