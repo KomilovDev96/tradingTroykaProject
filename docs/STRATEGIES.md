@@ -515,9 +515,9 @@
 
 ---
 
-## Диапазон + Стакан (`DIAPAZON_OB`, автор Brokers Killers)
+## Диапазон + Стакан (`DIAPAZON_OB`, автор: команда Тройка)
 
-Третий урок Brokers Killers: цена живёт в диапазоне, у его краёв ждём свечу разворота и входим в сторону центра; стакан заявок подтверждает вход. По умолчанию выключена, включается переключателем на странице стратегии. Код: `packages/strategy-engine/src/diapazonOb.ts`, запуск: `apps/backend/src/engine/diapazonObRunner.ts`, тесты: `packages/strategy-engine/tests/diapazonOb.test.ts` (26 штук).
+Урок про диапазон: цена живёт в диапазоне, у его краёв ждём свечу разворота и входим в сторону центра; стакан заявок подтверждает вход. По умолчанию выключена, включается переключателем на странице стратегии. Код: `packages/strategy-engine/src/diapazonOb.ts`, запуск: `apps/backend/src/engine/diapazonObRunner.ts`, тесты: `packages/strategy-engine/tests/diapazonOb.test.ts` (26 штук).
 
 **Сетка.** Берём цену закрытия последней закрытой часовой свечи P и шаг `step`. Пять уровней:
 

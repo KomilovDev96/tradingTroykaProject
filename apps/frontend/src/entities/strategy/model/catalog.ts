@@ -107,7 +107,7 @@ export const CATALOG: CatalogStrategy[] = [
   },
   {
     id: 'DIAPAZON_OB',
-    authorId: 'brokers',
+    authorId: 'team',
     nameKey: 'strategyName.diapazonOb',
     descKey: 'strat.do.desc',
     tagKey: 'strat.tag.diapazonOb',
