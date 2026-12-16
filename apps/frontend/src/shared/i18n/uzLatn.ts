@@ -794,6 +794,7 @@ export const uzLatn: Dictionary = {
   'strat.tab.entries': "Real vaqtda savdo",
   'chart.title': "Grafik",
   'chart.otherTimeframe': "Grafik {tf} da faqat köriş uçun körsatilmoqda. Signallar, darajalar va bitimlar {native} da hisoblanadi.",
+  "chart.alsoEnters": "{tf} grafigi. Zonalar {native} da hisoblanadi, kiriş uçun signal şamini bot {tf} da ham izlaydi.",
   'chart.noCandles': "{tf} uçun şamlar yöq. Keyinroq urinib köring.",
   'strat.tab.analysis.hint': "Bozorda nima körinadi: maksimum va minimum, darajalar, harakat tezligi.",
   'strat.tab.entries.hint': "Qaçon kiriş, stop-loss va teyk-profit qayerda.",

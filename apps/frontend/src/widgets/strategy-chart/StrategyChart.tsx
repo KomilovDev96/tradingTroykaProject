@@ -18,6 +18,8 @@ export type Timeframe = (typeof TIMEFRAMES)[number];
 interface Props {
   /** The timeframe the strategy calculates on — the default view. */
   native: Timeframe;
+  /** Other timeframes on which the strategy also looks for its entry candle (the chart says so instead of «view only»). */
+  alsoEnters?: Timeframe[];
   /** The live candles of the native timeframe, when the socket feeds them; otherwise they are fetched. */
   liveCandles?: Candle[];
   levels: ChartLevel[];
@@ -34,7 +36,7 @@ interface Props {
 }
 
 /** A strategy's chart with a timeframe switch. Switching changes the picture only, never the calculation. */
-export function StrategyChart({ native, liveCandles, levels, title, overlay, drawing, drawingFor, includeFor, strategy }: Props) {
+export function StrategyChart({ native, alsoEnters, liveCandles, levels, title, overlay, drawing, drawingFor, includeFor, strategy }: Props) {
   const t = useT();
   const [tf, setTf] = useState<Timeframe>(native);
   const symbol = useMarketStore((s) => s.symbol);
@@ -56,7 +58,7 @@ export function StrategyChart({ native, liveCandles, levels, title, overlay, dra
       <div style={{ overflowX: 'auto', marginBottom: 8 }}>
         <Segmented<Timeframe> size="small" value={tf} onChange={setTf} options={TIMEFRAMES.map((value) => ({ value, label: value }))} />
       </div>
-      {tf !== native && <Alert type="warning" showIcon style={{ marginBottom: 8 }} title={t('chart.otherTimeframe', { tf, native })} />}
+      {tf !== native && (alsoEnters?.includes(tf) ? <Alert type="info" showIcon style={{ marginBottom: 8 }} title={t('chart.alsoEnters', { tf, native })} /> : <Alert type="warning" showIcon style={{ marginBottom: 8 }} title={t('chart.otherTimeframe', { tf, native })} />)}
       {!live && fetched.isError && <Alert type="error" showIcon style={{ marginBottom: 8 }} title={t('chart.noCandles', { tf })} />}
       {drawing && tf === native ? (
         drawing

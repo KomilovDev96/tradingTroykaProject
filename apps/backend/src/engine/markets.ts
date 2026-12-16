@@ -181,7 +181,7 @@ export class MarketRegistry {
     });
     // Both histories are asked again until they arrive, and are never a reason for the other strategies not to start.
     let zsHistoryLoaded = false;
-    const [zsM30, zsDaily] = await Promise.all([
+    const [zsM30, zsDaily, zsM5] = await Promise.all([
       fetchCandles(symbol, M30_SECONDS, ZS_M30_HISTORY_COUNT).catch((err) => {
         console.error(`${tag} Zona + Sham 30m history load failed (will retry):`, err instanceof Error ? err.message : err);
         return null;
@@ -190,7 +190,12 @@ export class MarketRegistry {
         console.error(`${tag} Zona + Sham daily history load failed (will retry):`, err instanceof Error ? err.message : err);
         return null;
       }),
+      fetchCandles(symbol, GRANULARITY_SECONDS, TF_M5_HISTORY_COUNT).catch((err) => {
+        console.error(`${tag} Zona + Sham 5m history load failed (will retry):`, err instanceof Error ? err.message : err);
+        return null;
+      }),
     ]);
+    if (zsM5) zonaShamRunner.m5Store.seedFromHistory(zsM5);
     if (zsM30) zonaShamRunner.candleStore.seedFromHistory(zsM30);
     if (zsDaily) zonaShamRunner.setDailyCandles(zsDaily);
     zsHistoryLoaded = !!zsM30 && !!zsDaily;
@@ -283,6 +288,7 @@ export class MarketRegistry {
       setInterval(async () => {
         try {
           zonaShamRunner.candleStore.reconcile(await fetchCandles(symbol, M30_SECONDS, zsHistoryLoaded ? 6 : ZS_M30_HISTORY_COUNT));
+          zonaShamRunner.m5Store.reconcile(await fetchCandles(symbol, GRANULARITY_SECONDS, zsHistoryLoaded ? 10 : TF_M5_HISTORY_COUNT));
           if (!zsHistoryLoaded || zonaShamRunner.getDailyCandles().length === 0) zonaShamRunner.setDailyCandles(await fetchCandles(symbol, DAY_SECONDS, ZS_DAILY_HISTORY_COUNT));
           zsHistoryLoaded = true;
         } catch (err) {

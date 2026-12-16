@@ -125,6 +125,8 @@ export interface ZonaShamInput {
   m30: Candle[];
   /** Daily candles, ascending (the last one may still be forming). */
   daily: Candle[];
+  /** 5-minute candles, ascending (the last one may still be forming): lets SCALP also enter on a signal candle in a zone. */
+  m5?: Candle[];
   paused?: boolean;
   /** Important news is due or just out: no new entry. */
   newsBlocked?: boolean;
@@ -332,6 +334,42 @@ export function detectScalpTouch(previous: number, price: number, time: number, 
   return { variant: 'SCALP', direction: buy ? 'BUY' : 'SELL', signalTime: time, entry: price, stopLoss, takeProfit, zone, pattern: null, riskReward: Math.abs(takeProfit - price) / risk };
 }
 
+/** SCALP with a candle, one side in BUY space: a signal candle closed on 5 minutes inside or at a zone (local ones too). */
+function scalpCandleBuy(candles: Candle[], zones: ZsZone[], m30Atr: number): ZsSetup | null {
+  if (candles.length < 40 || m30Atr <= 0) return null;
+  const i = candles.length - 1;
+  const c = candles[i];
+  const found = shapeAt(candles, i);
+  if (!found) return null;
+  const atr5 = zsAtr(candles);
+  const span = candles.slice(i - found.span + 1, i + 1);
+  const low = Math.min(...span.map((x) => x.low));
+  if (Math.max(...span.map((x) => x.high)) - low < PATTERN_MIN_ATR * atr5 || c.close <= c.open - 0.5 * range(c)) return null;
+  const before = candles.slice(Math.max(0, i - found.span - 11), i - found.span + 1);
+  const zone =
+    zones
+      // Came down to it from above and did not close through it.
+      .filter((z) => low <= z.top && c.close > z.bottom && c.close < z.top + 0.5 * m30Atr && before.some((x) => x.close > z.top))
+      .sort((x, y) => y.top - x.top)[0] ?? null;
+  if (!zone) return null;
+  const entry = c.close;
+  const next = above(zones, entry);
+  const risk = entry - low;
+  if (!next || risk <= 0 || (next.bottom - entry) / risk < ZS_MIN_RR) return null;
+  return { variant: 'SCALP', direction: 'BUY', signalTime: c.time, entry, stopLoss: low, takeProfit: next.bottom, zone, pattern: BUY_NAMES[found.shape], riskReward: (next.bottom - entry) / risk };
+}
+
+/** The 5-minute candle entry completed by the last candle of `closed5` (either direction), or null. `m30Atr` sizes the reach to the zone. */
+export function detectScalpCandle(closed5: Candle[], zones: ZsZone[], m30Atr: number): ZsSetup | null {
+  const buy = scalpCandleBuy(closed5, zones, m30Atr);
+  if (buy) return buy;
+  const sell = scalpCandleBuy(mirror(closed5), zones.map(flipZone), m30Atr);
+  if (!sell || !sell.pattern) return null;
+  // Name the mirrored pattern by its SELL name.
+  const shape = (Object.keys(BUY_NAMES) as Shape[]).find((k) => BUY_NAMES[k] === sell.pattern)!;
+  return { ...sell, direction: 'SELL', pattern: SELL_NAMES[shape], entry: -sell.entry, stopLoss: -sell.stopLoss, takeProfit: -sell.takeProfit, zone: flipZone(sell.zone) };
+}
+
 export interface ZsMap {
   zones: ZsZone[];
   trend: ZsTrend;
@@ -428,13 +466,22 @@ export function stepZonaSham(state: ZonaShamState, input: ZonaShamInput): { stat
       const scalp = detectScalpTouch(previousPrice, currentPrice, currentTime, analysis.zones, zsAtr(closed));
       if (scalp && trendAllows(analysis.trend, scalp.direction) && !(lastScalp && lastScalp.key === zoneKey(scalp.zone) && currentTime - lastScalp.time < SCALP_COOLDOWN_MS)) setup = scalp;
     }
+    // SCALP with a candle: a signal candle has just closed on 5 minutes at a zone.
+    if (!setup && allowed.includes('SCALP') && input.m5 && analysis.zones.length > 0) {
+      const closed5 = input.m5.filter((c) => c.time + ZS_SCALP_MS <= currentTime);
+      const last5 = closed5.at(-1);
+      if (last5 && currentTime - (last5.time + ZS_SCALP_MS) < 60_000) {
+        const candle = detectScalpCandle(closed5, analysis.zones, zsAtr(closed));
+        if (candle && trendAllows(analysis.trend, candle.direction) && !(lastScalp && lastScalp.key === `c:${zoneKey(candle.zone)}` && currentTime - lastScalp.time < SCALP_COOLDOWN_MS)) setup = candle;
+      }
+    }
     if (setup) {
       const buy = setup.direction === 'BUY';
       const risk = buy ? currentPrice - setup.stopLoss : setup.stopLoss - currentPrice;
       const reward = buy ? setup.takeProfit - currentPrice : currentPrice - setup.takeProfit;
       if (risk > 0 && reward / risk >= FILL_RR) {
         activePosition = openPosition(setup, currentPrice, currentTime);
-        if (setup.variant === 'SCALP') lastScalp = { key: zoneKey(setup.zone), time: currentTime };
+        if (setup.variant === 'SCALP') lastScalp = { key: `${setup.pattern ? 'c:' : ''}${zoneKey(setup.zone)}`, time: currentTime };
         events.push({ type: 'SIGNAL_CONFIRMED', signalId: activePosition.signalId, position: activePosition });
       }
     }

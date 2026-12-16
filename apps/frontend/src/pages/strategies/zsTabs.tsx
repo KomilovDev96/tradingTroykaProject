@@ -35,7 +35,7 @@ export function ZsAnalysisTab() {
   const resistance = zones.filter((z) => z.top > price && z !== support).sort((a, b) => a.bottom - b.bottom)[0] ?? null;
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <StrategyChart native="M30" liveCandles={candles} levels={[]} title={t('zs.chartTitle')} drawing={<ZonaShamChart candles={candles} zones={zones} levels={[]} />} />
+      <StrategyChart native="M30" alsoEnters={['M5']} liveCandles={candles} levels={[]} title={t('zs.chartTitle')} drawing={<ZonaShamChart candles={candles} zones={zones} levels={[]} />} />
       <StatRow
         stats={[
           { label: t('strat.a.price'), value: fmt(price) },
@@ -95,7 +95,7 @@ export function ZsEntriesTab() {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('zs.chartTitle')} drawing={<ZonaShamChart candles={candles} zones={zones} levels={levels} />} />
+      <StrategyChart native="M30" alsoEnters={['M5']} liveCandles={candles} levels={levels} title={t('zs.chartTitle')} drawing={<ZonaShamChart candles={candles} zones={zones} levels={levels} />} />
 
       <Card>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 8, flexWrap: 'wrap' }}>

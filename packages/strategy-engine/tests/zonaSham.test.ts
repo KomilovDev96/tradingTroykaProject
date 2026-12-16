@@ -175,3 +175,25 @@ describe('Zona + Sham: the live step', () => {
     expect(touch.output.position).toMatchObject({ variant: 'SCALP', direction: 'BUY', pattern: null });
   });
 });
+
+describe('SCALP with a 5-minute signal candle', () => {
+  const zone = { bottom: 100, top: 102, touches: 3, since: 0, scope: 'LOCAL' as const, broken: false };
+  const above = { bottom: 120, top: 122, touches: 3, since: 0, scope: 'GLOBAL' as const, broken: false };
+  const five = (i: number, o: number, h: number, l: number, c: number): Candle => ({ time: i * 300_000, open: o, high: h, low: l, close: c });
+  const flat = Array.from({ length: 40 }, (_, i) => five(i, 104.1, 104.3, 103.9, 104));
+
+  it('buys a hammer that closes at the zone, stop under its shadow, target the zone above', async () => {
+    const { detectScalpCandle } = await import('../src/zonaSham');
+    const setup = detectScalpCandle([...flat, five(40, 101.5, 101.6, 99.5, 101.55)], [zone, above], 1);
+    expect(setup?.variant).toBe('SCALP');
+    expect(setup?.direction).toBe('BUY');
+    expect(setup?.pattern).toBe('HAMMER');
+    expect(setup?.stopLoss).toBe(99.5);
+    expect(setup?.takeProfit).toBe(120);
+  });
+
+  it('does nothing when the candle is far from every zone', async () => {
+    const { detectScalpCandle } = await import('../src/zonaSham');
+    expect(detectScalpCandle([...flat, five(40, 108.5, 108.6, 106.5, 108.55)], [zone, above], 1)).toBeNull();
+  });
+});

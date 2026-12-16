@@ -1,5 +1,5 @@
 import type { Candle, ZonaShamOutput, ZonaShamState, ZsPosition, ZsVariant } from '@troyka/strategy-engine';
-import { closeZsPosition, createZonaShamState, stepZonaSham, ZS_DAY_MS, zsPnl } from '@troyka/strategy-engine';
+import { closeZsPosition, createZonaShamState, stepZonaSham, ZS_DAY_MS, ZS_SCALP_MS, zsPnl } from '@troyka/strategy-engine';
 import { listRecipientIds } from '../db/strategyActivationRepository';
 import { createTradingSession } from '../db/sessionRepository';
 import {
@@ -43,6 +43,8 @@ export class ZonaShamRunner {
   private queue: Promise<unknown> = Promise.resolve();
   private dailyCandles: Candle[] = [];
   readonly candleStore = new CandleStore(ZS_DAY_MS);
+  /** 5-minute candles for the scalp that enters on a signal candle. */
+  readonly m5Store = new CandleStore(ZS_SCALP_MS);
 
   constructor(
     private readonly config: EngineRunnerConfig,
@@ -96,10 +98,12 @@ export class ZonaShamRunner {
     await this.flushPendingCloses();
 
     this.candleStore.applyTick({ time: currentTime, price: currentPrice });
+    this.m5Store.applyTick({ time: currentTime, price: currentPrice });
     const result = stepZonaSham(this.state, {
       currentPrice,
       currentTime,
       m30: this.candleStore.getCandles(),
+      m5: this.m5Store.getCandles(),
       daily: this.dailyCandles,
       newsBlocked: newsBlackout(currentTime) !== null,
     });

@@ -35,7 +35,7 @@ export function TfAnalysisTab() {
   const line = lines[0] ?? null;
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <StrategyChart native="M30" liveCandles={candles} levels={[]} title={t('tf.chartTitle')} drawing={<TrendFiboChart candles={candles} zones={zones} lines={lines} fibo={fibo} levels={[]} />} drawingFor={(c) => trendFiboMarkup(c, { zones, lines, fibo, labels })} includeFor={(c) => trendFiboInclude(c, lines, fibo)} />
+      <StrategyChart native="M30" alsoEnters={['M5', 'H4']} liveCandles={candles} levels={[]} title={t('tf.chartTitle')} drawing={<TrendFiboChart candles={candles} zones={zones} lines={lines} fibo={fibo} levels={[]} />} drawingFor={(c) => trendFiboMarkup(c, { zones, lines, fibo, labels })} includeFor={(c) => trendFiboInclude(c, lines, fibo)} />
       <StatRow
         stats={[
           { label: t('strat.a.price'), value: fmt(price) },
@@ -95,7 +95,7 @@ export function TfEntriesTab() {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('tf.chartTitle')} drawing={<TrendFiboChart candles={candles} zones={zones} lines={lines} fibo={fibo} levels={levels} />} drawingFor={(c) => trendFiboMarkup(c, { zones, lines, fibo, labels })} includeFor={(c) => trendFiboInclude(c, lines, fibo)} />
+      <StrategyChart native="M30" alsoEnters={['M5', 'H4']} liveCandles={candles} levels={levels} title={t('tf.chartTitle')} drawing={<TrendFiboChart candles={candles} zones={zones} lines={lines} fibo={fibo} levels={levels} />} drawingFor={(c) => trendFiboMarkup(c, { zones, lines, fibo, labels })} includeFor={(c) => trendFiboInclude(c, lines, fibo)} />
 
       <Card>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 8, flexWrap: 'wrap' }}>
