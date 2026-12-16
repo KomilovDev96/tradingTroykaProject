@@ -22,11 +22,23 @@ interface Drawn {
 /** The markup for any timeframe: positions come from times, so the same drawing fits M30 and H4. */
 export function trendFiboMarkup(candles: Candle[], { zones, lines, fibo, labels }: Drawn): ((p: Projector) => ReactNode) | undefined {
   if (candles.length < 2) return undefined;
-  const first = candles[0].time;
-  const stepMs = candles[1].time - first;
   const last = candles.length - 1;
   const price = candles[last].close;
-  const indexOf = (time: number) => (time - first) / stepMs;
+  // The chart's x axis counts candles (weekends are skipped), so a time becomes the number of the first candle at or after it.
+  const indexOf = (time: number) => {
+    let lo = 0;
+    let hi = last;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (candles[mid].time >= time) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
+  };
+  // The usual gap between candles (the middle one, so a weekend or a short first candle does not matter).
+  const gaps = candles.slice(1).map((c, i) => c.time - candles[i].time).sort((a, b) => a - b);
+  const stepMs = gaps[Math.floor(gaps.length / 2)] || 1;
+  const timeAt = (index: number) => (index <= last ? candles[Math.max(0, index)].time : candles[last].time + (index - last) * stepMs);
   const shown = nearestZones(zones, price);
   return ({ x, y, width }: Projector) => (
     <g>
@@ -45,9 +57,9 @@ export function trendFiboMarkup(candles: Candle[], { zones, lines, fibo, labels 
         );
       })}
       {lines.map((line) => {
-        const from = Math.max(0, indexOf(line.t1));
+        const from = indexOf(line.t1);
         const end = last + FUTURE;
-        const at = (index: number) => tfLineAt(line, first + index * stepMs);
+        const at = (index: number) => tfLineAt(line, timeAt(index));
         return (
           <g key={line.side}>
             <line x1={x(from)} y1={y(at(from))} x2={x(end)} y2={y(at(end))} stroke={GOLD} strokeWidth={1.8} />
@@ -78,7 +90,9 @@ export function trendFiboMarkup(candles: Candle[], { zones, lines, fibo, labels 
 export function trendFiboInclude(candles: Candle[], lines: TfLine[], fibo: TfFibo | null): number[] {
   const out: number[] = [];
   const time = candles.at(-1)?.time;
-  if (time !== undefined) for (const line of lines) out.push(tfLineAt(line, time));
+  const price = candles.at(-1)?.close ?? 0;
+  // A line far from the price would squash the candles, so only the near ones widen the scale.
+  if (time !== undefined) for (const line of lines) if (Math.abs(tfLineAt(line, time) - price) <= price * 0.04) out.push(tfLineAt(line, time));
   if (fibo) out.push(fibo.zero, fibo.one);
   return out;
 }

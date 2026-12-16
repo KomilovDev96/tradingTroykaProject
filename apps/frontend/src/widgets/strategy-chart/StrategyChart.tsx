@@ -63,7 +63,7 @@ export function StrategyChart({ native, liveCandles, levels, title, overlay, dra
       ) : (
         <Spin spinning={!live && fetched.isLoading}>
           {/* Remounted per timeframe so the visible range starts fresh. */}
-          <TradingChart key={tf} candles={candles} levels={levels} overlay={overlay} markers={markers} drawing={drawingFor?.(candles)} include={includeFor?.(candles)} />
+          <TradingChart key={tf} candles={candles} levels={levels} overlay={overlay} markers={markers} drawing={drawingFor?.(candles)} include={includeFor?.(candles)} focus={drawingFor && candles.length > 0 ? { key: 1, from: Math.max(0, candles.length - 130), to: candles.length + 12 } : undefined} />
         </Spin>
       )}
     </Card>
