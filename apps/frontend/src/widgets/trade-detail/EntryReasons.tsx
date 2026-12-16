@@ -119,7 +119,7 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
     const hit = tp !== null && tp !== undefined && trade.exitPrice !== null && Math.abs(trade.exitPrice - tp) < Math.abs(trade.exitPrice - trade.stopLoss);
     steps = [
       ...(why.zone ? [t('why.zs.zone', { zone: zone(why.zone), scope: t(why.zone.scope === 'GLOBAL' ? 'why.zs.global' : 'why.zs.local'), n: why.zone.touches })] : []),
-      why.variant === 'SCALP' ? t('why.zs.scalp', { time: time(why.signalTime) }) : why.pattern ? t('why.zs.pattern', { pattern: t(`zs.pattern.${why.pattern}` as const), time: time(why.signalTime) }) : t('why.zs.candle', { time: time(why.signalTime) }),
+      why.variant === 'SCALP' && !why.pattern ? t('why.zs.scalp', { time: time(why.signalTime) }) : why.pattern ? t('why.zs.pattern', { pattern: t(`zs.pattern.${why.pattern}` as const), time: time(why.signalTime) }) : t('why.zs.candle', { time: time(why.signalTime) }),
       ...(tp !== null && tp !== undefined ? [t('why.zs.rr', { entry: price(trade.entryPrice), stop: price(trade.stopLoss), target: price(tp), rr: (Math.abs(tp - trade.entryPrice) / Math.max(1e-9, Math.abs(trade.entryPrice - trade.stopLoss))).toFixed(1) })] : []),
       ...(trade.exitTime !== null && trade.exitPrice !== null ? [t(hit ? 'why.zs.closedTp' : 'why.zs.closedSl', { price: price(trade.exitPrice), time: time(trade.exitTime) })] : []),
     ];

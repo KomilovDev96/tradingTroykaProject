@@ -1,4 +1,4 @@
-import { detectDaySetup, detectFiboQmSetup, detectSrSetup, findZsZones, FIBO_QM_TIMEFRAME_MS, SR_TIMEFRAME_MS, type Candle, type FiboQmSetup, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
+import { detectDaySetup, detectFiboQmSetup, detectScalpCandle, detectSrSetup, findZsZones, tfSignal, zsAtr, FIBO_QM_TIMEFRAME_MS, SR_TIMEFRAME_MS, type Candle, type FiboQmSetup, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
 import { prisma } from '../db/prisma';
 import type { TradeDTO } from '../db/tradeRepository';
 import { fetchCandles } from './derivClient';
@@ -61,9 +61,23 @@ export async function entryReasons(trade: TradeDTO): Promise<EntryReasons> {
     const distance = (z: ZsZone) => (trade.entryPrice > z.top ? trade.entryPrice - z.top : trade.entryPrice < z.bottom ? z.bottom - trade.entryPrice : 0);
     const zone = [...zones].sort((a, b) => distance(a) - distance(b))[0] ?? null;
     const day = trade.strategy === 'ZONA_SHAM' ? detectDaySetup(closed.filter((c) => c.time <= movementStartTime), zones) : null;
+    // The signal candle may also have closed on 5 minutes (Zona + Sham scalp) or on 5 minutes / 4 hours (Trend + Fibo): look there for its name.
+    let pattern = day?.pattern ?? null;
+    if (!pattern) {
+      try {
+        const m5 = await closedBefore(symbol, 300, 120, confirmationTime);
+        if (trade.strategy === 'ZONA_SHAM') pattern = detectScalpCandle(m5, zones, zsAtr(closed))?.pattern ?? null;
+        else {
+          pattern = tfSignal(m5, trade.direction)?.pattern ?? tfSignal(closed, trade.direction)?.pattern ?? null;
+          if (!pattern) pattern = tfSignal(await closedBefore(symbol, 14400, 60, confirmationTime), trade.direction)?.pattern ?? null;
+        }
+      } catch {
+        // The name is only an explanation: the drawing stays without it.
+      }
+    }
     const price = trade.entryPrice;
     const near = zones.filter((z) => Math.abs((z.top + z.bottom) / 2 - price) <= Math.abs((trade.takeProfit1 ?? price) - price) * 1.2 + 1e-9 || z === zone);
-    return { kind: 'ZONES', candles: closed.slice(-140), zones: near, zone, signalTime: movementStartTime, pattern: day?.pattern ?? null, variant: trade.strategy === 'ZONA_SHAM' ? (day ? 'DAY' : 'SCALP') : null };
+    return { kind: 'ZONES', candles: closed.slice(-140), zones: near, zone, signalTime: movementStartTime, pattern, variant: trade.strategy === 'ZONA_SHAM' ? (day ? 'DAY' : 'SCALP') : null };
   }
 
   if (trade.strategy === 'AI_LONG') {
