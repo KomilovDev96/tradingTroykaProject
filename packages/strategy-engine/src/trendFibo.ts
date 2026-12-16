@@ -5,7 +5,8 @@
  * Top-down: the 4-hour chart gives the trend and the main trend line, the 30-minute chart gives the zones and the
  * Fibonacci, the 5-minute chart gives the entry (a signal candle) and the stop.
  *  - trend: H4 swings. Higher highs and higher lows = UP, lower both = DOWN, anything else = RANGE (no trade by trend);
- *  - main trend line: through the last two H4 swing highs (DOWN) or the last two H4 swing lows (UP);
+ *  - main trend lines on H4: a falling line through two lower swing highs and a rising line through two higher swing lows
+ *    (no close beyond the line between the two points). A line stays after it is broken, so its retest can be traded;
  *  - four ways in (BUY described, SELL is the exact mirror):
  *      FIBO   — UP trend: the last 30m swing high is a new maximum. Fibonacci from the low of the move (1) to that high (0),
  *               both by SHADOWS. Price pulls back to 0.5–0.618 and a 5m BUY candle forms there;
@@ -26,13 +27,16 @@ export const TF_M5_MS = 5 * 60 * 1000;
 export const TF_M30_MS = 30 * 60 * 1000;
 export const TF_H4_MS = 4 * 60 * 60 * 1000;
 
-const H4_LOOKBACK = 60;
+const LINE_LOOKBACK = 120;
+const LINE_MAX_BACK = 8;
+const LINE_MIN_SPAN = 4;
 const FIBO_LOOKBACK = 200;
 const FIBO_MAX_AGE = 120;
 const FIBO_MIN_ATR = 1.5;
 const BREAK_BUFFER_ATR = 0.1;
-const BREAK_LOOKBACK = 40;
-const TOUCH_ATR = 0.3;
+const BREAK_LOOKBACK = 380;
+const RETURN_ATR = 0.5;
+const TOUCH_ATR = 0.5;
 const NEAR_ZONE_ATR = 1.5;
 const BASE_LOOKBACK = 48;
 const STOP_BUFFER_ATR = 0.05;
@@ -95,7 +99,7 @@ export interface TfCache {
   key: string;
   zones: ZsZone[];
   trend: ZsTrend;
-  line: TfLine | null;
+  lines: TfLine[];
   fibo: TfFibo | null;
 }
 
@@ -117,7 +121,7 @@ export interface TfWatch {
 export interface TfAnalysis {
   trend: ZsTrend;
   zones: ZsZone[];
-  line: TfLine | null;
+  lines: TfLine[];
   fibo: TfFibo | null;
   watch: TfWatch;
 }
@@ -164,15 +168,36 @@ export const tfLineAt = (line: TfLine, time: number) => line.p1 + ((line.p2 - li
 
 const sign = (d: TfDirection) => (d === 'BUY' ? 1 : -1);
 
-/** The main trend line on the H4 candles (all closed) for this trend, or null. */
-export function findTfLine(h4: Candle[], trend: ZsTrend): TfLine | null {
-  if (trend === 'RANGE') return null;
-  const recent = h4.slice(-H4_LOOKBACK);
-  const points = swings(recent, trend === 'DOWN' ? 'high' : 'low', 2).slice(-2);
-  if (points.length < 2) return null;
-  const [a, b] = points;
-  if (trend === 'DOWN' ? !(b.extreme < a.extreme) : !(b.extreme > a.extreme)) return null;
-  return { side: trend, t1: a.time, p1: a.extreme, t2: b.time, p2: b.extreme };
+/**
+ * The newest trend line of one side on H4 candles (all closed): through the newest swing that has an earlier one to lean on
+ * (lower highs for DOWN, higher lows for UP), the earliest such partner within a few swings, with no close beyond the line
+ * between the two points. It is not dropped when price breaks it, so the retest can still be traded.
+ */
+export function findTfLine(h4: Candle[], side: 'DOWN' | 'UP'): TfLine | null {
+  const recent = h4.slice(-LINE_LOOKBACK);
+  const points = swings(recent, side === 'DOWN' ? 'high' : 'low', 2);
+  for (let i = points.length - 1; i >= 1; i--) {
+    const b = points[i];
+    for (let j = Math.max(0, i - LINE_MAX_BACK); j < i; j++) {
+      const a = points[j];
+      if (side === 'DOWN' ? !(a.extreme > b.extreme) : !(a.extreme < b.extreme)) continue;
+      if (b.index - a.index < LINE_MIN_SPAN) continue;
+      const slope = (b.extreme - a.extreme) / (b.index - a.index);
+      let clean = true;
+      for (let k = a.index + 1; k < b.index && clean; k++) {
+        const level = a.extreme + slope * (k - a.index);
+        clean = side === 'DOWN' ? recent[k].close <= level : recent[k].close >= level;
+      }
+      if (clean) return { side, t1: a.time, p1: a.extreme, t2: b.time, p2: b.extreme };
+    }
+  }
+  return null;
+}
+
+/** Both trend lines that exist, the one leaning on the newer swing first. */
+export function findTfLines(h4: Candle[]): TfLine[] {
+  const lines = [findTfLine(h4, 'DOWN'), findTfLine(h4, 'UP')].filter((l): l is TfLine => l !== null);
+  return lines.sort((a, b) => b.t2 - a.t2);
 }
 
 /** Fibonacci in BUY space on 30m candles: the last swing high is a new maximum; 1 = the low of the move. */
@@ -239,7 +264,7 @@ interface Context {
   m30: Candle[];
   zones: ZsZone[];
   trend: ZsTrend;
-  line: TfLine | null;
+  lines: TfLine[];
   fibo: TfFibo | null;
   price: number;
   time: number;
@@ -256,16 +281,21 @@ function brokenAt(line: TfLine, c: Candle, atr30: number): boolean {
   return line.side === 'DOWN' ? c.close > level + BREAK_BUFFER_ATR * atr30 : c.close < level - BREAK_BUFFER_ATR * atr30;
 }
 
+/** Price came back across the line by more than a little: the break was fake. */
+function returnedAt(line: TfLine, c: Candle, atr30: number): boolean {
+  const level = tfLineAt(line, c.time + TF_M30_MS);
+  return line.side === 'DOWN' ? c.close < level - RETURN_ATR * atr30 : c.close > level + RETURN_ATR * atr30;
+}
+
 /**
- * The confirmed break of the line: a candle closed beyond it, the next one still holds, and nothing came back inside since.
- * Returns the index of the confirming (second) candle, or -1. Price coming back inside is a fake breakout: -1.
+ * The confirmed break of the line: a candle closed beyond it, the next one still holds, and price did not come back across
+ * the line since. Returns the index of the confirming (second) candle, or -1. A return across is a fake breakout: -1.
  */
 function confirmedBreak(line: TfLine, m30: Candle[], atr30: number): number {
   const from = Math.max(1, m30.length - BREAK_LOOKBACK);
   for (let j = m30.length - 2; j >= from; j--) {
     if (!brokenAt(line, m30[j], atr30) || !brokenAt(line, m30[j + 1], atr30) || brokenAt(line, m30[j - 1], atr30)) continue;
-    // Nothing back inside since the first beyond candle.
-    return m30.slice(j).every((c) => brokenAt(line, c, atr30)) ? j + 1 : -1;
+    return m30.slice(j).some((c) => returnedAt(line, c, atr30)) ? -1 : j + 1;
   }
   return -1;
 }
@@ -308,9 +338,8 @@ function detectFibo(ctx: Context): TfSetup | null {
   return finish(ctx, 'FIBO', direction, { candle: sig.extreme, base: fibo.one }, target, sig.candle.time, sig.pattern);
 }
 
-function detectLine(ctx: Context): TfSetup | null {
-  const line = ctx.line;
-  if (!line || ctx.m30.length < 20) return null;
+function detectLine(ctx: Context, line: TfLine): TfSetup | null {
+  if (ctx.m30.length < 20) return null;
   const breakDirection: TfDirection = line.side === 'DOWN' ? 'BUY' : 'SELL';
   const withTrend: TfDirection = breakDirection === 'BUY' ? 'SELL' : 'BUY';
   const broken = confirmedBreak(line, ctx.m30, ctx.atr30);
@@ -361,17 +390,17 @@ function watchOf(ctx: Context): TfWatch {
   const s = sign(direction);
   const fibo = ctx.fibo && ctx.fibo.direction === direction ? ctx.fibo : null;
   const atZone = !!fibo && s * ctx.price <= s * tfFiboLevel(fibo, 0.382) && s * ctx.price >= s * tfFiboLevel(fibo, 0.786);
-  const atLine = !!ctx.line && Math.abs(ctx.price - tfLineAt(ctx.line, ctx.time)) <= NEAR_ZONE_ATR * ctx.atr30;
+  const atLine = ctx.lines.some((l) => Math.abs(ctx.price - tfLineAt(l, ctx.time)) <= NEAR_ZONE_ATR * ctx.atr30);
   const signal = ctx.m5.length > 20 && tfSignal(ctx.m5, direction) !== null;
   const target = targetZone(ctx.zones, ctx.price, direction) ?? fibo?.zero ?? null;
   const base = fibo ? fibo.one : dayBase(ctx.m30, direction);
   const risk = s * (ctx.price - base);
   const enough = target !== null && risk > 0 && (s * (target - ctx.price)) / risk >= ZS_MIN_RR;
-  return { direction, done: [ctx.trend !== 'RANGE', !!fibo || !!ctx.line, atZone || atLine, signal, enough] };
+  return { direction, done: [ctx.trend !== 'RANGE', !!fibo || ctx.lines.length > 0, atZone || atLine, signal, enough] };
 }
 
 function buildContext(input: TrendFiboInput, cache: TfCache, freshM5: boolean, freshM30: boolean, m5: Candle[], m30: Candle[]): Context {
-  return { m5, m30, zones: cache.zones, trend: cache.trend, line: cache.line, fibo: cache.fibo, price: input.currentPrice, time: input.currentTime, stopMode: input.stopMode ?? 'CANDLE', atr30: zsAtr(m30), atr5: zsAtr(m5), freshM5, freshM30 };
+  return { m5, m30, zones: cache.zones, trend: cache.trend, lines: cache.lines, fibo: cache.fibo, price: input.currentPrice, time: input.currentTime, stopMode: input.stopMode ?? 'CANDLE', atr30: zsAtr(m30), atr5: zsAtr(m5), freshM5, freshM30 };
 }
 
 /** Everything the screens need, without stepping the position. */
@@ -381,7 +410,7 @@ export function analyzeTrendFibo(input: TrendFiboInput, known?: TfCache): TfAnal
   const h4 = input.h4.filter((c) => c.time + TF_H4_MS <= input.currentTime);
   const cache = known ?? makeCache(m30, h4);
   const ctx = buildContext(input, cache, false, false, m5, m30);
-  return { trend: cache.trend, zones: cache.zones, line: cache.line, fibo: cache.fibo, watch: watchOf(ctx) };
+  return { trend: cache.trend, zones: cache.zones, lines: cache.lines, fibo: cache.fibo, watch: watchOf(ctx) };
 }
 
 function makeCache(m30: Candle[], h4: Candle[]): TfCache {
@@ -391,7 +420,7 @@ function makeCache(m30: Candle[], h4: Candle[]): TfCache {
     key: `${m30.at(-1)?.time ?? 0}|${m30.length}|${h4.at(-1)?.time ?? 0}`,
     zones: findZsZones(m30),
     trend,
-    line: findTfLine(h4, trend),
+    lines: findTfLines(h4),
     fibo: direction ? findTfFibo(m30, direction) : null,
   };
 }
@@ -437,12 +466,12 @@ export function stepTrendFibo(state: TrendFiboState, input: TrendFiboInput): { s
   if (new30 !== null) lastM30 = new30;
 
   const ctx = buildContext(input, cache, freshM5, freshM30, m5, m30);
-  const analysis: TfAnalysis = { trend: cache.trend, zones: cache.zones, line: cache.line, fibo: cache.fibo, watch: watchOf(ctx) };
+  const analysis: TfAnalysis = { trend: cache.trend, zones: cache.zones, lines: cache.lines, fibo: cache.fibo, watch: watchOf(ctx) };
 
   if (!activePosition && !closedThisTick && !input.paused && !newsBlocked && m30.length >= 40 && m5.length >= 20) {
     const allowed = input.kinds ?? ['RETEST', 'FIBO', 'PROBOY', 'OTBOY'];
     // Order of strength: the retest first.
-    const found = [detectLine(ctx), detectFibo(ctx)].filter((x): x is TfSetup => x !== null && allowed.includes(x.kind));
+    const found = [...ctx.lines.map((l) => detectLine(ctx, l)), detectFibo(ctx)].filter((x): x is TfSetup => x !== null && allowed.includes(x.kind));
     const setup = found.sort((a, b) => ['RETEST', 'FIBO', 'PROBOY', 'OTBOY'].indexOf(a.kind) - ['RETEST', 'FIBO', 'PROBOY', 'OTBOY'].indexOf(b.kind))[0] ?? null;
     if (setup) {
       const entryKey = `${setup.kind}:${setup.direction}`;

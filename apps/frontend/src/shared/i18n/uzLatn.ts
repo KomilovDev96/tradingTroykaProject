@@ -1296,7 +1296,7 @@ export const uzLatn: Dictionary = {
   "tf.kind.OTBOY": "Çiziqdan qaytiş",
   "how.tf.catches": "Katta taymfreym trendi böyiça harakat: 4 soatlikda trendni aniqlaymiz, 30 daqiqalikda zonalar va Fibonaççi quramiz, 5 daqiqalikda kiriş uçun şam izlaymiz. Sotib oliş va sotiş özaro akslanadi.",
   "how.tf.s1": "Trend. 4 soatlik şamlarda oxirgi ikki çöqqi va oxirgi ikki tubni olamiz: ikkalasi oldingisidan yuqori — trend yuqoriga, ikkalasi pastroq — pastga, aks holda yon harakat va trend böyiça kiriş yöq. 4 soatlik grafik hal qiladi.",
-  "how.tf.s2": "Trend çiziği 4 soatlikda oxirgi ikki çöqqi (pasayuvçi trend) yoki oxirgi ikki tub (ösuvçi trend) böyiça çiziladi.",
+  "how.tf.s2": "4 soatlikda trend çiziqlari: pasayuvçi çiziq oldingisidan pastroq ikki çöqqi böyiça, ösuvçi çiziq oldingisidan yuqoriroq ikki tub böyiça. Çiziq probiydan keyin ham qoladi: retest şu çiziq böyiça izlanadi.",
   "how.tf.s3": "Fibonaççi. 30 daqiqalikda oldingisidan yuqori yangi maksimum çizilsa, 0 ni şu maksimumga, 1 ni harakat boşlangan minimumga qöyamiz, ikkalasi şamlarning SOYALARI böyiça. Sotiş özaro akslanadi: 0 yangi minimumda, 1 harakat boşlangan maksimumda.",
   "how.tf.s4": "1-kiriş: Fibonaççi ga qaytiş. Narx 0.5–0.618 gaça qaytadi (asosiy daraja 0.618) va 5 daqiqalikda signal şami yopiladi. Sotib oliş: hammer, inverted hammer, bullish engulfing, bullish harami, piercing line, morning doji star. Sotiş: shooting star, hanging man, bearish engulfing, bearish harami, dark cloud cover, evening doji star.",
   "how.tf.s5": "2-kiriş: qaytiş. Narx trend çiziğiga trend tomonidan tegadi va 5 daqiqalikda signal şami yopiladi: çiziq shift (sotiş) yoki pol (sotib oliş) kabi işlaydi.",

@@ -31,8 +31,17 @@ describe('Trend + Fibo: main trend line', () => {
     expect(tfLineAt(line, line.t2 + 10 * TF_H4_MS)).toBeLessThan(line.p2);
   });
 
-  it('has no line in a range', () => {
-    expect(findTfLine(walk([100, 110, 100, 110, 100], 8, TF_H4_MS), 'RANGE')).toBeNull();
+  it('goes through two higher lows of an up trend and stays after the price broke it', () => {
+    // up with higher lows 100 → 108, then a fall under the line
+    const h4 = walk([100, 118, 108, 130, 118, 140, 96], 8, TF_H4_MS);
+    const line = findTfLine(h4, 'UP')!;
+    expect(line.side).toBe('UP');
+    expect(line.p2).toBeGreaterThan(line.p1);
+    expect(tfLineAt(line, h4[h4.length - 1].time)).toBeGreaterThan(h4[h4.length - 1].close);
+  });
+
+  it('gives no line when there are no two swings to lean on', () => {
+    expect(findTfLine(walk([100, 110], 8, TF_H4_MS), 'UP')).toBeNull();
   });
 });
 
@@ -135,6 +144,7 @@ describe('Trend + Fibo: live step', () => {
     expect(output.analysis.trend).toBe('UP');
     expect(output.analysis.fibo?.direction).toBe('BUY');
     expect(output.analysis.watch.done).toHaveLength(5);
+    expect(Array.isArray(output.analysis.lines)).toBe(true);
     expect(output.phase).toBe('WAITING');
   });
 

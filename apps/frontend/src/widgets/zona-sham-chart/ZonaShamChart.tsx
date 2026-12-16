@@ -3,6 +3,7 @@ import type { ZsZone } from '@troyka/strategy-engine';
 import type { Candle } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { TradingChart, type ChartLevel, type Projector } from '../trading-chart/TradingChart';
+import { nearestZones } from '../trend-fibo-chart/nearestZones';
 
 /** Candles shown at once and the empty room on the right. */
 const SHOWN = 130;
@@ -16,7 +17,7 @@ export function ZonaShamChart({ candles, zones, levels }: { candles: Candle[]; z
 
   const markup = ({ x, y, width }: Projector): ReactNode => (
     <g>
-      {zones.map((z) => {
+      {nearestZones(zones, price).map((z) => {
         const support = price >= (z.top + z.bottom) / 2;
         const color = support ? '#3ddc97' : '#ff5d6c';
         const from = x(indexFrom(z.since));

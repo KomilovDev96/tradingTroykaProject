@@ -9,7 +9,8 @@ import { priceText } from '../../shared/lib/instrument';
 import { formatDateTime } from '../../shared/lib/time';
 import { StrategyChart } from '../../widgets/strategy-chart/StrategyChart';
 import type { ChartLevel } from '../../widgets/trading-chart/TradingChart';
-import { TrendFiboChart } from '../../widgets/trend-fibo-chart/TrendFiboChart';
+import { nearestZones } from '../../widgets/trend-fibo-chart/nearestZones';
+import { TrendFiboChart, trendFiboInclude, trendFiboMarkup, useTrendFiboLabels } from '../../widgets/trend-fibo-chart/TrendFiboChart';
 import { DeskResults } from './desk';
 import { fmt } from './format';
 import { PlanLadder, RecentTrades, StatRow, WhenCard } from './parts';
@@ -27,12 +28,14 @@ export function TfAnalysisTab() {
   const t = useT();
   const o = useMarketStore((s) => s.tfOutput);
   const candles = useMarketStore((s) => s.tfCandles);
+  const labels = useTrendFiboLabels();
   if (!o) return <Waiting />;
-  const { zones, trend, line, fibo } = o.analysis;
+  const { zones, trend, lines, fibo } = o.analysis;
   const price = o.currentPrice;
+  const line = lines[0] ?? null;
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <StrategyChart native="M30" liveCandles={candles} levels={[]} title={t('tf.chartTitle')} drawing={<TrendFiboChart candles={candles} zones={zones} line={line} fibo={fibo} levels={[]} />} />
+      <StrategyChart native="M30" liveCandles={candles} levels={[]} title={t('tf.chartTitle')} drawing={<TrendFiboChart candles={candles} zones={zones} lines={lines} fibo={fibo} levels={[]} />} drawingFor={(c) => trendFiboMarkup(c, { zones, lines, fibo, labels })} includeFor={(c) => trendFiboInclude(c, lines, fibo)} />
       <StatRow
         stats={[
           { label: t('strat.a.price'), value: fmt(price) },
@@ -46,7 +49,7 @@ export function TfAnalysisTab() {
           <Typography.Text type="secondary">{t('zs.noZones')}</Typography.Text>
         ) : (
           <Descriptions column={{ xs: 1, sm: 2 }} size="small" bordered>
-            {[...zones]
+            {nearestZones(zones, price, 3)
               .sort((a, b) => b.top - a.top)
               .map((z) => {
                 const isSupport = price >= (z.top + z.bottom) / 2;
@@ -71,8 +74,9 @@ export function TfEntriesTab() {
   const candles = useMarketStore((s) => s.tfCandles);
   const timezone = useMarketStore((s) => s.timezone);
   const mine = useOpenTradesQuery(TREND_FIBO).data?.[0] ?? null;
+  const labels = useTrendFiboLabels();
   if (!o) return <Waiting />;
-  const { zones, watch, trend, line, fibo } = o.analysis;
+  const { zones, watch, trend, lines, fibo } = o.analysis;
   // What the engine knows about the signal, when it is this very trade (a restart forgets it).
   const known = mine && o.position?.signalTime === mine.movementStartTime ? o.position : null;
   const target = mine?.takeProfit1 ?? null;
@@ -91,7 +95,7 @@ export function TfEntriesTab() {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('tf.chartTitle')} drawing={<TrendFiboChart candles={candles} zones={zones} line={line} fibo={fibo} levels={levels} />} />
+      <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('tf.chartTitle')} drawing={<TrendFiboChart candles={candles} zones={zones} lines={lines} fibo={fibo} levels={levels} />} drawingFor={(c) => trendFiboMarkup(c, { zones, lines, fibo, labels })} includeFor={(c) => trendFiboInclude(c, lines, fibo)} />
 
       <Card>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 8, flexWrap: 'wrap' }}>

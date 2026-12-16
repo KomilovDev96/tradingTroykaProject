@@ -9,6 +9,7 @@ import { priceText } from '../../shared/lib/instrument';
 import { formatDateTime } from '../../shared/lib/time';
 import { StrategyChart } from '../../widgets/strategy-chart/StrategyChart';
 import type { ChartLevel } from '../../widgets/trading-chart/TradingChart';
+import { nearestZones } from '../../widgets/trend-fibo-chart/nearestZones';
 import { ZonaShamChart } from '../../widgets/zona-sham-chart/ZonaShamChart';
 import { DeskResults } from './desk';
 import { fmt } from './format';
@@ -48,7 +49,7 @@ export function ZsAnalysisTab() {
           <Typography.Text type="secondary">{t('zs.noZones')}</Typography.Text>
         ) : (
           <Descriptions column={{ xs: 1, sm: 2 }} size="small" bordered>
-            {[...zones]
+            {nearestZones(zones, price, 3)
               .sort((a, b) => b.top - a.top)
               .map((z) => {
                 const isSupport = price >= (z.top + z.bottom) / 2;
