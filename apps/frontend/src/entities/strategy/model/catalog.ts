@@ -96,6 +96,15 @@ export const CATALOG: CatalogStrategy[] = [
     adminOnly: false,
     whenKeys: ['strat.e.zs.when1', 'strat.e.zs.when2', 'strat.e.zs.when3'],
   },
+  {
+    id: 'TREND_FIBO',
+    authorId: 'brokers',
+    nameKey: 'strategyName.trendFibo',
+    descKey: 'strat.tf.desc',
+    tagKey: 'strat.tag.trendFibo',
+    adminOnly: false,
+    whenKeys: ['strat.e.tf.when1', 'strat.e.tf.when2', 'strat.e.tf.when3'],
+  },
 ];
 
 export const findAuthor = (id: string) => AUTHORS.find((a) => a.id === id);

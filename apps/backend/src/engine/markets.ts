@@ -1,11 +1,12 @@
 import { getOpenTrades, type TradeDTO } from '../db/tradeRepository';
 import type { Instrument } from '../instruments/catalog';
 import { fetchCandles, streamPrices } from '../marketdata/derivClient';
-import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY } from '../strategies';
+import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY } from '../strategies';
 import { FiboQmRunner } from './fiboQmRunner';
 import { LongTermRunner } from './longTermRunner';
 import { EngineRunner } from './runner';
 import { SrZoneRunner } from './srZoneRunner';
+import { TrendFiboRunner } from './trendFiboRunner';
 import { ZonaShamRunner } from './zonaShamRunner';
 
 const GRANULARITY_SECONDS = 300; // 5 minutes
@@ -22,6 +23,11 @@ const M15_HISTORY_COUNT = 500;
 /** Zona + Sham: 400 half hours ≈ 8 trading days for the global zones; 60 daily candles for the trend. */
 const ZS_M30_HISTORY_COUNT = 400;
 const ZS_DAILY_HISTORY_COUNT = 60;
+/** Trend + Fibo: 4-hour candles for the trend and its line (130 ≈ 3 weeks), 5-minute ones for the signal candle. */
+const H4_SECONDS = 14400;
+const TF_H4_HISTORY_COUNT = 130;
+const TF_M5_HISTORY_COUNT = 260;
+const H4_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
 const DAY_SECONDS = 86400;
 /** Deriv counts calendar days/hours (weekends included): ~11 trading days of H1, 16 days → ≥8 completed daily bars. */
 const H1_HISTORY_COUNT = 400;
@@ -42,6 +48,7 @@ export interface Market {
   fiboQmRunner: FiboQmRunner;
   srZoneRunner: SrZoneRunner;
   zonaShamRunner: ZonaShamRunner;
+  trendFiboRunner: TrendFiboRunner;
   /** Positions that were still open when the market started (restored from Postgres). */
   restored: TradeDTO[];
   /** Wall-clock time of the last price tick (null until the first one). Tells an open market from a closed one. */
@@ -188,6 +195,27 @@ export class MarketRegistry {
     if (zsDaily) zonaShamRunner.setDailyCandles(zsDaily);
     zsHistoryLoaded = !!zsM30 && !!zsDaily;
 
+    const trendFiboRunner: TrendFiboRunner = new TrendFiboRunner({ userId, symbol, strategy: TREND_FIBO_STRATEGY, timeframe: '5m', unit }, (output) => {
+      hub()?.broadcastFor(symbol, { type: 'update-trend-fibo', symbol, output, candles: trendFiboRunner.candleStore.getCandles() });
+      if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+    });
+    // The 30-minute candles are the same as for Zona + Sham; the 4-hour and 5-minute ones are asked again until they arrive.
+    let tfHistoryLoaded = false;
+    const [tfH4, tfM5] = await Promise.all([
+      fetchCandles(symbol, H4_SECONDS, TF_H4_HISTORY_COUNT).catch((err) => {
+        console.error(`${tag} Trend + Fibo 4h history load failed (will retry):`, err instanceof Error ? err.message : err);
+        return null;
+      }),
+      fetchCandles(symbol, GRANULARITY_SECONDS, TF_M5_HISTORY_COUNT).catch((err) => {
+        console.error(`${tag} Trend + Fibo 5m history load failed (will retry):`, err instanceof Error ? err.message : err);
+        return null;
+      }),
+    ]);
+    if (zsM30) trendFiboRunner.candleStore.seedFromHistory(zsM30);
+    if (tfM5) trendFiboRunner.m5Store.seedFromHistory(tfM5);
+    if (tfH4) trendFiboRunner.setH4Candles(tfH4);
+    tfHistoryLoaded = !!zsM30 && !!tfH4 && !!tfM5;
+
     // Section 46: restore open positions across restarts from Postgres, not memory.
     // Only positions someone actually holds (legacy rows without an account are closed by migration).
     const restored: TradeDTO[] = [];
@@ -215,6 +243,7 @@ export class MarketRegistry {
     await restore(FIBO_QM_STRATEGY, (t) => fiboQmRunner.hydrateFromOpenTrade(t));
     await restore(SR_ZONE_STRATEGY, (t) => srZoneRunner.hydrateFromOpenTrade(t));
     await restore(ZONA_SHAM_STRATEGY, (t) => zonaShamRunner.hydrateFromOpenTrade(t));
+    await restore(TREND_FIBO_STRATEGY, (t) => trendFiboRunner.hydrateFromOpenTrade(t));
 
     const timers = [
       setInterval(async () => {
@@ -269,6 +298,23 @@ export class MarketRegistry {
       }, DAILY_REFRESH_INTERVAL_MS),
       setInterval(async () => {
         try {
+          trendFiboRunner.candleStore.reconcile(await fetchCandles(symbol, M30_SECONDS, tfHistoryLoaded ? 6 : ZS_M30_HISTORY_COUNT));
+          trendFiboRunner.m5Store.reconcile(await fetchCandles(symbol, GRANULARITY_SECONDS, tfHistoryLoaded ? 10 : TF_M5_HISTORY_COUNT));
+          if (!tfHistoryLoaded || trendFiboRunner.getH4Candles().length === 0) trendFiboRunner.setH4Candles(await fetchCandles(symbol, H4_SECONDS, TF_H4_HISTORY_COUNT));
+          tfHistoryLoaded = true;
+        } catch (err) {
+          console.error(`${tag} Trend + Fibo candle reconciliation failed:`, err);
+        }
+      }, RECONCILE_INTERVAL_MS),
+      setInterval(async () => {
+        try {
+          trendFiboRunner.setH4Candles(await fetchCandles(symbol, H4_SECONDS, TF_H4_HISTORY_COUNT));
+        } catch (err) {
+          console.error(`${tag} Trend + Fibo 4h refresh failed:`, err);
+        }
+      }, H4_REFRESH_INTERVAL_MS),
+      setInterval(async () => {
+        try {
           longTermRunner.setDailyCandles(await fetchCandles(symbol, DAY_SECONDS, DAILY_HISTORY_COUNT));
         } catch (err) {
           console.error(`${tag} Daily candle refresh failed:`, err);
@@ -285,6 +331,7 @@ export class MarketRegistry {
         void fiboQmRunner.tick(tick.price, tick.time);
         void srZoneRunner.tick(tick.price, tick.time);
         void zonaShamRunner.tick(tick.price, tick.time);
+        void trendFiboRunner.tick(tick.price, tick.time);
         for (const listener of this.tickListeners.get(symbol) ?? []) listener(tick.price, tick.time);
       },
       (err) => console.error(`${tag} Price stream error (will retry):`, err.message),
@@ -297,6 +344,7 @@ export class MarketRegistry {
       fiboQmRunner,
       srZoneRunner,
       zonaShamRunner,
+      trendFiboRunner,
       restored,
       lastTickAt: Date.now(),
       stop: () => {

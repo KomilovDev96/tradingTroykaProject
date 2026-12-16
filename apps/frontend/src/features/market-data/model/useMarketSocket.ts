@@ -13,6 +13,7 @@ export function useMarketSocket() {
   const applyFiboQmUpdate = useMarketStore((s) => s.applyFiboQmUpdate);
   const applySrUpdate = useMarketStore((s) => s.applySrUpdate);
   const applyZsUpdate = useMarketStore((s) => s.applyZsUpdate);
+  const applyTfUpdate = useMarketStore((s) => s.applyTfUpdate);
   const setConnectionStatus = useMarketStore((s) => s.setConnectionStatus);
   const symbol = useMarketStore((s) => s.symbol);
   const socketRef = useRef<WebSocket | null>(null);
@@ -49,6 +50,7 @@ export function useMarketSocket() {
             fiboQm: message.fiboQm,
             srZone: message.srZone,
             zonaSham: message.zonaSham,
+            trendFibo: message.trendFibo,
           });
         } else if (message.type === 'update') {
           applyUpdate({ output: message.output, candles: message.candles ?? [] });
@@ -60,6 +62,8 @@ export function useMarketSocket() {
           applySrUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'update-zona-sham') {
           applyZsUpdate({ output: message.output, candles: message.candles ?? [] });
+        } else if (message.type === 'update-trend-fibo') {
+          applyTfUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'trades-changed') {
           // Section 41: dashboard/trade journal refresh automatically, no manual reload.
           queryClient.invalidateQueries({ predicate: (q) => ['open-trades', 'trades', 'stats'].includes(q.queryKey[0] as string) });
@@ -82,7 +86,7 @@ export function useMarketSocket() {
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       socket?.close();
     };
-  }, [applySnapshot, applyUpdate, applyLongTermUpdate, applyFiboQmUpdate, applySrUpdate, applyZsUpdate, setConnectionStatus, queryClient]);
+  }, [applySnapshot, applyUpdate, applyLongTermUpdate, applyFiboQmUpdate, applySrUpdate, applyZsUpdate, applyTfUpdate, setConnectionStatus, queryClient]);
 
   // Switching the pair: tell the server which one to stream.
   useEffect(() => {

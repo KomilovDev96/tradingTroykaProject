@@ -151,7 +151,7 @@ export function createZonaShamState(): ZonaShamState {
 
 /* ---------- building blocks ---------- */
 
-interface Swing {
+export interface Swing {
   index: number;
   time: number;
   /** The extreme of the whole candle (shadow). */
@@ -160,7 +160,7 @@ interface Swing {
   body: number;
 }
 
-function swings(candles: Candle[], kind: 'high' | 'low', strength = ZS_STRENGTH): Swing[] {
+export function swings(candles: Candle[], kind: 'high' | 'low', strength = ZS_STRENGTH): Swing[] {
   const out: Swing[] = [];
   for (let j = strength; j + strength < candles.length; j++) {
     const v = candles[j][kind];
@@ -230,10 +230,10 @@ export function findZsTrend(daily: Candle[]): ZsTrend {
 }
 
 /** Mirror a candle series (prices negated, high/low swapped) so SELL is found by the BUY code. */
-function mirror(candles: Candle[]): Candle[] {
+export function mirror(candles: Candle[]): Candle[] {
   return candles.map((c) => ({ time: c.time, open: -c.open, high: -c.low, low: -c.high, close: -c.close }));
 }
-const flipZone = (z: ZsZone): ZsZone => ({ ...z, top: -z.bottom, bottom: -z.top });
+export const flipZone = (z: ZsZone): ZsZone => ({ ...z, top: -z.bottom, bottom: -z.top });
 
 const body = (c: Candle) => Math.abs(c.close - c.open);
 const range = (c: Candle) => c.high - c.low;
@@ -241,7 +241,7 @@ const upperShadow = (c: Candle) => c.high - Math.max(c.open, c.close);
 const lowerShadow = (c: Candle) => Math.min(c.open, c.close) - c.low;
 
 /** Shapes in BUY space. Mirrored they are the SELL ones: HAMMER → shooting star, INVERTED_HAMMER → hanging man, PIERCING → dark cloud cover. */
-type Shape = 'HAMMER' | 'INVERTED_HAMMER' | 'ENGULFING' | 'HARAMI' | 'PIERCING' | 'DOJI_STAR';
+export type Shape = 'HAMMER' | 'INVERTED_HAMMER' | 'ENGULFING' | 'HARAMI' | 'PIERCING' | 'DOJI_STAR';
 
 export function shapeAt(candles: Candle[], i: number): { shape: Shape; span: number } | null {
   const c = candles[i];
@@ -260,8 +260,8 @@ export function shapeAt(candles: Candle[], i: number): { shape: Shape; span: num
   return null;
 }
 
-const BUY_NAMES: Record<Shape, ZsPattern> = { HAMMER: 'HAMMER', INVERTED_HAMMER: 'INVERTED_HAMMER', ENGULFING: 'BULLISH_ENGULFING', HARAMI: 'BULLISH_HARAMI', PIERCING: 'PIERCING_LINE', DOJI_STAR: 'MORNING_DOJI_STAR' };
-const SELL_NAMES: Record<Shape, ZsPattern> = { HAMMER: 'SHOOTING_STAR', INVERTED_HAMMER: 'HANGING_MAN', ENGULFING: 'BEARISH_ENGULFING', HARAMI: 'BEARISH_HARAMI', PIERCING: 'DARK_CLOUD_COVER', DOJI_STAR: 'EVENING_DOJI_STAR' };
+export const BUY_NAMES: Record<Shape, ZsPattern> = { HAMMER: 'HAMMER', INVERTED_HAMMER: 'INVERTED_HAMMER', ENGULFING: 'BULLISH_ENGULFING', HARAMI: 'BULLISH_HARAMI', PIERCING: 'PIERCING_LINE', DOJI_STAR: 'MORNING_DOJI_STAR' };
+export const SELL_NAMES: Record<Shape, ZsPattern> = { HAMMER: 'SHOOTING_STAR', INVERTED_HAMMER: 'HANGING_MAN', ENGULFING: 'BEARISH_ENGULFING', HARAMI: 'BEARISH_HARAMI', PIERCING: 'DARK_CLOUD_COVER', DOJI_STAR: 'EVENING_DOJI_STAR' };
 
 /** Where the price is, in BUY space: the zone it came down to, and the nearest zone above for the target. */
 const above = (zones: ZsZone[], price: number) => zones.filter((z) => z.bottom > price).sort((x, y) => x.bottom - y.bottom)[0] ?? null;
