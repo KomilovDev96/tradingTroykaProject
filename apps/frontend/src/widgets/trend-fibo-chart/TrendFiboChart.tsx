@@ -39,7 +39,7 @@ export function trendFiboMarkup(candles: Candle[], { zones, lines, fibo, labels 
   const gaps = candles.slice(1).map((c, i) => c.time - candles[i].time).sort((a, b) => a - b);
   const stepMs = gaps[Math.floor(gaps.length / 2)] || 1;
   const timeAt = (index: number) => (index <= last ? candles[Math.max(0, index)].time : candles[last].time + (index - last) * stepMs);
-  const shown = nearestZones(zones, price);
+  const shown = nearestZones(zones, price, 2, candles);
   return ({ x, y, width }: Projector) => (
     <g>
       {shown.map((z) => {

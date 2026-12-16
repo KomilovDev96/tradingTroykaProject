@@ -17,7 +17,7 @@ export function ZonaShamChart({ candles, zones, levels }: { candles: Candle[]; z
 
   const markup = ({ x, y, width }: Projector): ReactNode => (
     <g>
-      {nearestZones(zones, price).map((z) => {
+      {nearestZones(zones, price, 2, candles).map((z) => {
         const support = price >= (z.top + z.bottom) / 2;
         const color = support ? '#3ddc97' : '#ff5d6c';
         const from = x(indexFrom(z.since));

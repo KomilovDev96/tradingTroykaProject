@@ -49,7 +49,7 @@ export function ZsAnalysisTab() {
           <Typography.Text type="secondary">{t('zs.noZones')}</Typography.Text>
         ) : (
           <Descriptions column={{ xs: 1, sm: 2 }} size="small" bordered>
-            {nearestZones(zones, price, 3)
+            {nearestZones(zones, price, 3, candles)
               .sort((a, b) => b.top - a.top)
               .map((z) => {
                 const isSupport = price >= (z.top + z.bottom) / 2;
