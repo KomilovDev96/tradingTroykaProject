@@ -8,7 +8,7 @@
  *  - main trend lines on H4: a falling line through two lower swing highs and a rising line through two higher swing lows
  *    (no close beyond the line between the two points). A line stays after it is broken, so its retest can be traded;
  *  - direction: that of the last confirmed break of a trend line (a broken line is the new trend), else the H4 trend;
- *  - the signal candle may close on 5 minutes or on 30 minutes (the entry is the next tick after its close);
+ *  - the signal candle may close on 5 minutes, 30 minutes or 4 hours (the entry is the next tick after its close);
  *  - four ways in (BUY described, SELL is the exact mirror):
  *      FIBO   — UP trend: the last 30m swing high is a new maximum. Fibonacci from the low of the move (1) to that high (0),
  *               both by SHADOWS. Price pulls back to 0.5–0.618 and a 5m BUY candle forms there;
@@ -279,6 +279,9 @@ interface Context {
   atr5: number;
   freshM5: boolean;
   freshM30: boolean;
+  /** Closed 4-hour candles, and whether the last one has just closed. */
+  h4: Candle[];
+  freshH4: boolean;
 }
 
 /** A line is broken by a close this far beyond it (up for a DOWN line, down for an UP line). */
@@ -329,13 +332,17 @@ function dayBase(m30: Candle[], direction: TfDirection): number {
   return direction === 'BUY' ? Math.min(...last.map((c) => c.low)) : Math.max(...last.map((c) => c.high));
 }
 
-/** The signal candle that just closed: on 5 minutes, or on 30 minutes. */
+/** The signal candle that just closed: on 5 minutes, on 30 minutes, or on 4 hours. */
 function freshSignal(ctx: Context, direction: TfDirection): Signal | null {
   if (ctx.freshM5) {
     const s = tfSignal(ctx.m5, direction);
     if (s) return s;
   }
-  if (ctx.freshM30) return tfSignal(ctx.m30, direction);
+  if (ctx.freshM30) {
+    const s = tfSignal(ctx.m30, direction);
+    if (s) return s;
+  }
+  if (ctx.freshH4) return tfSignal(ctx.h4, direction);
   return null;
 }
 
@@ -406,7 +413,7 @@ function watchOf(ctx: Context): TfWatch {
   const fibo = ctx.fibo && ctx.fibo.direction === direction ? ctx.fibo : null;
   const atZone = !!fibo && s * ctx.price <= s * tfFiboLevel(fibo, 0.382) && s * ctx.price >= s * tfFiboLevel(fibo, 0.786);
   const atLine = ctx.lines.some((l) => Math.abs(ctx.price - tfLineAt(l, ctx.time)) <= NEAR_ZONE_ATR * ctx.atr30);
-  const signal = (ctx.m5.length > 20 && tfSignal(ctx.m5, direction) !== null) || (ctx.m30.length > 20 && tfSignal(ctx.m30, direction) !== null);
+  const signal = (ctx.m5.length > 20 && tfSignal(ctx.m5, direction) !== null) || (ctx.m30.length > 20 && tfSignal(ctx.m30, direction) !== null) || (ctx.h4.length > 20 && tfSignal(ctx.h4, direction) !== null);
   const target = targetZone(ctx.zones, ctx.price, direction) ?? fibo?.zero ?? null;
   const base = fibo ? fibo.one : dayBase(ctx.m30, direction);
   const risk = s * (ctx.price - base);
@@ -414,8 +421,8 @@ function watchOf(ctx: Context): TfWatch {
   return { direction, done: [ctx.direction !== null, !!fibo || ctx.lines.length > 0, atZone || atLine, signal, enough] };
 }
 
-function buildContext(input: TrendFiboInput, cache: TfCache, freshM5: boolean, freshM30: boolean, m5: Candle[], m30: Candle[]): Context {
-  return { direction: cache.direction, m5, m30, zones: cache.zones, trend: cache.trend, lines: cache.lines, fibo: cache.fibo, price: input.currentPrice, time: input.currentTime, stopMode: input.stopMode ?? 'CANDLE', atr30: zsAtr(m30), atr5: zsAtr(m5), freshM5, freshM30 };
+function buildContext(input: TrendFiboInput, cache: TfCache, freshM5: boolean, freshM30: boolean, m5: Candle[], m30: Candle[], h4: Candle[] = [], freshH4 = false): Context {
+  return { direction: cache.direction, m5, m30, zones: cache.zones, trend: cache.trend, lines: cache.lines, fibo: cache.fibo, price: input.currentPrice, time: input.currentTime, stopMode: input.stopMode ?? 'CANDLE', atr30: zsAtr(m30), atr5: zsAtr(m5), freshM5, freshM30, h4, freshH4 };
 }
 
 /** Everything the screens need, without stepping the position. */
@@ -424,7 +431,7 @@ export function analyzeTrendFibo(input: TrendFiboInput, known?: TfCache): TfAnal
   const m30 = input.m30.filter((c) => c.time + TF_M30_MS <= input.currentTime);
   const h4 = input.h4.filter((c) => c.time + TF_H4_MS <= input.currentTime);
   const cache = known ?? makeCache(m30, h4);
-  const ctx = buildContext(input, cache, false, false, m5, m30);
+  const ctx = buildContext(input, cache, false, false, m5, m30, h4);
   return { trend: cache.trend, direction: cache.direction, zones: cache.zones, lines: cache.lines, fibo: cache.fibo, watch: watchOf(ctx) };
 }
 
@@ -489,7 +496,9 @@ export function stepTrendFibo(state: TrendFiboState, input: TrendFiboInput): { s
   if (new5 !== null) lastM5 = new5;
   if (new30 !== null) lastM30 = new30;
 
-  const ctx = buildContext(input, cache, freshM5, freshM30, m5, m30);
+  const lastH4 = h4.at(-1);
+  const freshH4 = lastH4 !== undefined && currentTime - (lastH4.time + TF_H4_MS) < FRESH_M30_MS;
+  const ctx = buildContext(input, cache, freshM5, freshM30, m5, m30, h4, freshH4);
   const analysis: TfAnalysis = { trend: cache.trend, direction: cache.direction, zones: cache.zones, lines: cache.lines, fibo: cache.fibo, watch: watchOf(ctx) };
 
   if (!activePosition && !closedThisTick && !input.paused && !newsBlocked && m30.length >= 40 && m5.length >= 20) {
