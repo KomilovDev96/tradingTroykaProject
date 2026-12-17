@@ -1,11 +1,12 @@
 import { getOpenTrades, type TradeDTO } from '../db/tradeRepository';
 import type { Instrument } from '../instruments/catalog';
 import { fetchCandles, streamPrices } from '../marketdata/derivClient';
-import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY } from '../strategies';
+import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY } from '../strategies';
 import { FiboQmRunner } from './fiboQmRunner';
 import { LongTermRunner } from './longTermRunner';
 import { EngineRunner } from './runner';
 import { SrZoneRunner } from './srZoneRunner';
+import { BankSweepRunner } from './bankSweepRunner';
 import { TrendFiboRunner } from './trendFiboRunner';
 import { KunlikBiasRunner } from './kunlikBiasRunner';
 import { SnrRunner } from './snrRunner';
@@ -67,6 +68,7 @@ export interface Market {
   snrRunner: SnrRunner;
   biasSnrRunner: SnrRunner;
   monthMidRunner: MonthMidRunner;
+  bankSweepRunner: BankSweepRunner;
   /** Positions that were still open when the market started (restored from Postgres). */
   restored: TradeDTO[];
   /** Wall-clock time of the last price tick (null until the first one). Tells an open market from a closed one. */
@@ -180,10 +182,12 @@ export class MarketRegistry {
     });
     // Like Fibo QM's history: asked again until it arrives, and never a reason for the other strategies not to start.
     let m15HistoryLoaded = false;
+    let m15Seed: Awaited<ReturnType<typeof fetchCandles>> = [];
     srZoneRunner.candleStore.seedFromHistory(
       await fetchCandles(symbol, M15_SECONDS, M15_HISTORY_COUNT).then(
         (candles) => {
           m15HistoryLoaded = true;
+          m15Seed = candles;
           return candles;
         },
         (err) => {
@@ -315,6 +319,13 @@ export class MarketRegistry {
       mmHistoryLoaded = true;
     }
 
+    // «Bank manipulyatsiyasi»: the same 15-minute candles as Classic zones, kept in its own store.
+    const bankSweepRunner: BankSweepRunner = new BankSweepRunner({ userId, symbol, strategy: BANK_SWEEP_STRATEGY, timeframe: '15m', unit }, (output) => {
+      hub()?.broadcastFor(symbol, { type: 'update-bank-sweep', symbol, output, candles: bankSweepRunner.candleStore.getCandles() });
+      if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+    });
+    bankSweepRunner.candleStore.seedFromHistory(m15Seed);
+
     // Section 46: restore open positions across restarts from Postgres, not memory.
     // Only positions someone actually holds (legacy rows without an account are closed by migration).
     const restored: TradeDTO[] = [];
@@ -345,6 +356,7 @@ export class MarketRegistry {
     await restore(TREND_FIBO_STRATEGY, (t) => trendFiboRunner.hydrateFromOpenTrade(t));
     await restore(KUNLIK_BIAS_STRATEGY, (t) => kunlikBiasRunner.hydrateFromOpenTrade(t));
     await restoreAll(MONTH_MID_STRATEGY, (t) => monthMidRunner.hydrateFromOpenTrade(t));
+    await restore(BANK_SWEEP_STRATEGY, (t) => bankSweepRunner.hydrateFromOpenTrade(t));
     await restore(SNR_KVAZIMODO_STRATEGY, (t) => snrRunner.hydrateFromOpenTrade(t));
     await restore(BIAS_SNR_STRATEGY, (t) => biasSnrRunner.hydrateFromOpenTrade(t));
 
@@ -377,7 +389,9 @@ export class MarketRegistry {
       }, M30_RECONCILE_INTERVAL_MS),
       setInterval(async () => {
         try {
-          srZoneRunner.candleStore.reconcile(await fetchCandles(symbol, M15_SECONDS, m15HistoryLoaded ? 8 : M15_HISTORY_COUNT));
+          const m15 = await fetchCandles(symbol, M15_SECONDS, m15HistoryLoaded ? 8 : M15_HISTORY_COUNT);
+          srZoneRunner.candleStore.reconcile(m15);
+          bankSweepRunner.candleStore.reconcile(m15);
           m15HistoryLoaded = true;
         } catch (err) {
           console.error(`${tag} 15m candle reconciliation failed:`, err);
@@ -499,6 +513,7 @@ export class MarketRegistry {
         void snrRunner.tick(tick.price, tick.time);
         void biasSnrRunner.tick(tick.price, tick.time);
         void monthMidRunner.tick(tick.price, tick.time);
+        void bankSweepRunner.tick(tick.price, tick.time);
         for (const listener of this.tickListeners.get(symbol) ?? []) listener(tick.price, tick.time);
       },
       (err) => console.error(`${tag} Price stream error (will retry):`, err.message),
@@ -516,6 +531,7 @@ export class MarketRegistry {
       snrRunner,
       biasSnrRunner,
       monthMidRunner,
+      bankSweepRunner,
       restored,
       lastTickAt: Date.now(),
       stop: () => {

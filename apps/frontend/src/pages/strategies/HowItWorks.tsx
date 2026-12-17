@@ -19,6 +19,7 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   SNR_KVAZIMODO: { prefix: 'how.sn', steps: 7, stop: 3, take: 3, none: 6 },
   BIAS_SNR: { prefix: 'how.bs', steps: 6, stop: 2, take: 2, none: 4 },
   MONTH_MID: { prefix: 'how.mm', steps: 7, stop: 3, take: 3, none: 5 },
+  BANK_SWEEP: { prefix: 'how.bk', steps: 6, stop: 3, take: 3, none: 5 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>
@@ -225,6 +226,20 @@ const DIAGRAMS: Record<StrategyId, Diagram> = {
     ],
     notes: [{ x: 24, y: 170, text: 'how.d.three' }],
   },
+  // The low liquidity (a swing low) is swept by a long shadow, the candle closes back above it as a strong bullish candle; stop 1.5 ATR, targets 1:1, 1:2, 1:3.
+  BANK_SWEEP: {
+    candles: [{ o: 126, c: 136, h: 122, l: 140 }, { o: 130, c: 138, h: 126, l: 140 }, { o: 138, c: 120, h: 117, l: 158, mark: true }],
+    path: '96,120 118,106 134,112 160,90 186,96 208,60 224,30',
+    levels: [
+      { y: 30, kind: 'tp', label: 'how.d.tp3' },
+      { y: 60, kind: 'tp', label: 'how.d.tp2' },
+      { y: 90, kind: 'tp', label: 'how.d.tp1' },
+      { y: 120, kind: 'entry', label: 'how.d.entry' },
+      { y: 140, kind: 'moved', label: 'how.d.swingLow', ly: 138 },
+      { y: 150, kind: 'stop', label: 'how.d.stop', ly: 156 },
+    ],
+    notes: [{ x: 6, y: 178, text: 'how.d.sweep' }],
+  },
 };
 
 /** What the labels turn into in the mirrored (SELL) picture. */
@@ -238,6 +253,7 @@ const MIRROR: Partial<Record<TranslationKey, TranslationKey>> = {
   'how.d.firstCandle': 'how.d.firstCandleTop',
   'how.d.demandUp': 'how.d.demandDown',
   'how.d.demandDown': 'how.d.demandUp',
+  'how.d.swingLow': 'how.d.swingHigh',
 };
 
 /** The sell example is the buy one turned upside down (the colours of the candles turn with it). */

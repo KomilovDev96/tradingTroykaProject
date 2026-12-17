@@ -31,6 +31,7 @@ export const AUTHORS: Author[] = [
   { id: 'ai', nameKey: 'strat.author.ai', bioKey: 'strat.author.ai.bio', initials: 'AI', color: '#ff9f43' },
   { id: 'brokers', nameKey: 'strat.author.brokers', bioKey: 'strat.author.brokers.bio', initials: 'BK', color: '#e0a62b' },
   { id: 'anon', nameKey: 'strat.author.anon', bioKey: 'strat.author.anon.bio', initials: '?', color: '#8c8c8c' },
+  { id: 'shoh', nameKey: 'strat.author.shoh', bioKey: 'strat.author.shoh.bio', initials: 'SA', color: '#13c2c2' },
 ];
 
 export const CATALOG: CatalogStrategy[] = [
@@ -141,6 +142,15 @@ export const CATALOG: CatalogStrategy[] = [
     tagKey: 'strat.tag.monthMid',
     adminOnly: false,
     whenKeys: ['strat.e.mm.when1', 'strat.e.mm.when2', 'strat.e.mm.when3'],
+  },
+  {
+    id: 'BANK_SWEEP',
+    authorId: 'shoh',
+    nameKey: 'strategyName.bankSweep',
+    descKey: 'strat.bk.desc',
+    tagKey: 'strat.tag.bankSweep',
+    adminOnly: false,
+    whenKeys: ['strat.e.bk.when1', 'strat.e.bk.when2', 'strat.e.bk.when3'],
   },
 ];
 
