@@ -21,6 +21,7 @@ import {
   closeTradeByTakeProfit,
   closeTradeManually,
   countOpenTradesForSignal,
+  countTradesForSignal,
   createTradesForSignal,
   markTargetsHit,
   moveStopLoss,
@@ -129,8 +130,13 @@ export class LongTermRunner {
     try {
       for (const event of output.events) {
         if (event.type === 'SIGNAL_CONFIRMED') {
-          await this.persistSignal(event.position, currentTime);
           const dbId = buildSignalId(this.config.strategy, this.config.symbol, event.position.movementStartTime, event.position.direction);
+          // A triple that was already traded (and closed) before a restart is found again by the replay: it is not opened twice.
+          if ((await countTradesForSignal(dbId)) > 0 && !this.openSignals.has(event.signalId)) {
+            unowned.push(event.signalId);
+            continue;
+          }
+          await this.persistSignal(event.position, currentTime);
           // Nobody received it (everyone paused): don't keep an unowned position.
           if ((await countOpenTradesForSignal(dbId)) === 0) unowned.push(event.signalId);
           else opened.set(event.signalId, dbId);

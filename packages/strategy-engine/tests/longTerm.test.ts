@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   Candle,
   closeLongTermPosition,
+  createLongTermBook,
+  longTermBookWith,
+  stepLongTermBook,
   computeSpeedometer,
   createLongTermState,
   LONG_TERM_SL_BUFFER_POINTS,
@@ -202,5 +205,36 @@ describe('Breakeven steps and take profit (section 4)', () => {
   it('reports R:R to TP3 from the initial stop', () => {
     const r = stepLongTerm(opened(), { currentPrice: 110, currentTime: t(1), candles: c, speedometer: SPEED });
     expect(r.output.riskReward).toBeCloseTo(90 / 11.5);
+  });
+});
+
+describe('H1 after a server restart (the run of candles lives only in memory)', () => {
+  const forming = (i: number, open: number): Candle => ({ time: BASE + i * H, open, high: open + 0.5, low: open - 0.5, close: open });
+  const first = (candles: Candle[], minutes = 10) => ({ currentPrice: candles.at(-1)!.close, currentTime: candles.at(-1)!.time + minutes * 60_000, candles, speedometer: SPEED });
+
+  it('the first tick replays the last closed candles: a run that was going on gives its entry on the forming 4th candle', () => {
+    // red, then 3 green closed, the 4th is forming: the entry is the 4th open (the old process lost the first two greens in a restart)
+    const candles = [candle(0, 110, 107), candle(1, 107, 110), candle(2, 110, 113), candle(3, 113, 116), forming(4, 116.5)];
+    const r = stepLongTerm(createLongTermState(), first(candles));
+    const signal = r.output.events.find((e) => e.type === 'SIGNAL_CONFIRMED');
+    expect(signal?.type === 'SIGNAL_CONFIRMED' && signal.position).toMatchObject({ direction: 'BUY', entryPrice: 116.5 });
+  });
+
+  it('an older triple (its 4th candle already closed) is not taken late, but it still blocks its direction', () => {
+    const candles = [candle(0, 110, 107), candle(1, 107, 110), candle(2, 110, 113), candle(3, 113, 116), candle(4, 116, 119), forming(5, 119.5)];
+    const r = stepLongTerm(createLongTermState(), first(candles));
+    expect(r.output.events.some((e) => e.type === 'SIGNAL_CONFIRMED')).toBe(false);
+    expect(r.state.blockedDirection).toBe('UP');
+  });
+
+  it('the position restored from the database is not opened a second time by the replay', () => {
+    const candles = [candle(0, 110, 107), candle(1, 107, 110), candle(2, 110, 113), candle(3, 113, 116), forming(4, 116.5)];
+    const opened = stepLongTermBook(createLongTermBook(), first(candles));
+    const position = opened.output.position!;
+    expect(opened.book.slots).toHaveLength(1);
+    // The restart: a fresh book with the restored position, the same candles
+    const restored = stepLongTermBook(longTermBookWith(createLongTermBook(), position), first(candles));
+    expect(restored.book.slots).toHaveLength(1);
+    expect(restored.output.events.some((e) => e.type === 'SIGNAL_CONFIRMED')).toBe(false);
   });
 });

@@ -149,6 +149,9 @@ export interface LongTermOutput {
   state: LongTermState;
 }
 
+/** How many of the latest closed candles the detector replays on its first tick (the run is lost with a restart). */
+export const REPLAY_CLOSED_CANDLES = 4;
+
 export function createLongTermState(): LongTermState {
   return { phase: 'WAITING', streak: null, activePosition: null, lastClosedCandleTime: null, blockedDirection: null };
 }
@@ -269,10 +272,13 @@ export function stepLongTerm(state: LongTermState, input: LongTermInput): { stat
 
   const isClosed = (c: Candle) => c.time + ONE_HOUR_MS <= currentTime;
   if (lastClosedCandleTime === null) {
-    // First tick: start from the most recent closed candle instead of replaying history.
+    // First tick, also the first after a server restart (the run of candles is only in memory): the last closed candles are
+    // replayed so that a run which was going on is not lost. A triple found this way enters only if its 4th candle is still
+    // the one forming now; an older triple is stale: no entry, but it still blocks its direction like a taken one.
     const closed = candles.filter(isClosed);
-    lastClosedCandleTime = closed.length > 0 ? closed[closed.length - 1].time : null;
-  } else {
+    if (closed.length > 0) lastClosedCandleTime = closed.length > REPLAY_CLOSED_CANDLES ? closed[closed.length - REPLAY_CLOSED_CANDLES - 1].time : closed[0].time - 1;
+  }
+  if (lastClosedCandleTime !== null) {
     const newlyClosed = candles.filter((c) => c.time > lastClosedCandleTime! && isClosed(c));
     for (const candle of newlyClosed) {
       lastClosedCandleTime = candle.time;
@@ -311,6 +317,12 @@ export function stepLongTerm(state: LongTermState, input: LongTermInput): { stat
       if (streak.count === 3) {
         // Entry is the OPEN of the 4th candle — the one right after the 3rd; the live price if it hasn't printed yet.
         const fourth = candles.find((c) => c.time > candle.time);
+        if (fourth && isClosed(fourth)) {
+          // The entry moment of this triple is gone (a replay after a restart): it is not taken late, but it counts as taken.
+          blockedDirection = direction;
+          streak = null;
+          continue;
+        }
         const entryTime = fourth ? fourth.time : currentTime;
         const entryPrice = fourth ? fourth.open : currentPrice;
         const position = speedometer ? buildLongTermPosition(streak, entryPrice, entryTime, speedometer, input.unit) : null;

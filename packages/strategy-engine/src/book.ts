@@ -124,7 +124,10 @@ export function stepLongTermBook(book: LongTermBook, input: LongTermInput): { bo
   let detector = found.state;
   let foundEvents = found.output.events;
   if (found.state.activePosition) {
-    if (slots.length < MAX_OPEN_POSITIONS) slots.push(found.state);
+    // The same triple twice (a replay after a restart meets the restored position): it is already in a slot.
+    const again = slots.some((s) => s.activePosition?.signalId === found.state.activePosition!.signalId);
+    if (again) foundEvents = foundEvents.filter((e) => e.type !== 'SIGNAL_CONFIRMED');
+    else if (slots.length < MAX_OPEN_POSITIONS) slots.push(found.state);
     else foundEvents = foundEvents.filter((e) => e.type !== 'SIGNAL_CONFIRMED');
     detector = { ...createLongTermState(), lastClosedCandleTime: found.state.lastClosedCandleTime, blockedDirection: found.state.blockedDirection };
   }
