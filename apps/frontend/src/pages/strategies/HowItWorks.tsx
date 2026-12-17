@@ -23,6 +23,7 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   BIAS_SNR: { prefix: 'how.bs', steps: 6, stop: 2, take: 2, none: 4 },
   MONTH_MID: { prefix: 'how.mm', steps: 7, stop: 3, take: 3, none: 5 },
   BANK_SWEEP: { prefix: 'how.bk', steps: 6, stop: 3, take: 3, none: 5 },
+  TR_FIBO: { prefix: 'how.trf', steps: 6, stop: 3, take: 3, none: 5 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>
@@ -58,6 +59,8 @@ interface DLine {
   x2: number;
   y2: number;
   label: TranslationKey;
+  /** Where the label ends (x); by default at the right end of the line. */
+  lx?: number;
 }
 interface Diagram {
   candles: DCandle[];
@@ -243,6 +246,21 @@ const DIAGRAMS_OWN: Record<Exclude<StrategyId, 'FIBO_QM_H1' | 'FIBO_QM_H4' | 'FI
     ],
     notes: [{ x: 6, y: 178, text: 'how.d.sweep' }],
   },
+  // A falling trend line through two lower highs; a strong candle closes above it. Stop at the swing low (Fibo 0), 0.618, targets 1.618 / 2.618 / 4.236 from the stop.
+  TR_FIBO: {
+    x0: 100,
+    candles: [{ o: 126, c: 120, h: 118, l: 130 }, { o: 120, c: 124, h: 116, l: 128 }, { o: 124, c: 96, h: 92, l: 128, mark: true }],
+    path: '158,96 176,84 190,90 208,70 224,46',
+    levels: [
+      { y: 22, kind: 'tp', label: 'how.d.tp3' },
+      { y: 46, kind: 'tp', label: 'how.d.tp2' },
+      { y: 70, kind: 'tp', label: 'how.d.tp1' },
+      { y: 96, kind: 'entry', label: 'how.d.entry' },
+      { y: 113, kind: 'fib', label: 'how.d.fib0618' },
+      { y: 140, kind: 'stop', label: 'how.d.stop' },
+    ],
+    lines: [{ x1: 6, y1: 60, x2: 226, y2: 130, label: 'how.d.trend', lx: 80 }],
+  },
 };
 
 /** What the labels turn into in the mirrored (SELL) picture. */
@@ -311,7 +329,7 @@ export function ExampleDiagram({ strategy, side }: { strategy: StrategyId; side?
         {d.lines?.map((l) => (
           <g key={l.label} className="how-trend">
             <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />
-            <text className="how-trend-label" x={l.x2 - 2} y={l.y2 + (l.y2 < l.y1 ? -6 : 12)} textAnchor="end">
+            <text className="how-trend-label" x={l.lx ?? l.x2 - 2} y={l.lx === undefined ? l.y2 + (l.y2 < l.y1 ? -6 : 12) : l.y1 + ((l.y2 - l.y1) * (l.lx - l.x1)) / (l.x2 - l.x1) - 6} textAnchor="end">
               {t(l.label)}
             </text>
           </g>

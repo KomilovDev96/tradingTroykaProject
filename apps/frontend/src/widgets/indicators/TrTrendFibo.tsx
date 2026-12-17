@@ -18,8 +18,9 @@ const FUTURE = 14;
 const SHOWN = 200;
 
 /** The two trend lines (to 6 candles past the last one) and the Fibonacci of the last mark, from its candle to the right edge. */
-export function trFiboMarkup(result: TrFiboResult, last: number, t: (key: 'ind.tr.stop' | 'ind.tr.entry' | 'ind.tr.fibo618') => string): ((p: Projector) => ReactNode) | undefined {
-  const { bearLine, bullLine, trade } = result;
+export function trFiboMarkup(result: TrFiboResult, last: number, t: (key: 'ind.tr.stop' | 'ind.tr.entry' | 'ind.tr.fibo618') => string, showFibo = true): ((p: Projector) => ReactNode) | undefined {
+  const { bearLine, bullLine } = result;
+  const trade = showFibo ? result.trade : null;
   if (!bearLine && !bullLine && !trade) return undefined;
   const end = last + 6;
   return ({ x, y, width }: Projector) => (
@@ -50,6 +51,17 @@ export function trFiboMarkup(result: TrFiboResult, last: number, t: (key: 'ind.t
   );
 }
 
+/** The BUY / SELL marks of the indicator as chart markers. */
+export function trFiboMarkers(result: TrFiboResult): ChartMarker[] {
+  return result.signals.map((s) => ({
+    time: s.time,
+    position: s.direction === 'BUY' ? 'belowBar' : 'aboveBar',
+    shape: s.direction === 'BUY' ? 'arrowUp' : 'arrowDown',
+    color: s.direction === 'BUY' ? GREEN : RED,
+    text: s.direction === 'BUY' ? 'TR BUY' : 'TR SELL',
+  }));
+}
+
 /** «TR Trend Fibo» on the pair on screen: trend lines through the swing points, a mark where one is broken, and the Fibonacci of the last mark. */
 export function TrTrendFibo() {
   const t = useT();
@@ -57,17 +69,7 @@ export function TrTrendFibo() {
   const [swing, setSwing] = useState(TR_FIBO_SWING);
   const { symbol, candles, isLoading, isError } = useIndicatorCandles(tf);
   const result = useMemo(() => trTrendFibo(candles as Candle[], swing), [candles, swing]);
-  const markers: ChartMarker[] = useMemo(
-    () =>
-      result.signals.map((s) => ({
-        time: s.time,
-        position: s.direction === 'BUY' ? 'belowBar' : 'aboveBar',
-        shape: s.direction === 'BUY' ? 'arrowUp' : 'arrowDown',
-        color: s.direction === 'BUY' ? GREEN : RED,
-        text: s.direction === 'BUY' ? 'TR BUY' : 'TR SELL',
-      })),
-    [result.signals],
-  );
+  const markers = useMemo(() => trFiboMarkers(result), [result]);
   const trade = result.trade;
   const rows = trade
     ? [

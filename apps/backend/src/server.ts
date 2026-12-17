@@ -17,6 +17,7 @@ import type { KunlikBiasRunner } from './engine/kunlikBiasRunner';
 import type { SnrRunner } from './engine/snrRunner';
 import type { MonthMidRunner } from './engine/monthMidRunner';
 import type { BankSweepRunner } from './engine/bankSweepRunner';
+import type { TrFiboRunner } from './engine/trFiboRunner';
 import type { ZonaShamRunner } from './engine/zonaShamRunner';
 import { FIBO_QM_REPLAY_MAX_DAYS, FiboQmReplayError, replayFiboQm } from './engine/fiboQmReplay';
 import type { AiRunner } from './engine/aiRunner';
@@ -36,7 +37,7 @@ import { classifyHeadline, eventPairs } from './marketdata/newsClassify';
 import { clearTelegramToken, describeTelegram, listChats, saveTelegram, sendBriefingNow, sendHeadlinesNow, sendTest } from './notify/telegram';
 import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
-import { AI_LONG_STRATEGY, AI_STRATEGY, BANK_SWEEP_STRATEGY, BIAS_SNR_STRATEGY, FIBO_QM_STRATEGY, KUNLIK_BIAS_STRATEGY, LONG_TERM_STRATEGY, MONTH_MID_STRATEGY, SNR_KVAZIMODO_STRATEGY, parseStrategies, parseStrategy, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY } from './strategies';
+import { AI_LONG_STRATEGY, AI_STRATEGY, BANK_SWEEP_STRATEGY, BIAS_SNR_STRATEGY, FIBO_QM_STRATEGY, KUNLIK_BIAS_STRATEGY, LONG_TERM_STRATEGY, MONTH_MID_STRATEGY, SNR_KVAZIMODO_STRATEGY, parseStrategies, parseStrategy, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, TR_FIBO_STRATEGY, ZONA_SHAM_STRATEGY } from './strategies';
 import { getAllClosedTrades, getClosedTradesInRange, getOpenTrades, getTradeById, listTrades, type TradeDTO, type TradeFilters } from './db/tradeRepository';
 import { computeByDayOfWeek, computeByDirection, computePnlCurve, computeStopLossStats, computeSummary } from './stats/computeStats';
 import { Hub } from './ws/hub';
@@ -314,6 +315,7 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
       biasSnr: { output: market.biasSnrRunner.getLatest(), candles: market.biasSnrRunner.candleStore.getCandles() },
       monthMid: { output: market.monthMidRunner.getLatest(), candles: market.monthMidRunner.chartCandles() },
       bankSweep: { output: market.bankSweepRunner.getLatest(), candles: market.bankSweepRunner.candleStore.getCandles() },
+      trFibo: { output: market.trFiboRunner.getLatest(), candles: market.trFiboRunner.candleStore.getCandles() },
     };
   };
 
@@ -329,7 +331,7 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
   app.get('/api/pair-view', route(async (req, res) => {
     const market = marketOf(req.query.symbol);
     const strategy = String(req.query.strategy ?? 'TROYKA');
-    const runner = strategy === 'TROYKA_H1' ? market.longTermRunner : market.fiboQmVariants[strategy] ? market.fiboQmVariants[strategy] : strategy === 'FIBO_QM' ? market.fiboQmRunner : strategy === 'SR_ZONE' ? market.srZoneRunner : strategy === 'ZONA_SHAM' ? market.zonaShamRunner : strategy === 'TREND_FIBO' ? market.trendFiboRunner : strategy === 'KUNLIK_BIAS' ? market.kunlikBiasRunner : strategy === 'SNR_KVAZIMODO' ? market.snrRunner : strategy === 'BIAS_SNR' ? market.biasSnrRunner : strategy === 'MONTH_MID' ? market.monthMidRunner : strategy === 'BANK_SWEEP' ? market.bankSweepRunner : market.runner;
+    const runner = strategy === 'TROYKA_H1' ? market.longTermRunner : market.fiboQmVariants[strategy] ? market.fiboQmVariants[strategy] : strategy === 'FIBO_QM' ? market.fiboQmRunner : strategy === 'SR_ZONE' ? market.srZoneRunner : strategy === 'ZONA_SHAM' ? market.zonaShamRunner : strategy === 'TREND_FIBO' ? market.trendFiboRunner : strategy === 'KUNLIK_BIAS' ? market.kunlikBiasRunner : strategy === 'SNR_KVAZIMODO' ? market.snrRunner : strategy === 'BIAS_SNR' ? market.biasSnrRunner : strategy === 'MONTH_MID' ? market.monthMidRunner : strategy === 'BANK_SWEEP' ? market.bankSweepRunner : strategy === 'TR_FIBO' ? market.trFiboRunner : market.runner;
     res.json({ symbol: market.instrument.id, output: runner.getLatest(), candles: runner === market.monthMidRunner ? market.monthMidRunner.chartCandles() : runner.candleStore.getCandles(), market: marketStatus(market) });
   }));
 
@@ -350,8 +352,8 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     const strategy = req.body?.strategy;
     // The AI modules work on the main instrument only; the rule-based strategies run per instrument (`symbol`).
     const market = marketOf(req.body?.symbol);
-    const target = market.fiboQmVariants[strategy] ? market.fiboQmVariants[strategy] : strategy === BANK_SWEEP_STRATEGY ? market.bankSweepRunner : strategy === MONTH_MID_STRATEGY ? market.monthMidRunner : strategy === SNR_KVAZIMODO_STRATEGY ? market.snrRunner : strategy === BIAS_SNR_STRATEGY ? market.biasSnrRunner : strategy === KUNLIK_BIAS_STRATEGY ? market.kunlikBiasRunner : strategy === TREND_FIBO_STRATEGY ? market.trendFiboRunner : strategy === ZONA_SHAM_STRATEGY ? market.zonaShamRunner : strategy === SR_ZONE_STRATEGY ? market.srZoneRunner : strategy === FIBO_QM_STRATEGY ? market.fiboQmRunner : strategy === AI_LONG_STRATEGY ? aiLongRunner : strategy === AI_STRATEGY ? aiRunner : strategy === LONG_TERM_STRATEGY ? market.longTermRunner : market.runner;
-    const price = target === aiRunner || target === aiLongRunner ? (target as AiRunner | AiLongRunner).getStatus().price : ((target as EngineRunner | LongTermRunner | FiboQmRunner | SrZoneRunner | ZonaShamRunner | TrendFiboRunner | KunlikBiasRunner | SnrRunner | MonthMidRunner | BankSweepRunner).getLatest()?.currentPrice ?? null);
+    const target = market.fiboQmVariants[strategy] ? market.fiboQmVariants[strategy] : strategy === TR_FIBO_STRATEGY ? market.trFiboRunner : strategy === BANK_SWEEP_STRATEGY ? market.bankSweepRunner : strategy === MONTH_MID_STRATEGY ? market.monthMidRunner : strategy === SNR_KVAZIMODO_STRATEGY ? market.snrRunner : strategy === BIAS_SNR_STRATEGY ? market.biasSnrRunner : strategy === KUNLIK_BIAS_STRATEGY ? market.kunlikBiasRunner : strategy === TREND_FIBO_STRATEGY ? market.trendFiboRunner : strategy === ZONA_SHAM_STRATEGY ? market.zonaShamRunner : strategy === SR_ZONE_STRATEGY ? market.srZoneRunner : strategy === FIBO_QM_STRATEGY ? market.fiboQmRunner : strategy === AI_LONG_STRATEGY ? aiLongRunner : strategy === AI_STRATEGY ? aiRunner : strategy === LONG_TERM_STRATEGY ? market.longTermRunner : market.runner;
+    const price = target === aiRunner || target === aiLongRunner ? (target as AiRunner | AiLongRunner).getStatus().price : ((target as EngineRunner | LongTermRunner | FiboQmRunner | SrZoneRunner | ZonaShamRunner | TrendFiboRunner | KunlikBiasRunner | SnrRunner | MonthMidRunner | BankSweepRunner | TrFiboRunner).getLatest()?.currentPrice ?? null);
     if (price === null) {
       res.status(409).json({ error: 'NO_DATA' });
       return;

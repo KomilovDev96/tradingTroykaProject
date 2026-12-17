@@ -46,6 +46,7 @@ const STRATEGY: Record<string, Record<Language, string>> = {
   BIAS_SNR: { uz: 'Bias-SNR', ru: 'Биас + SNR' },
   MONTH_MID: { uz: "Oylik o'rta", ru: 'Месячная середина' },
   BANK_SWEEP: { uz: 'Bank manipulyatsiyasi', ru: 'Банк манипуляция' },
+  TR_FIBO: { uz: 'TR Trend Fibo', ru: 'TR Trend Fibo' },
   AI: { uz: 'AI-strategiya', ru: 'ИИ-стратегия' },
   AI_LONG: { uz: 'AI uzoq muddat', ru: 'ИИ долгосрок' },
 };

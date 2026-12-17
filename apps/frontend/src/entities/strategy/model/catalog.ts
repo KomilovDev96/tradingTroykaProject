@@ -152,6 +152,15 @@ export const CATALOG: CatalogStrategy[] = [
     adminOnly: false,
     whenKeys: ['strat.e.bk.when1', 'strat.e.bk.when2', 'strat.e.bk.when3'],
   },
+  {
+    id: 'TR_FIBO',
+    authorId: 'anon',
+    nameKey: 'strategyName.trFibo',
+    descKey: 'strat.trf.desc',
+    tagKey: 'strat.tag.trFibo',
+    adminOnly: false,
+    whenKeys: ['strat.e.trf.when1', 'strat.e.trf.when2', 'strat.e.trf.when3'],
+  },
 ];
 
 export const findAuthor = (id: string) => AUTHORS.find((a) => a.id === id);

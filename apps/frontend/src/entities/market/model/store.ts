@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Candle, EngineOutput, FiboQmOutput, SrZoneOutput, ZonaShamOutput, TrendFiboOutput, KunlikBiasOutput, SnrOutput, MmOutput, BsOutput, LongTermOutput } from '../../strategy/model/types';
+import type { Candle, EngineOutput, FiboQmOutput, SrZoneOutput, ZonaShamOutput, TrendFiboOutput, KunlikBiasOutput, SnrOutput, MmOutput, BsOutput, TrfOutput, LongTermOutput } from '../../strategy/model/types';
 import { GOLD, setDisplaySymbol } from '../../../shared/lib/instrument';
 import { readStoredTimezone, storeTimezone } from '../../../shared/lib/time';
 
@@ -48,6 +48,8 @@ interface MarketState {
   mmOutput: MmOutput | null;
   bkCandles: Candle[];
   bkOutput: BsOutput | null;
+  trfCandles: Candle[];
+  trfOutput: TrfOutput | null;
   timezone: string;
 
   setConnectionStatus: (status: ConnectionStatus) => void;
@@ -67,6 +69,7 @@ interface MarketState {
     biasSnr?: { candles: Candle[]; output: SnrOutput | null };
     monthMid?: { candles: Candle[]; output: MmOutput | null };
     bankSweep?: { candles: Candle[]; output: BsOutput | null };
+    trFibo?: { candles: Candle[]; output: TrfOutput | null };
   }) => void;
   applyUpdate: (payload: { output: EngineOutput; candles: Candle[] }) => void;
   applyLongTermUpdate: (payload: { output: LongTermOutput; candles: Candle[] }) => void;
@@ -79,6 +82,7 @@ interface MarketState {
   applyBsUpdate: (data: { output: SnrOutput; candles: Candle[] }) => void;
   applyMmUpdate: (data: { output: MmOutput; candles: Candle[] }) => void;
   applyBkUpdate: (data: { output: BsOutput; candles: Candle[] }) => void;
+  applyTrfUpdate: (data: { output: TrfOutput; candles: Candle[] }) => void;
 }
 
 /** Live engine state only. Trade history/statistics are backed by PostgreSQL — see entities/trade. */
@@ -93,7 +97,7 @@ export const useMarketStore = create<MarketState>((set, get) => ({
     }
     setDisplaySymbol(symbol);
     // The old pair's candles must not flash under the new pair's name while its snapshot is on the way.
-    set({ symbol, instrument: null, candles: [], output: null, longTermCandles: [], longTermOutput: null, fiboQmCandles: [], fiboQmOutput: null, fiboQmVariants: {}, srCandles: [], srOutput: null, zsCandles: [], zsOutput: null, tfCandles: [], tfOutput: null, kbCandles: [], kbOutput: null, nrCandles: [], nrOutput: null, bsCandles: [], bsOutput: null, mmCandles: [], mmOutput: null, bkCandles: [], bkOutput: null });
+    set({ symbol, instrument: null, candles: [], output: null, longTermCandles: [], longTermOutput: null, fiboQmCandles: [], fiboQmOutput: null, fiboQmVariants: {}, srCandles: [], srOutput: null, zsCandles: [], zsOutput: null, tfCandles: [], tfOutput: null, kbCandles: [], kbOutput: null, nrCandles: [], nrOutput: null, bsCandles: [], bsOutput: null, mmCandles: [], mmOutput: null, bkCandles: [], bkOutput: null, trfCandles: [], trfOutput: null });
   },
   instrument: null,
   connectionStatus: 'connecting',
@@ -120,6 +124,8 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   mmOutput: null,
   bkCandles: [],
   bkOutput: null,
+  trfCandles: [],
+  trfOutput: null,
   timezone: readStoredTimezone(),
 
   setConnectionStatus: (status) => set({ connectionStatus: status }),
@@ -127,8 +133,8 @@ export const useMarketStore = create<MarketState>((set, get) => ({
     storeTimezone(tz);
     set({ timezone: tz });
   },
-  applySnapshot: ({ instrument, candles, output, longTerm, fiboQm, srZone, zonaSham, trendFibo, kunlikBias, snr, biasSnr, monthMid, bankSweep }) =>
-    set({ instrument, candles, output, longTermCandles: longTerm?.candles ?? [], longTermOutput: longTerm?.output ?? null, fiboQmCandles: fiboQm?.candles ?? [], fiboQmOutput: fiboQm?.output ?? null, srCandles: srZone?.candles ?? [], srOutput: srZone?.output ?? null, zsCandles: zonaSham?.candles ?? [], zsOutput: zonaSham?.output ?? null, tfCandles: trendFibo?.candles ?? [], tfOutput: trendFibo?.output ?? null, kbCandles: kunlikBias?.candles ?? [], kbOutput: kunlikBias?.output ?? null, nrCandles: snr?.candles ?? [], nrOutput: snr?.output ?? null, bsCandles: biasSnr?.candles ?? [], bsOutput: biasSnr?.output ?? null, mmCandles: monthMid?.candles ?? [], mmOutput: monthMid?.output ?? null, bkCandles: bankSweep?.candles ?? [], bkOutput: bankSweep?.output ?? null }),
+  applySnapshot: ({ instrument, candles, output, longTerm, fiboQm, srZone, zonaSham, trendFibo, kunlikBias, snr, biasSnr, monthMid, bankSweep, trFibo }) =>
+    set({ instrument, candles, output, longTermCandles: longTerm?.candles ?? [], longTermOutput: longTerm?.output ?? null, fiboQmCandles: fiboQm?.candles ?? [], fiboQmOutput: fiboQm?.output ?? null, srCandles: srZone?.candles ?? [], srOutput: srZone?.output ?? null, zsCandles: zonaSham?.candles ?? [], zsOutput: zonaSham?.output ?? null, tfCandles: trendFibo?.candles ?? [], tfOutput: trendFibo?.output ?? null, kbCandles: kunlikBias?.candles ?? [], kbOutput: kunlikBias?.output ?? null, nrCandles: snr?.candles ?? [], nrOutput: snr?.output ?? null, bsCandles: biasSnr?.candles ?? [], bsOutput: biasSnr?.output ?? null, mmCandles: monthMid?.candles ?? [], mmOutput: monthMid?.output ?? null, bkCandles: bankSweep?.candles ?? [], bkOutput: bankSweep?.output ?? null, trfCandles: trFibo?.candles ?? [], trfOutput: trFibo?.output ?? null }),
   applyUpdate: ({ output, candles }) => set({ output, candles }),
   applyLongTermUpdate: ({ output, candles }) => set({ longTermOutput: output, longTermCandles: candles }),
   applyFiboQmUpdate: ({ output, candles, strategy }) =>
@@ -143,4 +149,5 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   applyBsUpdate: ({ output, candles }) => set({ bsOutput: output, bsCandles: candles }),
   applyMmUpdate: ({ output, candles }) => set({ mmOutput: output, mmCandles: candles }),
   applyBkUpdate: ({ output, candles }) => set({ bkOutput: output, bkCandles: candles }),
+  applyTrfUpdate: ({ output, candles }) => set({ trfOutput: output, trfCandles: candles }),
 }));

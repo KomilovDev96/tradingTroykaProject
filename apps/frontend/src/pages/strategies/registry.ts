@@ -2,6 +2,7 @@ import type { StrategyId } from '../../entities/strategy/model/types';
 import { AiAnalysisTab, AiEntriesTab, AiLongAnalysisTab, AiLongEntriesTab, FiboQmAnalysisTab, FiboQmEntriesTab, H1Analysis, H1Entries, TroykaAnalysis, TroykaEntries } from './tabs';
 import { MmAnalysisTab, MmEntriesTab } from './mmTabs';
 import { BkAnalysisTab, BkEntriesTab } from './bkTabs';
+import { TrfAnalysisTab, TrfEntriesTab } from './trfTabs';
 import { SrAnalysisTab, SrEntriesTab } from './srTabs';
 import { KbAnalysisTab, KbEntriesTab } from './kbTabs';
 import { BiasSnrAnalysisTab, BiasSnrEntriesTab, SnrAnalysisTab, SnrEntriesTab } from './snrTabs';
@@ -26,5 +27,6 @@ export const TABS: Record<StrategyId, { analysis: () => React.JSX.Element; entri
   SNR_KVAZIMODO: { analysis: SnrAnalysisTab, entries: SnrEntriesTab },
   MONTH_MID: { analysis: MmAnalysisTab, entries: MmEntriesTab },
   BANK_SWEEP: { analysis: BkAnalysisTab, entries: BkEntriesTab },
+  TR_FIBO: { analysis: TrfAnalysisTab, entries: TrfEntriesTab },
   BIAS_SNR: { analysis: BiasSnrAnalysisTab, entries: BiasSnrEntriesTab },
 };
