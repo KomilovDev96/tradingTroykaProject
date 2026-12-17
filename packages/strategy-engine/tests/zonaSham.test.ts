@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeZsPosition, createZonaShamState, detectDaySetup, detectScalpTouch, findZsTrend, findZsZones, shapeAt, stepZonaSham, ZS_DAY_MS as TF, zsAtr } from '../src/zonaSham';
+import { BUY_NAMES, SELL_NAMES, mirror, closeZsPosition, createZonaShamState, detectDaySetup, detectScalpTouch, findZsTrend, findZsZones, shapeAt, stepZonaSham, ZS_DAY_MS as TF, zsAtr } from '../src/zonaSham';
 import type { Candle } from '../src/types';
 
 const START = Date.UTC(2026, 0, 5);
@@ -78,6 +78,26 @@ describe('Zona + Sham: candles', () => {
     expect(shapeAt(piercing, 1)?.shape).toBe('PIERCING');
     const hammerCandle = at([[100, 105, 99, 104], [101, 101.5, 97, 101.4]]);
     expect(shapeAt(hammerCandle, 1)?.shape).toBe('HAMMER');
+  });
+  it('knows the tweezer bottom and top: same low (high), the second candle opens where the first closed', () => {
+    const bottom = at([[106, 110, 100, 102], [102.5, 107, 100.2, 106]]);
+    expect(shapeAt(bottom, 1)).toMatchObject({ shape: 'TWEEZER', span: 2 });
+    expect(BUY_NAMES.TWEEZER).toBe('TWEEZER_BOTTOM');
+    // The lows differ too much: two separate candles, not a tweezer.
+    expect(shapeAt(at([[106, 110, 100, 102], [102.5, 107, 98, 106]]), 1)?.shape).not.toBe('TWEEZER');
+    // Mirrored it is the tweezer top (a SELL).
+    expect(SELL_NAMES.TWEEZER).toBe('TWEEZER_TOP');
+    const top = at([[94, 100, 90, 98], [97.5, 99.8, 93, 94]]);
+    expect(shapeAt(mirror(top), 1)?.shape).toBe('TWEEZER');
+  });
+  it('knows three white soldiers and (mirrored) three black crows', () => {
+    const soldiers = at([[100, 105, 99.5, 104], [102, 107, 101.5, 106.5], [104.5, 109, 104, 108.8]]);
+    expect(shapeAt(soldiers, 2)).toMatchObject({ shape: 'SOLDIERS', span: 3 });
+    expect(SELL_NAMES.SOLDIERS).toBe('THREE_CROWS');
+    // The third candle does not close higher: no soldiers.
+    expect(shapeAt(at([[100, 105, 99.5, 104], [102, 107, 101.5, 106.5], [104.5, 109, 104, 106]]), 2)?.shape).not.toBe('SOLDIERS');
+    const crows = at([[108, 108.5, 103, 104], [106, 106.5, 101, 101.5], [103.5, 104, 98, 98.5]]);
+    expect(shapeAt(mirror(crows), 2)?.shape).toBe('SOLDIERS');
   });
 });
 

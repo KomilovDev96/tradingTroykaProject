@@ -58,7 +58,8 @@ export interface ZsZone {
 
 export type ZsPattern =
   | 'HAMMER' | 'INVERTED_HAMMER' | 'BULLISH_ENGULFING' | 'BULLISH_HARAMI' | 'PIERCING_LINE' | 'MORNING_DOJI_STAR'
-  | 'SHOOTING_STAR' | 'HANGING_MAN' | 'BEARISH_ENGULFING' | 'BEARISH_HARAMI' | 'DARK_CLOUD_COVER' | 'EVENING_DOJI_STAR';
+  | 'SHOOTING_STAR' | 'HANGING_MAN' | 'BEARISH_ENGULFING' | 'BEARISH_HARAMI' | 'DARK_CLOUD_COVER' | 'EVENING_DOJI_STAR'
+  | 'TWEEZER_BOTTOM' | 'TWEEZER_TOP' | 'THREE_SOLDIERS' | 'THREE_CROWS';
 
 export interface ZsSetup {
   variant: ZsVariant;
@@ -243,7 +244,7 @@ const upperShadow = (c: Candle) => c.high - Math.max(c.open, c.close);
 const lowerShadow = (c: Candle) => Math.min(c.open, c.close) - c.low;
 
 /** Shapes in BUY space. Mirrored they are the SELL ones: HAMMER → shooting star, INVERTED_HAMMER → hanging man, PIERCING → dark cloud cover. */
-export type Shape = 'HAMMER' | 'INVERTED_HAMMER' | 'ENGULFING' | 'HARAMI' | 'PIERCING' | 'DOJI_STAR';
+export type Shape = 'HAMMER' | 'INVERTED_HAMMER' | 'ENGULFING' | 'HARAMI' | 'PIERCING' | 'DOJI_STAR' | 'TWEEZER' | 'SOLDIERS';
 
 export function shapeAt(candles: Candle[], i: number): { shape: Shape; span: number } | null {
   const c = candles[i];
@@ -253,17 +254,22 @@ export function shapeAt(candles: Candle[], i: number): { shape: Shape; span: num
   const up = c.close > c.open;
   const prevDown = p.close < p.open;
   if (pp && pp.close < pp.open && body(pp) >= 0.5 * range(pp) && body(p) <= 0.1 * range(p) && up && c.close > (pp.open + pp.close) / 2) return { shape: 'DOJI_STAR', span: 3 };
+  // Three white soldiers: three rising candles with real bodies, each opening inside the previous body and closing higher (mirrored: three black crows).
+  if (pp && up && p.close > p.open && pp.close > pp.open && [c, p, pp].every((x) => body(x) >= 0.5 * range(x)) && c.close > p.close && p.close > pp.close && c.open >= p.open && c.open <= p.close && p.open >= pp.open && p.open <= pp.close) return { shape: 'SOLDIERS', span: 3 };
   if (prevDown && up && c.open <= p.close + 0.05 * body(p) && c.close >= p.open && body(c) > body(p)) return { shape: 'ENGULFING', span: 2 };
   // A big falling candle with a small one inside its body: the fall is losing its strength.
   if (prevDown && body(p) >= 0.5 * range(p) && c.close >= c.open && Math.max(c.open, c.close) <= p.open && Math.min(c.open, c.close) >= p.close && body(c) <= 0.6 * body(p)) return { shape: 'HARAMI', span: 2 };
   if (lowerShadow(c) >= 2 * body(c) && lowerShadow(c) >= 2 * upperShadow(c) && upperShadow(c) <= 0.25 * range(c)) return { shape: 'HAMMER', span: 1 };
   if (upperShadow(c) >= 2 * body(c) && upperShadow(c) >= 2 * lowerShadow(c) && lowerShadow(c) <= 0.25 * range(c)) return { shape: 'INVERTED_HAMMER', span: 1 };
   if (prevDown && body(p) >= 0.5 * range(p) && up && c.open <= p.close + 0.1 * body(p) && c.close > (p.open + p.close) / 2 && c.close < p.open) return { shape: 'PIERCING', span: 2 };
+  // Tweezer bottom: a falling candle, then a rising one with the same low and an open where the first closed; both have a real body.
+  // (The page gives no tolerance: the lows may differ by 10% of the larger range, the open by 25% of the larger body.)
+  if (prevDown && up && body(p) >= 0.3 * range(p) && body(c) >= 0.3 * range(c) && Math.abs(c.low - p.low) <= 0.1 * Math.max(range(p), range(c)) && Math.abs(c.open - p.close) <= 0.25 * Math.max(body(p), body(c)) && c.close > p.close) return { shape: 'TWEEZER', span: 2 };
   return null;
 }
 
-export const BUY_NAMES: Record<Shape, ZsPattern> = { HAMMER: 'HAMMER', INVERTED_HAMMER: 'INVERTED_HAMMER', ENGULFING: 'BULLISH_ENGULFING', HARAMI: 'BULLISH_HARAMI', PIERCING: 'PIERCING_LINE', DOJI_STAR: 'MORNING_DOJI_STAR' };
-export const SELL_NAMES: Record<Shape, ZsPattern> = { HAMMER: 'SHOOTING_STAR', INVERTED_HAMMER: 'HANGING_MAN', ENGULFING: 'BEARISH_ENGULFING', HARAMI: 'BEARISH_HARAMI', PIERCING: 'DARK_CLOUD_COVER', DOJI_STAR: 'EVENING_DOJI_STAR' };
+export const BUY_NAMES: Record<Shape, ZsPattern> = { HAMMER: 'HAMMER', INVERTED_HAMMER: 'INVERTED_HAMMER', ENGULFING: 'BULLISH_ENGULFING', HARAMI: 'BULLISH_HARAMI', PIERCING: 'PIERCING_LINE', DOJI_STAR: 'MORNING_DOJI_STAR', TWEEZER: 'TWEEZER_BOTTOM', SOLDIERS: 'THREE_SOLDIERS' };
+export const SELL_NAMES: Record<Shape, ZsPattern> = { HAMMER: 'SHOOTING_STAR', INVERTED_HAMMER: 'HANGING_MAN', ENGULFING: 'BEARISH_ENGULFING', HARAMI: 'BEARISH_HARAMI', PIERCING: 'DARK_CLOUD_COVER', DOJI_STAR: 'EVENING_DOJI_STAR', TWEEZER: 'TWEEZER_TOP', SOLDIERS: 'THREE_CROWS' };
 
 /** Where the price is, in BUY space: the zone it came down to, and the nearest zone above for the target. */
 const above = (zones: ZsZone[], price: number) => zones.filter((z) => z.bottom > price).sort((x, y) => x.bottom - y.bottom)[0] ?? null;

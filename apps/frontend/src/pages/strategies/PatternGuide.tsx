@@ -4,7 +4,7 @@ import { useT, type TranslationKey } from '../../shared/i18n';
 type K = { o: number; h: number; l: number; c: number };
 
 interface Guide {
-  shape: 'HAMMER' | 'INVERTED_HAMMER' | 'ENGULFING' | 'HARAMI' | 'PIERCING' | 'DOJI_STAR';
+  shape: 'HAMMER' | 'INVERTED_HAMMER' | 'ENGULFING' | 'HARAMI' | 'PIERCING' | 'DOJI_STAR' | 'TWEEZER' | 'SOLDIERS';
   buy: string;
   sell: string;
   candles: K[];
@@ -21,6 +21,8 @@ const GUIDES: Guide[] = [
   { shape: 'HARAMI', buy: 'BULLISH_HARAMI', sell: 'BEARISH_HARAMI', span: 2, candles: [red(40, 90, 36, 94), { o: 78, c: 66, h: 62, l: 82 }] },
   { shape: 'PIERCING', buy: 'PIERCING_LINE', sell: 'DARK_CLOUD_COVER', span: 2, candles: [red(44, 88, 40, 92), { o: 96, c: 64, h: 60, l: 98 }] },
   { shape: 'DOJI_STAR', buy: 'MORNING_DOJI_STAR', sell: 'EVENING_DOJI_STAR', span: 3, candles: [red(40, 84, 36, 88), { o: 92, c: 91, h: 86, l: 98 }, { o: 88, c: 56, h: 52, l: 90 }] },
+  { shape: 'TWEEZER', buy: 'TWEEZER_BOTTOM', sell: 'TWEEZER_TOP', span: 2, candles: [{ o: 60, c: 90, h: 40, l: 104 }, { o: 92, c: 60, h: 56, l: 104 }] },
+  { shape: 'SOLDIERS', buy: 'THREE_SOLDIERS', sell: 'THREE_CROWS', span: 3, candles: [{ o: 120, c: 98, h: 96, l: 124 }, { o: 108, c: 76, h: 72, l: 112 }, { o: 92, c: 52, h: 48, l: 96 }] },
 ];
 
 const flip = (y: number) => 150 - y;
