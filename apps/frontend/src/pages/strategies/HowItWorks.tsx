@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { StrategyId } from '../../entities/strategy/model/types';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { PatternGuide } from './PatternGuide';
+import { PatternCatalog } from './PatternCatalog';
 
 /** How many numbered texts each strategy has under its `how.<prefix>.*` keys (see ru.ts). */
 const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; take: number; none: number }> = {
@@ -234,7 +235,12 @@ export function HowItWorks({ strategy }: { strategy: StrategyId }) {
         )}
       </section>
 
-      {(strategy === 'ZONA_SHAM' || strategy === 'TREND_FIBO' || strategy === 'DIAPAZON_OB') && <PatternGuide />}
+      {(strategy === 'ZONA_SHAM' || strategy === 'TREND_FIBO' || strategy === 'DIAPAZON_OB') && (
+        <>
+          <PatternGuide />
+          <PatternCatalog />
+        </>
+      )}
 
       <section className="how-card">
         <h3 className="how-h">{t('how.none')}</h3>
