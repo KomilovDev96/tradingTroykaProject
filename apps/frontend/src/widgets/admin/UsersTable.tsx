@@ -1,8 +1,8 @@
 import { formatPhone } from '../../shared/lib/phone';
 import { DeleteOutlined } from '@ant-design/icons';
-import { Avatar, App, Button, Card, Grid, Input, Popconfirm, Select, Space, Table, Tag, Tooltip } from 'antd';
+import { Avatar, App, Button, Card, Grid, Input, Popconfirm, Select, Space, Switch, Table, Tag, Tooltip } from 'antd';
 import { useMemo, useState } from 'react';
-import { useDeleteUser, type AdminUser } from '../../entities/admin/api/admin';
+import { useDeleteUser, useUpdateUser, type AdminUser } from '../../entities/admin/api/admin';
 import { useMarketStore } from '../../entities/market/model/store';
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT } from '../../shared/i18n';
@@ -37,6 +37,7 @@ export function UsersTable({
   const { message } = App.useApp();
   const timezone = useMarketStore((s) => s.timezone);
   const remove = useDeleteUser();
+  const update = useUpdateUser();
   // A pinned actions column would cover most of the table on a phone.
   const screens = Grid.useBreakpoint();
   const pinActions = Boolean(screens.md);
@@ -147,6 +148,20 @@ export function UsersTable({
           {
             title: t('admin.colStatus'),
             render: (_, u) => (u.analysisPaused ? <Tag color="warning">{t('admin.statusPaused')}</Tag> : <Tag color="success">{t('admin.statusActive')}</Tag>),
+          },
+          {
+            title: <Tooltip title={t('admin.cheatSheetHint')}>{t('admin.colCheatSheet')}</Tooltip>,
+            render: (_, u) =>
+              u.role === 'SUPERADMIN' ? (
+                <Tag>{t('admin.cheatSheetAlways')}</Tag>
+              ) : (
+                <Switch
+                  size="small"
+                  checked={u.cheatSheet}
+                  loading={update.isPending && update.variables?.id === u.id}
+                  onChange={(checked) => update.mutate({ id: u.id, cheatSheet: checked }, { onError: (err) => message.error(err instanceof ApiError ? translateError(t, err.code, err.status) : String(err)) })}
+                />
+              ),
           },
           {
             title: t('admin.colRegistered'),

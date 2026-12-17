@@ -103,8 +103,8 @@ export function checkAvatar(raw: unknown): Field<string | null> {
 /** Admin "edit user": only the fields present are validated and changed; an empty password means "keep". */
 export function validateAccountUpdate(
   body: Record<string, unknown>,
-): { ok: true; value: Partial<AccountInput> & { analysisPaused?: boolean; avatar?: string | null } } | { ok: false; error: AuthErrorCode } {
-  const value: Partial<AccountInput> & { analysisPaused?: boolean; avatar?: string | null } = {};
+): { ok: true; value: Partial<AccountInput> & { analysisPaused?: boolean; cheatSheet?: boolean; avatar?: string | null } } | { ok: false; error: AuthErrorCode } {
+  const value: Partial<AccountInput> & { analysisPaused?: boolean; cheatSheet?: boolean; avatar?: string | null } = {};
   for (const [key, check] of [
     ['name', checkName],
     ['login', checkLogin],
@@ -122,6 +122,7 @@ export function validateAccountUpdate(
     value.password = password.value;
   }
   if (typeof body.analysisPaused === 'boolean') value.analysisPaused = body.analysisPaused;
+  if (typeof body.cheatSheet === 'boolean') value.cheatSheet = body.cheatSheet;
   if (body.avatar !== undefined) {
     const avatar = checkAvatar(body.avatar);
     if (!avatar.ok) return avatar;

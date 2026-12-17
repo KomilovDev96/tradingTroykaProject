@@ -12,6 +12,8 @@ export interface Account {
   role: 'USER' | 'SUPERADMIN';
   /** «Остановить анализ» is per account: while paused it gets no new positions. */
   analysisPaused: boolean;
+  /** The candle cheat sheet page is on for this account (the super admin sees it always). */
+  cheatSheet: boolean;
   /** Version of the terms this account accepted; anything but the current version means the consent screen. */
   termsVersion: string | null;
 }

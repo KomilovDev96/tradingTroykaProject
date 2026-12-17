@@ -13,6 +13,8 @@ export interface AccountDTO {
   phone: string | null;
   role: Role;
   analysisPaused: boolean;
+  /** The candle cheat sheet page is on for this account (the super admin sees it always). */
+  cheatSheet: boolean;
   /** Accepted terms version, null until the account agrees. */
   termsVersion: string | null;
   avatar: string | null;
@@ -23,7 +25,7 @@ export interface AdminAccountDTO extends AccountDTO {
   lastLoginAt: number | null;
 }
 
-const ACCOUNT_SELECT = { id: true, name: true, login: true, email: true, phone: true, role: true, analysisPaused: true, termsVersion: true, avatar: true } as const;
+const ACCOUNT_SELECT = { id: true, name: true, login: true, email: true, phone: true, role: true, analysisPaused: true, cheatSheet: true, termsVersion: true, avatar: true } as const;
 const ADMIN_ACCOUNT_SELECT = { ...ACCOUNT_SELECT, createdAt: true, lastLoginAt: true } as const;
 
 function hashToken(token: string): string {
@@ -206,7 +208,7 @@ export async function getAccount(id: string): Promise<AdminAccountDTO | null> {
 /** A password change also signs that account out everywhere. */
 export async function updateAccount(
   id: string,
-  data: { name?: string; login?: string; email?: string | null; phone?: string; passwordHash?: string; analysisPaused?: boolean },
+  data: { name?: string; login?: string; email?: string | null; phone?: string; passwordHash?: string; analysisPaused?: boolean; cheatSheet?: boolean },
 ): Promise<{ ok: true; account: AdminAccountDTO } | { ok: false; error: 'LOGIN_TAKEN' | 'EMAIL_TAKEN' | 'PHONE_TAKEN' | 'NOT_FOUND' }> {
   try {
     const row = await prisma.$transaction(async (tx) => {

@@ -36,6 +36,7 @@ function SiteLayout() {
     item('/trades', t('nav.trades')),
     item('/multi', t('nav.multi')),
     item('/analytics', t('nav.analytics')),
+    ...(isSuper || me.data?.cheatSheet ? [item('/cheatsheet', t('nav.cheatsheet'))] : []),
     item('/settings', t('nav.settings')),
   ];
   const navItems = isSuper

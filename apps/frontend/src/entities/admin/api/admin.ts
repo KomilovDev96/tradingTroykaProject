@@ -10,6 +10,7 @@ export interface AdminUser {
   phone: string | null;
   role: 'USER' | 'SUPERADMIN';
   analysisPaused: boolean;
+  cheatSheet: boolean;
   createdAt: number;
   lastLoginAt: number | null;
   stats: SummaryStats;
@@ -52,6 +53,7 @@ export interface UserInput {
   phone: string;
   password?: string;
   analysisPaused?: boolean;
+  cheatSheet?: boolean;
   avatar?: string | null;
 }
 
