@@ -61,13 +61,21 @@ export async function entryReasons(trade: TradeDTO): Promise<EntryReasons> {
     const zones = findZsZones(closed);
     const distance = (z: ZsZone) => (trade.entryPrice > z.top ? trade.entryPrice - z.top : trade.entryPrice < z.bottom ? z.bottom - trade.entryPrice : 0);
     const zone = [...zones].sort((a, b) => distance(a) - distance(b))[0] ?? null;
-    const day = trade.strategy === 'ZONA_SHAM' ? detectDaySetup(closed.filter((c) => c.time <= movementStartTime), zones) : null;
+    // A name is only given when the candle really was the reason: the same side as the trade (a hammer on a SELL would be a lie).
+    const dayFound = trade.strategy === 'ZONA_SHAM' ? detectDaySetup(closed.filter((c) => c.time <= movementStartTime), zones) : null;
+    const day = dayFound && dayFound.direction === trade.direction ? dayFound : null;
     // The signal candle may also have closed on 5 minutes (Zona + Sham scalp) or on 5 minutes / 4 hours (Trend + Fibo): look there for its name.
     let pattern = day?.pattern ?? null;
     if (!pattern) {
       try {
         const m5 = await closedBefore(symbol, 300, 120, confirmationTime);
-        if (trade.strategy === 'ZONA_SHAM') pattern = detectScalpCandle(m5, zones, zsAtr(closed))?.pattern ?? null;
+        if (trade.strategy === 'ZONA_SHAM') {
+          // The engine enters within a minute after the 5m candle closes; a later entry is a zone touch, with no candle behind it.
+          const last5 = m5.at(-1);
+          const fresh = last5 !== undefined && confirmationTime - (last5.time + 300_000) < 60_000;
+          const found = fresh ? detectScalpCandle(m5, zones, zsAtr(closed)) : null;
+          if (found && found.direction === trade.direction) pattern = found.pattern;
+        }
         else {
           pattern = tfSignal(m5, trade.direction)?.pattern ?? tfSignal(closed, trade.direction)?.pattern ?? null;
           if (!pattern) pattern = tfSignal(await closedBefore(symbol, 14400, 60, confirmationTime), trade.direction)?.pattern ?? null;

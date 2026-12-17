@@ -234,7 +234,7 @@ export function HowItWorks({ strategy }: { strategy: StrategyId }) {
         )}
       </section>
 
-      {(strategy === 'ZONA_SHAM' || strategy === 'TREND_FIBO') && <PatternGuide />}
+      {(strategy === 'ZONA_SHAM' || strategy === 'TREND_FIBO' || strategy === 'DIAPAZON_OB') && <PatternGuide />}
 
       <section className="how-card">
         <h3 className="how-h">{t('how.none')}</h3>
