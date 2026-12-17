@@ -18,38 +18,75 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   KUNLIK_BIAS: { prefix: 'how.kb', steps: 7, stop: 3, take: 3, none: 6 },
   SNR_KVAZIMODO: { prefix: 'how.sn', steps: 7, stop: 3, take: 3, none: 6 },
   BIAS_SNR: { prefix: 'how.bs', steps: 6, stop: 2, take: 2, none: 4 },
+  MONTH_MID: { prefix: 'how.mm', steps: 7, stop: 3, take: 3, none: 5 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>
   Array.from({ length: n }, (_, i) => `${prefix}.${part}${i + 1}` as TranslationKey);
 
-type LevelKind = 'entry' | 'stop' | 'tp' | 'moved';
+type LevelKind = 'entry' | 'stop' | 'tp' | 'moved' | 'zone' | 'fib';
 interface Level {
   y: number;
   kind: LevelKind;
   label: TranslationKey;
+  /** A zone has a height: it runs from `y` down to `y + band`. */
+  band?: number;
+  /** Where the label text goes when the default (next to the line) would collide with another label. */
+  ly?: number;
+}
+/** Drawing coordinates: a smaller y is a higher price. A candle is bullish when its close is above its open (c < o). */
+interface DCandle {
+  o: number;
+  c: number;
+  h?: number;
+  l?: number;
+  /** The signal candle: ringed and named. */
+  mark?: boolean;
+}
+interface DNote {
+  x: number;
+  y: number;
+  text: TranslationKey;
+}
+interface DLine {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  label: TranslationKey;
 }
 interface Diagram {
-  /** [open, close] in drawing coordinates (smaller y = higher price). */
-  candles: [number, number][];
-  /** Where price went after the entry, as an SVG polyline. */
+  candles: DCandle[];
+  /** Left edge of the first candle. */
+  x0?: number;
+  /** The move before the candles (a swing for Fibonacci), a thin dashed line. */
+  swing?: string;
+  /** Where price went after the entry, as an SVG polyline; its first point is the entry. */
   path: string;
   levels: Level[];
+  lines?: DLine[];
+  notes?: DNote[];
 }
 
-/** Illustrative geometry for a BUY example. Not real prices: the scale is arbitrary. */
+const CANDLE_STEP = 24;
+const wickTop = (c: DCandle) => c.h ?? Math.min(c.o, c.c) - 5;
+const wickBottom = (c: DCandle) => c.l ?? Math.max(c.o, c.c) + 5;
+
+/** Illustrative geometry for a BUY example. Not real prices: the scale is arbitrary, but the logic of each strategy is drawn as it works. */
 const DIAGRAMS: Record<StrategyId, Diagram> = {
+  // Three rising 5-minute candles; the stop at the open of the first one; the trailing stop later pulls it above the entry.
   TROYKA: {
-    candles: [[170, 152], [152, 134], [134, 116]],
+    candles: [{ o: 170, c: 152 }, { o: 152, c: 134 }, { o: 134, c: 116 }],
     path: '96,116 118,102 136,108 164,86 190,92 222,70',
     levels: [
       { y: 98, kind: 'moved', label: 'how.d.stopMoved' },
       { y: 116, kind: 'entry', label: 'how.d.entry' },
       { y: 170, kind: 'stop', label: 'how.d.stop' },
     ],
+    notes: [{ x: 24, y: 184, text: 'how.d.three' }],
   },
   TROYKA_H1: {
-    candles: [[172, 156], [156, 143], [143, 130]],
+    candles: [{ o: 172, c: 156 }, { o: 156, c: 143 }, { o: 143, c: 130 }],
     path: '96,130 118,118 134,124 156,106 172,110 190,94 206,60 222,24',
     levels: [
       { y: 24, kind: 'tp', label: 'how.d.tp3' },
@@ -60,6 +97,7 @@ const DIAGRAMS: Record<StrategyId, Diagram> = {
       { y: 130, kind: 'entry', label: 'how.d.entry' },
       { y: 176, kind: 'stop', label: 'how.d.stop' },
     ],
+    notes: [{ x: 24, y: 188, text: 'how.d.three' }],
   },
   AI: {
     candles: [],
@@ -82,9 +120,9 @@ const DIAGRAMS: Record<StrategyId, Diagram> = {
       { y: 150, kind: 'stop', label: 'how.d.stop' },
     ],
   },
-  // BUY geometry: downtrend, one candle's shadow breaks the last swing high, entries on the retrace, then 1.618 / 2.618.
+  // Downtrend, one candle's shadow breaks the last swing high, entries on the retrace, then 1.618 / 2.618.
   FIBO_QM: {
-    candles: [[110, 134], [134, 150], [140, 104]],
+    candles: [{ o: 110, c: 134 }, { o: 134, c: 150 }, { o: 140, c: 104 }],
     path: '96,90 118,112 140,98 158,90 190,56 222,18',
     levels: [
       { y: 18, kind: 'tp', label: 'how.d.prognoz' },
@@ -95,107 +133,191 @@ const DIAGRAMS: Record<StrategyId, Diagram> = {
       { y: 156, kind: 'stop', label: 'how.d.level0' },
     ],
   },
-  // BUY geometry: price falls into support, a hammer forms there, the target is the resistance above.
+  // Price falls into the support zone, a hammer (long lower shadow) forms in it, the entry is its close, the stop under the zone, the target the resistance.
   SR_ZONE: {
-    candles: [[84, 104], [104, 122], [126, 118]],
-    path: '72,118 96,104 112,110 140,82 160,88 196,56 222,40',
-    levels: [
-      { y: 40, kind: 'tp', label: 'how.d.resistance' },
-      { y: 118, kind: 'entry', label: 'how.d.entry' },
-      { y: 134, kind: 'moved', label: 'how.d.support' },
-      { y: 158, kind: 'stop', label: 'how.d.stop' },
-    ],
-  },
-  // BUY geometry: a candle signal at the support, the stop at its low, the target at the resistance above.
-  ZONA_SHAM: {
-    candles: [[84, 104], [104, 122], [126, 118]],
-    path: '72,118 96,104 112,110 140,82 160,88 196,56 222,40',
-    levels: [
-      { y: 40, kind: 'tp', label: 'how.d.resistance' },
-      { y: 118, kind: 'entry', label: 'how.d.entry' },
-      { y: 134, kind: 'moved', label: 'how.d.support' },
-      { y: 158, kind: 'stop', label: 'how.d.stop' },
-    ],
-  },
-  // BUY geometry: a pull-back to the Fibonacci 0.5–0.618 after a new maximum, the stop under the signal candle, the target at the resistance.
-  TREND_FIBO: {
-    candles: [[84, 108], [108, 124], [128, 120]],
-    path: '72,150 100,100 120,120 150,70 176,96 200,60 224,44',
+    candles: [{ o: 84, c: 104 }, { o: 104, c: 120 }, { o: 124, c: 116, h: 113, l: 142, mark: true }],
+    path: '90,116 112,104 130,110 158,84 184,90 222,44',
     levels: [
       { y: 44, kind: 'tp', label: 'how.d.resistance' },
-      { y: 110, kind: 'entry', label: 'how.d.entry' },
-      { y: 134, kind: 'moved', label: 'how.d.support' },
-      { y: 158, kind: 'stop', label: 'how.d.stop' },
+      { y: 116, kind: 'entry', label: 'how.d.entry' },
+      { y: 128, kind: 'zone', band: 14, label: 'how.d.support', ly: 140 },
+      { y: 160, kind: 'stop', label: 'how.d.stop' },
     ],
   },
-  // BUY geometry: a shadow under the previous low, a rise over the equilibrium, a pull-back to the POI, the stop under it, the target at the previous high.
+  // An uptrend: the pull-back reaches the support zone and the trend line at once, a bullish engulfing closes there, the entry is the next candle.
+  ZONA_SHAM: {
+    candles: [{ o: 92, c: 106 }, { o: 106, c: 118 }, { o: 122, c: 96, h: 92, l: 128, mark: true }],
+    path: '90,96 112,86 130,92 160,70 190,76 222,44',
+    levels: [
+      { y: 44, kind: 'tp', label: 'how.d.resistance' },
+      { y: 96, kind: 'entry', label: 'how.d.entry' },
+      { y: 120, kind: 'zone', band: 16, label: 'how.d.support', ly: 134 },
+      { y: 150, kind: 'stop', label: 'how.d.stop' },
+    ],
+    lines: [{ x1: 6, y1: 150, x2: 226, y2: 96, label: 'how.d.trend' }],
+  },
+  // A swing up makes a new maximum (Fibonacci 0), the pull-back reaches 0.5–0.618, a hammer closes there, the stop under it, the target Fibonacci 0.
+  TREND_FIBO: {
+    x0: 92,
+    swing: '6,150 22,132 30,138 50,92 60,98 80,30',
+    candles: [{ o: 44, c: 70 }, { o: 70, c: 94 }, { o: 104, c: 98, h: 94, l: 114, mark: true }],
+    path: '158,98 176,88 192,92 208,60 224,30',
+    levels: [
+      { y: 30, kind: 'tp', label: 'how.d.fib0' },
+      { y: 90, kind: 'zone', band: 14, label: 'how.d.golden', ly: 90 },
+      { y: 98, kind: 'entry', label: 'how.d.entry', ly: 106 },
+      { y: 122, kind: 'stop', label: 'how.d.stop' },
+      { y: 150, kind: 'fib', label: 'how.d.fib1' },
+    ],
+  },
+  // The day's bias is up (the shadow swept yesterday's low, price went over the equilibrium); a falling series reaches the POI, a bullish candle leaves it.
   KUNLIK_BIAS: {
-    candles: [[142, 156], [150, 138], [140, 126]],
-    path: '72,100 96,132 112,158 140,96 170,70 196,112 214,140 232,60',
+    candles: [{ o: 108, c: 122 }, { o: 122, c: 136 }, { o: 144, c: 126, h: 122, l: 150, mark: true }],
+    path: '90,126 110,114 128,120 160,96 190,70 222,44',
     levels: [
-      { y: 52, kind: 'tp', label: 'how.d.resistance' },
-      { y: 138, kind: 'entry', label: 'how.d.entry' },
-      { y: 168, kind: 'stop', label: 'how.d.stop' },
+      { y: 44, kind: 'tp', label: 'how.d.prevHigh' },
+      { y: 94, kind: 'moved', label: 'how.d.eq' },
+      { y: 126, kind: 'entry', label: 'how.d.entry' },
+      { y: 140, kind: 'zone', band: 12, label: 'how.d.poi', ly: 148 },
+      { y: 166, kind: 'stop', label: 'how.d.stop' },
     ],
+    notes: [{ x: 6, y: 16, text: 'how.d.biasBuy' }],
   },
-  // BUY geometry: a sweep under a fresh support, a quick return, a pull-back to the middle of the order block, the stop under the sweep, the target at the nearest liquidity.
+  // A fresh support is swept by a shadow and price closes back over it; it returns to the middle of the order block and a bullish candle closes over it.
   SNR_KVAZIMODO: {
-    candles: [[130, 150], [150, 136], [140, 124]],
-    path: '72,60 100,92 130,150 150,126 176,140 204,96 232,52',
+    candles: [{ o: 102, c: 114 }, { o: 122, c: 112, h: 108, l: 150 }, { o: 110, c: 116, h: 106, l: 118 }, { o: 114, c: 92, h: 90, l: 116, mark: true }],
+    path: '114,92 130,80 148,86 176,66 200,72 222,44',
     levels: [
-      { y: 52, kind: 'tp', label: 'how.d.resistance' },
-      { y: 138, kind: 'entry', label: 'how.d.entry' },
-      { y: 122, kind: 'moved', label: 'how.d.support' },
-      { y: 164, kind: 'stop', label: 'how.d.stop' },
+      { y: 44, kind: 'tp', label: 'how.d.liquidity' },
+      { y: 92, kind: 'entry', label: 'how.d.entry' },
+      { y: 100, kind: 'zone', band: 16, label: 'how.d.ob', ly: 106 },
+      { y: 108, kind: 'fib', label: 'how.d.ob50', ly: 118 },
+      { y: 126, kind: 'moved', label: 'how.d.snrLevel', ly: 130 },
+      { y: 160, kind: 'stop', label: 'how.d.stop' },
     ],
+    notes: [{ x: 56, y: 156, text: 'how.d.sweep' }],
   },
   BIAS_SNR: {
-    candles: [[130, 150], [150, 136], [140, 124]],
-    path: '72,60 100,92 130,150 150,126 176,140 204,96 232,52',
+    candles: [{ o: 102, c: 114 }, { o: 122, c: 112, h: 108, l: 150 }, { o: 110, c: 116, h: 106, l: 118 }, { o: 114, c: 92, h: 90, l: 116, mark: true }],
+    path: '114,92 130,80 148,86 176,66 200,72 222,44',
     levels: [
-      { y: 52, kind: 'tp', label: 'how.d.resistance' },
-      { y: 138, kind: 'entry', label: 'how.d.entry' },
-      { y: 122, kind: 'moved', label: 'how.d.support' },
-      { y: 164, kind: 'stop', label: 'how.d.stop' },
+      { y: 44, kind: 'tp', label: 'how.d.liquidity' },
+      { y: 92, kind: 'entry', label: 'how.d.entry' },
+      { y: 100, kind: 'zone', band: 16, label: 'how.d.ob', ly: 106 },
+      { y: 108, kind: 'fib', label: 'how.d.ob50', ly: 118 },
+      { y: 126, kind: 'moved', label: 'how.d.snrLevel', ly: 130 },
+      { y: 160, kind: 'stop', label: 'how.d.stop' },
     ],
+    notes: [{ x: 56, y: 156, text: 'how.d.sweep' }, { x: 6, y: 16, text: 'how.d.biasBuy' }],
+  },
+  // Three bullish hourly candles at the zones /2 and /4; the stop under the first candle; at +10 the stop goes to the entry; the target is the upper demand level.
+  MONTH_MID: {
+    candles: [{ o: 152, c: 136 }, { o: 136, c: 120 }, { o: 120, c: 104 }],
+    path: '90,104 112,92 130,98 160,70 190,76 222,30',
+    levels: [
+      { y: 30, kind: 'tp', label: 'how.d.demandUp' },
+      { y: 92, kind: 'moved', label: 'how.d.trail10', ly: 88 },
+      { y: 104, kind: 'entry', label: 'how.d.entry', ly: 100 },
+      { y: 114, kind: 'fib', label: 'mm.zone.QUARTER', ly: 114 },
+      { y: 124, kind: 'fib', label: 'mm.zone.HALF', ly: 128 },
+      { y: 157, kind: 'stop', label: 'how.d.firstCandle' },
+      { y: 178, kind: 'moved', label: 'how.d.demandDown' },
+    ],
+    notes: [{ x: 24, y: 170, text: 'how.d.three' }],
   },
 };
 
-/** Fibo QM trades both ways: its sell example is the buy one turned upside down. */
-function upsideDown(d: (typeof DIAGRAMS)[StrategyId]): (typeof DIAGRAMS)[StrategyId] {
-  const flip = (y: number) => 174 - y;
+/** What the labels turn into in the mirrored (SELL) picture. */
+const MIRROR: Partial<Record<TranslationKey, TranslationKey>> = {
+  'how.d.oldHigh': 'how.d.oldLow',
+  'how.d.support': 'how.d.resistance',
+  'how.d.resistance': 'how.d.support',
+  'how.d.snrLevel': 'how.d.snrLevelSell',
+  'how.d.biasBuy': 'how.d.biasSell',
+  'how.d.prevHigh': 'how.d.prevLow',
+  'how.d.firstCandle': 'how.d.firstCandleTop',
+  'how.d.demandUp': 'how.d.demandDown',
+  'how.d.demandDown': 'how.d.demandUp',
+};
+
+/** The sell example is the buy one turned upside down (the colours of the candles turn with it). */
+function upsideDown(d: Diagram): Diagram {
+  const ys = [
+    ...d.candles.flatMap((c) => [wickTop(c), wickBottom(c)]),
+    ...d.levels.flatMap((l) => [l.y, l.y + (l.band ?? 0)]),
+    ...d.path.split(' ').map((p) => Number(p.split(',')[1])),
+  ];
+  const mid = Math.min(...ys) + Math.max(...ys);
+  const flip = (y: number) => mid - y;
+  const flipPoints = (points: string) =>
+    points
+      .split(' ')
+      .map((p) => p.split(','))
+      .map(([x, y]) => `${x},${flip(Number(y))}`)
+      .join(' ');
+  const turn = (label: TranslationKey) => MIRROR[label] ?? label;
   return {
-    candles: d.candles.map(([o, c]) => [flip(o), flip(c)] as (typeof d.candles)[number]),
-    path: d.path.split(' ').map((p) => p.split(',')).map(([x, y]) => `${x},${flip(Number(y))}`).join(' '),
-    levels: d.levels.map((l) => ({ ...l, y: flip(l.y), label: l.label === 'how.d.oldHigh' ? 'how.d.oldLow' : l.label === 'how.d.support' ? 'how.d.resistance' : l.label === 'how.d.resistance' ? 'how.d.support' : l.label })),
+    ...d,
+    candles: d.candles.map((c) => ({ ...c, o: flip(c.o), c: flip(c.c), h: flip(wickBottom(c)), l: flip(wickTop(c)) })),
+    swing: d.swing ? flipPoints(d.swing) : undefined,
+    path: flipPoints(d.path),
+    // A label is mirrored with its line: its baseline sits 3.5 below the middle of the text, so it moves 7 down after the flip.
+    levels: d.levels.map((l) => ({ ...l, y: l.band ? flip(l.y + l.band) : flip(l.y), label: turn(l.label), ly: l.ly === undefined ? undefined : flip(l.ly) + 7 })),
+    lines: d.lines?.map((l) => ({ ...l, y1: flip(l.y1), y2: flip(l.y2), label: turn(l.label) })),
+    notes: d.notes?.map((n) => ({ ...n, y: Math.min(186, Math.max(12, flip(n.y))), text: turn(n.text) })),
   };
 }
 
-function ExampleDiagram({ strategy, side }: { strategy: StrategyId; side?: 'BUY' | 'SELL' }) {
+export function ExampleDiagram({ strategy, side }: { strategy: StrategyId; side?: 'BUY' | 'SELL' }) {
   const t = useT();
   const d = side === 'SELL' ? upsideDown(DIAGRAMS[strategy]) : DIAGRAMS[strategy];
   const [startX, startY] = d.path.split(' ')[0].split(',');
+  const x0 = d.x0 ?? 24;
+  const ring = d.candles.find((c) => c.mark);
+  const ringIndex = d.candles.findIndex((c) => c.mark);
   return (
     <figure className="how-figure">
-      <svg viewBox="0 0 320 190" role="img" aria-label={t('how.d.aria')} className="how-svg" preserveAspectRatio="xMidYMid meet">
+      <svg viewBox="0 0 364 190" role="img" aria-label={t('how.d.aria')} className="how-svg" preserveAspectRatio="xMidYMid meet">
         {d.levels.map((l) => (
           <g key={l.label} className={`how-level how-level--${l.kind}`}>
-            <line x1={6} x2={226} y1={l.y} y2={l.y} />
-            <text x={232} y={l.y + 3.5}>
+            {l.band ? <rect x={6} y={l.y} width={220} height={l.band} /> : <line x1={6} x2={226} y1={l.y} y2={l.y} />}
+            <text x={232} y={l.ly ?? l.y + 3.5}>
               {t(l.label)}
             </text>
           </g>
         ))}
-        {d.candles.map(([o, c], i) => {
-          const x = 24 + i * 24;
-          const top = Math.min(o, c);
+        {d.lines?.map((l) => (
+          <g key={l.label} className="how-trend">
+            <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />
+            <text className="how-trend-label" x={l.x2 - 2} y={l.y2 + (l.y2 < l.y1 ? -6 : 12)} textAnchor="end">
+              {t(l.label)}
+            </text>
+          </g>
+        ))}
+        {d.swing && <polyline className="how-swing" points={d.swing} />}
+        {d.candles.map((c, i) => {
+          const x = x0 + i * CANDLE_STEP;
+          const top = Math.min(c.o, c.c);
           return (
-            <g key={i} className="how-candle">
-              <line x1={x + 6} x2={x + 6} y1={top - 6} y2={Math.max(o, c) + 6} />
-              <rect x={x} y={top} width={12} height={Math.abs(o - c)} rx={2} />
+            <g key={i} className={`how-candle ${c.c < c.o ? 'how-candle--up' : 'how-candle--down'}`}>
+              <line x1={x + 6} x2={x + 6} y1={wickTop(c)} y2={wickBottom(c)} />
+              <rect x={x} y={top} width={12} height={Math.max(2, Math.abs(c.o - c.c))} rx={2} />
             </g>
           );
         })}
+        {ring && (
+          <g className="how-ring">
+            <rect x={x0 + ringIndex * CANDLE_STEP - 4} y={wickTop(ring) - 4} width={20} height={wickBottom(ring) - wickTop(ring) + 8} rx={4} />
+            <text x={x0 + ringIndex * CANDLE_STEP + 6} y={wickTop(ring) - 8 < 12 ? wickBottom(ring) + 16 : wickTop(ring) - 8} textAnchor="middle">
+              {t('how.d.signal')}
+            </text>
+          </g>
+        )}
+        {d.notes?.map((n) => (
+          <text key={n.text} className="how-note" x={n.x} y={n.y}>
+            {t(n.text)}
+          </text>
+        ))}
         <polyline className="how-path" points={d.path} />
         <circle className="how-dot" cx={startX} cy={startY} r={4} />
       </svg>
@@ -248,7 +370,7 @@ export function HowItWorks({ strategy }: { strategy: StrategyId }) {
 
       <section className="how-card">
         <h3 className="how-h">{t('how.example')}</h3>
-        {strategy === 'FIBO_QM' || strategy === 'SR_ZONE' || strategy === 'ZONA_SHAM' || strategy === 'TREND_FIBO' || strategy === 'KUNLIK_BIAS' || strategy === 'SNR_KVAZIMODO' || strategy === 'BIAS_SNR' ? (
+        {strategy !== 'AI' && strategy !== 'AI_LONG' ? (
           <>
             <ExampleDiagram strategy={strategy} side="BUY" />
             <ExampleDiagram strategy={strategy} side="SELL" />

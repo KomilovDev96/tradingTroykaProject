@@ -16,11 +16,14 @@ const MAX_CANDLES = 500;
 export class CandleStore {
   private candles: Candle[] = [];
 
-  constructor(private readonly bucketMs = 5 * 60 * 1000) {}
+  constructor(
+    private readonly bucketMs = 5 * 60 * 1000,
+    private readonly maxCandles = MAX_CANDLES,
+  ) {}
 
   private trim() {
-    if (this.candles.length > MAX_CANDLES) {
-      this.candles = this.candles.slice(this.candles.length - MAX_CANDLES);
+    if (this.candles.length > this.maxCandles) {
+      this.candles = this.candles.slice(this.candles.length - this.maxCandles);
     }
   }
 

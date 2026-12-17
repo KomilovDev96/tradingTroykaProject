@@ -8,3 +8,4 @@ export * from './trendFibo';
 export * from './kunlikBias';
 export * from './snrKvazimodo';
 export * from './book';
+export * from './monthMid';

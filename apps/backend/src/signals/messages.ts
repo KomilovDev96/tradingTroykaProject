@@ -41,6 +41,7 @@ const STRATEGY: Record<string, Record<Language, string>> = {
   KUNLIK_BIAS: { uz: 'Kunlik bias', ru: 'Дневной биас' },
   SNR_KVAZIMODO: { uz: 'SNR-Kvazimodo', ru: 'SNR-Квазимодо' },
   BIAS_SNR: { uz: 'Bias-SNR', ru: 'Биас + SNR' },
+  MONTH_MID: { uz: "Oylik o'rta", ru: 'Месячная середина' },
   AI: { uz: 'AI-strategiya', ru: 'ИИ-стратегия' },
   AI_LONG: { uz: 'AI uzoq muddat', ru: 'ИИ долгосрок' },
 };

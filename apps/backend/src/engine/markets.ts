@@ -1,7 +1,7 @@
 import { getOpenTrades, type TradeDTO } from '../db/tradeRepository';
 import type { Instrument } from '../instruments/catalog';
 import { fetchCandles, streamPrices } from '../marketdata/derivClient';
-import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY } from '../strategies';
+import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY } from '../strategies';
 import { FiboQmRunner } from './fiboQmRunner';
 import { LongTermRunner } from './longTermRunner';
 import { EngineRunner } from './runner';
@@ -9,6 +9,7 @@ import { SrZoneRunner } from './srZoneRunner';
 import { TrendFiboRunner } from './trendFiboRunner';
 import { KunlikBiasRunner } from './kunlikBiasRunner';
 import { SnrRunner } from './snrRunner';
+import { MM_CANDLE_CAPACITY, MonthMidRunner } from './monthMidRunner';
 import { ZonaShamRunner } from './zonaShamRunner';
 
 const GRANULARITY_SECONDS = 300; // 5 minutes
@@ -38,6 +39,9 @@ const KB_D1_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 const SNR_H1_HISTORY_COUNT = 120;
 const SNR_H4_HISTORY_COUNT = 60;
 const SNR_H4_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
+/** Month Mid: the 1-hour candles of the whole month so far (weekends included, Deriv counts calendar hours), asked again every 10 minutes. */
+const MM_H1_HISTORY_COUNT = Math.min(MM_CANDLE_CAPACITY, 1000);
+const MM_H1_RECONCILE_INTERVAL_MS = 10 * 60 * 1000;
 const DAY_SECONDS = 86400;
 /** Deriv counts calendar days/hours (weekends included): ~11 trading days of H1, 16 days → ≥8 completed daily bars. */
 const H1_HISTORY_COUNT = 400;
@@ -62,6 +66,7 @@ export interface Market {
   kunlikBiasRunner: KunlikBiasRunner;
   snrRunner: SnrRunner;
   biasSnrRunner: SnrRunner;
+  monthMidRunner: MonthMidRunner;
   /** Positions that were still open when the market started (restored from Postgres). */
   restored: TradeDTO[];
   /** Wall-clock time of the last price tick (null until the first one). Tells an open market from a closed one. */
@@ -295,6 +300,21 @@ export class MarketRegistry {
     const biasSnrRunner = makeSnr(BIAS_SNR_STRATEGY, 'update-bias-snr');
     let snrHistoryLoaded = !!snrM15 && !!snrH1 && !!snrH4 && !!snrD1;
 
+    // «Month Mid»: only the 1-hour candles of the month so far; asked again until they arrive.
+    const monthMidRunner: MonthMidRunner = new MonthMidRunner({ userId, symbol, strategy: MONTH_MID_STRATEGY, timeframe: '1h', unit }, (output) => {
+      hub()?.broadcastFor(symbol, { type: 'update-month-mid', symbol, output, candles: monthMidRunner.chartCandles() });
+      if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+    });
+    let mmHistoryLoaded = false;
+    const mmH1 = await fetchCandles(symbol, H1_SECONDS, MM_H1_HISTORY_COUNT).catch((err) => {
+      console.error(`${tag} Month Mid 1h history load failed (will retry):`, err instanceof Error ? err.message : err);
+      return null;
+    });
+    if (mmH1) {
+      monthMidRunner.candleStore.seedFromHistory(mmH1);
+      mmHistoryLoaded = true;
+    }
+
     // Section 46: restore open positions across restarts from Postgres, not memory.
     // Only positions someone actually holds (legacy rows without an account are closed by migration).
     const restored: TradeDTO[] = [];
@@ -324,6 +344,7 @@ export class MarketRegistry {
     await restore(ZONA_SHAM_STRATEGY, (t) => zonaShamRunner.hydrateFromOpenTrade(t));
     await restore(TREND_FIBO_STRATEGY, (t) => trendFiboRunner.hydrateFromOpenTrade(t));
     await restore(KUNLIK_BIAS_STRATEGY, (t) => kunlikBiasRunner.hydrateFromOpenTrade(t));
+    await restoreAll(MONTH_MID_STRATEGY, (t) => monthMidRunner.hydrateFromOpenTrade(t));
     await restore(SNR_KVAZIMODO_STRATEGY, (t) => snrRunner.hydrateFromOpenTrade(t));
     await restore(BIAS_SNR_STRATEGY, (t) => biasSnrRunner.hydrateFromOpenTrade(t));
 
@@ -422,6 +443,17 @@ export class MarketRegistry {
       }, SNR_H4_REFRESH_INTERVAL_MS),
       setInterval(async () => {
         try {
+          // Until the month's candles have arrived the whole history is asked for; afterwards only the last few.
+          if (!mmHistoryLoaded) {
+            monthMidRunner.candleStore.seedFromHistory(await fetchCandles(symbol, H1_SECONDS, MM_H1_HISTORY_COUNT));
+            mmHistoryLoaded = true;
+          } else monthMidRunner.candleStore.reconcile(await fetchCandles(symbol, H1_SECONDS, 6));
+        } catch (err) {
+          console.error(`${tag} Month Mid candle reconciliation failed:`, err);
+        }
+      }, MM_H1_RECONCILE_INTERVAL_MS),
+      setInterval(async () => {
+        try {
           kunlikBiasRunner.candleStore.reconcile(await fetchCandles(symbol, M15_SECONDS, kbHistoryLoaded ? 8 : M15_HISTORY_COUNT));
           if (!kbHistoryLoaded || kunlikBiasRunner.getH1Candles().length === 0) kunlikBiasRunner.setH1Candles(await fetchCandles(symbol, H1_SECONDS, KB_H1_HISTORY_COUNT));
           if (!kbHistoryLoaded || kunlikBiasRunner.getD1Candles().length === 0) kunlikBiasRunner.setD1Candles(await fetchCandles(symbol, DAY_SECONDS, KB_D1_HISTORY_COUNT));
@@ -466,6 +498,7 @@ export class MarketRegistry {
         void kunlikBiasRunner.tick(tick.price, tick.time);
         void snrRunner.tick(tick.price, tick.time);
         void biasSnrRunner.tick(tick.price, tick.time);
+        void monthMidRunner.tick(tick.price, tick.time);
         for (const listener of this.tickListeners.get(symbol) ?? []) listener(tick.price, tick.time);
       },
       (err) => console.error(`${tag} Price stream error (will retry):`, err.message),
@@ -482,6 +515,7 @@ export class MarketRegistry {
       kunlikBiasRunner,
       snrRunner,
       biasSnrRunner,
+      monthMidRunner,
       restored,
       lastTickAt: Date.now(),
       stop: () => {

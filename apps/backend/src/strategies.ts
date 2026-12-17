@@ -21,12 +21,14 @@ export const KUNLIK_BIAS_STRATEGY = 'KUNLIK_BIAS';
 /** «SNR-Kvazimodo» (fresh level + liquidity sweep + order block) and the combined «Bias-SNR» (daily bias + SNR) by the anonymous author; one shared module. */
 export const SNR_KVAZIMODO_STRATEGY = 'SNR_KVAZIMODO';
 export const BIAS_SNR_STRATEGY = 'BIAS_SNR';
+/** «Month Mid» (monthly range: two midpoint zones + demand levels, H1 three-candle entry, trailing stop) by the Troika team; a separate module. */
+export const MONTH_MID_STRATEGY = 'MONTH_MID';
 
 export function parseStrategy(value: unknown): string | undefined {
-  return value === SCALPING_STRATEGY || value === LONG_TERM_STRATEGY || value === AI_STRATEGY || value === AI_LONG_STRATEGY || value === FIBO_QM_STRATEGY || value === SR_ZONE_STRATEGY || value === ZONA_SHAM_STRATEGY || value === TREND_FIBO_STRATEGY || value === KUNLIK_BIAS_STRATEGY || value === SNR_KVAZIMODO_STRATEGY || value === BIAS_SNR_STRATEGY ? value : undefined;
+  return value === SCALPING_STRATEGY || value === LONG_TERM_STRATEGY || value === AI_STRATEGY || value === AI_LONG_STRATEGY || value === FIBO_QM_STRATEGY || value === SR_ZONE_STRATEGY || value === ZONA_SHAM_STRATEGY || value === TREND_FIBO_STRATEGY || value === KUNLIK_BIAS_STRATEGY || value === SNR_KVAZIMODO_STRATEGY || value === BIAS_SNR_STRATEGY || value === MONTH_MID_STRATEGY ? value : undefined;
 }
 
-export const ALL_STRATEGIES = [SCALPING_STRATEGY, LONG_TERM_STRATEGY, AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY, TREND_FIBO_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY];
+export const ALL_STRATEGIES = [SCALPING_STRATEGY, LONG_TERM_STRATEGY, AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY, TREND_FIBO_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY];
 
 /**
  * `strategies=A,B` (comma list; unknown ids make the whole value invalid → `null`). Without it the

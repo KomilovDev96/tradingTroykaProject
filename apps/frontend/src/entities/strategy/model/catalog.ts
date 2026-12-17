@@ -133,6 +133,15 @@ export const CATALOG: CatalogStrategy[] = [
     adminOnly: false,
     whenKeys: ['strat.e.bs.when1', 'strat.e.bs.when2', 'strat.e.bs.when3'],
   },
+  {
+    id: 'MONTH_MID',
+    authorId: 'team',
+    nameKey: 'strategyName.monthMid',
+    descKey: 'strat.mm.desc',
+    tagKey: 'strat.tag.monthMid',
+    adminOnly: false,
+    whenKeys: ['strat.e.mm.when1', 'strat.e.mm.when2', 'strat.e.mm.when3'],
+  },
 ];
 
 export const findAuthor = (id: string) => AUTHORS.find((a) => a.id === id);

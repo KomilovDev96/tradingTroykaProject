@@ -1227,8 +1227,21 @@ html, body {
 .how-level--tp text { fill: var(--pos); }
 .how-level--moved line { stroke: var(--label); }
 .how-level--moved text { fill: var(--label); }
-.how-candle line { stroke: var(--pos); stroke-width: 1.4; }
-.how-candle rect { fill: var(--pos); fill-opacity: 0.75; stroke: var(--pos); }
+.how-level--zone rect { fill: var(--label); fill-opacity: 0.16; stroke: var(--label); stroke-opacity: 0.5; stroke-dasharray: 3 3; }
+.how-level--zone text { fill: var(--label); }
+.how-level--fib line { stroke: #e0a62b; }
+.how-level--fib text { fill: #e0a62b; }
+.how-candle line { stroke-width: 1.4; }
+.how-candle--up line, .how-candle--up rect { stroke: var(--pos); }
+.how-candle--up rect { fill: var(--pos); fill-opacity: 0.75; }
+.how-candle--down line, .how-candle--down rect { stroke: var(--neg); }
+.how-candle--down rect { fill: var(--neg); fill-opacity: 0.75; }
+.how-ring rect { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 3 2; }
+.how-ring text { font-size: 9px; font-weight: 700; fill: var(--accent); }
+.how-note { font-size: 9px; font-weight: 600; fill: var(--label); }
+.how-trend line { stroke: var(--label); stroke-width: 1.2; stroke-dasharray: 6 3; }
+.how-trend text { font-size: 10px; font-weight: 600; fill: var(--label); }
+.how-swing { fill: none; stroke: var(--label); stroke-width: 1.4; stroke-dasharray: 3 3; stroke-linejoin: round; }
 .how-path {
   fill: none;
   stroke: var(--accent);
