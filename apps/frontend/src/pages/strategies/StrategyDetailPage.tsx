@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMeQuery } from '../../entities/session/api/session';
 import { useAuthorBook } from '../../entities/author/api/authors';
 import { findStrategy } from '../../entities/strategy/model/catalog';
-import { strategyColor } from '../../entities/strategy/model/types';
+import { FIBO_QM_VARIANT_IDS, strategyColor, type StrategyId } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { isMiniApp } from '../../shared/telegram/miniApp';
 import { TABS } from './registry';
@@ -40,7 +40,22 @@ export function StrategyDetailPage() {
   }
 
   const author = authorOf(strategy.id);
-  const tabs = TABS[strategy.id];
+  // Fibo QM runs on four candle lengths; the picker inside the page chooses which one is on screen, switched on and counted.
+  const isFibo = strategy.id === 'FIBO_QM';
+  const fiboOf = (tf: string | null): StrategyId => (tf === '1h' ? 'FIBO_QM_H1' : tf === '4h' ? 'FIBO_QM_H4' : tf === '5m' ? 'FIBO_QM_M5' : 'FIBO_QM');
+  const fromLink = id && FIBO_QM_VARIANT_IDS.includes(id as StrategyId) && id !== 'FIBO_QM' ? (id as StrategyId) : null;
+  const active: StrategyId = isFibo ? (fromLink ?? fiboOf(params.get('tf'))) : strategy.id;
+  const tfKey = active === 'FIBO_QM_H1' ? '1h' : active === 'FIBO_QM_H4' ? '4h' : active === 'FIBO_QM_M5' ? '5m' : '30m';
+  const withTf = (extra: Record<string, string>) => (isFibo && tfKey !== '30m' ? { tf: tfKey, ...extra } : extra);
+  const pickTf = (tf: string) => setParams({ ...(tf === '30m' ? {} : { tf }), ...(tabParam ? { tab: tabParam } : {}) }, { replace: true });
+  const tfPicker = isFibo && (
+    <Segmented
+      value={tfKey}
+      onChange={(v) => pickTf(String(v))}
+      options={[{ value: '30m', label: t('fibo.tf.30m') }, { value: '1h', label: t('fibo.tf.1h') }, { value: '4h', label: t('fibo.tf.4h') }, { value: '5m', label: t('fibo.tf.5m') }]}
+    />
+  );
+  const tabs = TABS[active];
   const locked = strategy.adminOnly && !isAdmin;
   const Analysis = tabs.analysis;
   const Entries = tabs.entries;
@@ -49,9 +64,9 @@ export function StrategyDetailPage() {
     analysis: <><Typography.Paragraph type="secondary">{t('strat.tab.analysis.hint')}</Typography.Paragraph><Analysis /></>,
     entries: <><Typography.Paragraph type="secondary">{t('strat.tab.entries.hint')}</Typography.Paragraph><Entries /></>,
     panel: strategy.id === 'AI' ? <AiPage /> : <AiLongPage />,
-    how: <><Typography.Paragraph type="secondary">{t('strat.tab.how.hint')}</Typography.Paragraph><HowItWorks strategy={strategy.id} /></>,
+    how: <><Typography.Paragraph type="secondary">{t('strat.tab.how.hint')}</Typography.Paragraph><HowItWorks strategy={active} /></>,
   };
-  const pick = (key: string) => setParams(key === firstTab ? {} : { tab: key }, { replace: true });
+  const pick = (key: string) => setParams(withTf(key === firstTab ? {} : { tab: key }), { replace: true });
 
   if (mini) {
     return (
@@ -61,8 +76,9 @@ export function StrategyDetailPage() {
           <h1 className="sd-title">{t(strategy.nameKey)}</h1>
           <Typography.Text type="secondary" className="sd-desc">{t(strategy.descKey)}</Typography.Text>
         </div>
-        {!locked && <StrategySwitch strategy={strategy.id} />}
-        {isAdmin && strategy.id === 'FIBO_QM' && <FiboQmReplay />}
+        {tfPicker}
+        {!locked && <StrategySwitch strategy={active} />}
+        {isAdmin && active === 'FIBO_QM' && <FiboQmReplay />}
         {locked ? (
           <Alert type="info" showIcon title={t('strat.locked.title')} description={t('strat.locked.text')} />
         ) : (
@@ -111,22 +127,23 @@ export function StrategyDetailPage() {
         </Space>
       </div>
 
-      {!locked && <StrategySwitch strategy={strategy.id} />}
-      {isAdmin && strategy.id === 'FIBO_QM' && <FiboQmReplay />}
+      {tfPicker}
+      {!locked && <StrategySwitch strategy={active} />}
+      {isAdmin && active === 'FIBO_QM' && <FiboQmReplay />}
 
       {locked ? (
         <Alert type="info" showIcon title={t('strat.locked.title')} description={t('strat.locked.text')} />
       ) : (
         <Tabs
           activeKey={activeTab}
-          onChange={(key) => setParams(key === 'analysis' ? {} : { tab: key }, { replace: true })}
+          onChange={(key) => setParams(withTf(key === 'analysis' ? {} : { tab: key }), { replace: true })}
           size="large"
           className="strategy-tabs"
           items={[
             { key: 'analysis', label: t('strat.tab.analysis'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.analysis.hint')}</Typography.Paragraph><Analysis /></> },
             { key: 'entries', label: t('strat.tab.entries'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.entries.hint')}</Typography.Paragraph><Entries /></> },
             ...(strategy.id === 'AI' || strategy.id === 'AI_LONG' ? [{ key: 'panel', label: t('strat.tab.panel'), children: strategy.id === 'AI' ? <AiPage /> : <AiLongPage /> }] : []),
-            { key: 'how', label: t('strat.tab.how'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.how.hint')}</Typography.Paragraph><HowItWorks strategy={strategy.id} /></> },
+            { key: 'how', label: t('strat.tab.how'), children: <><Typography.Paragraph type="secondary">{t('strat.tab.how.hint')}</Typography.Paragraph><HowItWorks strategy={active} /></> },
           ]}
         />
       )}

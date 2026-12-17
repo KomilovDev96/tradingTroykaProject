@@ -14,6 +14,7 @@ import { useBannersQuery } from '../../entities/banner/api/banners';
 import { useMeQuery } from '../../entities/session/api/session';
 import { useActivationQuery } from '../../entities/strategy/api/activation';
 import { CATALOG } from '../../entities/strategy/model/catalog';
+import { FIBO_QM_VARIANT_IDS } from '../../entities/strategy/model/types';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { PageTitle } from '../../shared/ui/PageTitle';
 import { StartGuide } from '../../widgets/start-guide/StartGuide';
@@ -46,7 +47,7 @@ export function HomePage() {
 
   const tiles = TILES.filter((x) => !x.adminOnly || isAdmin);
   // Only what the user really switched on; nothing is shown until the server has answered.
-  const mine = CATALOG.filter((s) => (!s.adminOnly || isAdmin) && activation.data?.[s.id] === true);
+  const mine = CATALOG.filter((s) => (!s.adminOnly || isAdmin) && (activation.data?.[s.id] === true || (s.id === 'FIBO_QM' && FIBO_QM_VARIANT_IDS.some((v) => activation.data?.[v] === true))));
 
   return (
     <div className="page home-page">

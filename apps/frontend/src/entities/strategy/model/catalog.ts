@@ -81,33 +81,6 @@ export const CATALOG: CatalogStrategy[] = [
     whenKeys: ['strat.e.fibo.when1', 'strat.e.fibo.when2', 'strat.e.fibo.when3'],
   },
   {
-    id: 'FIBO_QM_H1',
-    authorId: 'brokers',
-    nameKey: 'strategyName.fiboQmH1',
-    descKey: 'strat.fiboQmH1.desc',
-    tagKey: 'strat.tag.fiboQmH1',
-    adminOnly: false,
-    whenKeys: ['strat.e.fibo.when1', 'strat.e.fibo.when2', 'strat.e.fibo.when3'],
-  },
-  {
-    id: 'FIBO_QM_H4',
-    authorId: 'brokers',
-    nameKey: 'strategyName.fiboQmH4',
-    descKey: 'strat.fiboQmH4.desc',
-    tagKey: 'strat.tag.fiboQmH4',
-    adminOnly: false,
-    whenKeys: ['strat.e.fibo.when1', 'strat.e.fibo.when2', 'strat.e.fibo.when3'],
-  },
-  {
-    id: 'FIBO_QM_M5',
-    authorId: 'brokers',
-    nameKey: 'strategyName.fiboQmM5',
-    descKey: 'strat.fiboQmM5.desc',
-    tagKey: 'strat.tag.fiboQmM5',
-    adminOnly: false,
-    whenKeys: ['strat.e.fibo.when1', 'strat.e.fibo.when2', 'strat.e.fibo.when3'],
-  },
-  {
     id: 'SR_ZONE',
     authorId: 'brokers',
     nameKey: 'strategyName.srZone',
@@ -182,4 +155,5 @@ export const CATALOG: CatalogStrategy[] = [
 ];
 
 export const findAuthor = (id: string) => AUTHORS.find((a) => a.id === id);
-export const findStrategy = (id: string | undefined) => CATALOG.find((s) => s.id === id);
+/** The Fibo QM timeframe variants are shown inside the one Fibo QM strategy, so a link to one of them opens that. */
+export const findStrategy = (id: string | undefined) => CATALOG.find((s) => s.id === (id && id.startsWith('FIBO_QM_') ? 'FIBO_QM' : id));
