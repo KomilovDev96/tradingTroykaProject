@@ -1,4 +1,4 @@
-import { DEFAULT_DO_CONFIG, makeGrid, detectDaySetup, detectFiboQmSetup, detectScalpCandle, detectSrSetup, findZsZones, tfSignal, zsAtr, FIBO_QM_TIMEFRAME_MS, SR_TIMEFRAME_MS, type Candle, type DoGrid, type FiboQmSetup, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
+import { DEFAULT_DO_CONFIG, DEFAULT_KB_CONFIG, kbBias, makeGrid, detectDaySetup, detectFiboQmSetup, detectScalpCandle, detectSrSetup, findZsZones, tfSignal, zsAtr, FIBO_QM_TIMEFRAME_MS, SR_TIMEFRAME_MS, type Candle, type DoGrid, type FiboQmSetup, type KbBias, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
 import { prisma } from '../db/prisma';
 import type { TradeDTO } from '../db/tradeRepository';
 import { fetchCandles } from './derivClient';
@@ -14,6 +14,7 @@ export type EntryReasons =
   | { kind: 'CANDLES'; candles: Candle[]; timeframe: 'M5' | 'H1'; run: number[] }
   | { kind: 'ZONES'; candles: Candle[]; zones: ZsZone[]; zone: ZsZone | null; signalTime: number; pattern: string | null; variant: 'DAY' | 'SCALP' | null; seconds: number }
   | { kind: 'RANGE'; candles: Candle[]; grid: DoGrid; signalTime: number; pattern: string | null }
+  | { kind: 'BIAS'; candles: Candle[]; bias: KbBias; signalTime: number }
   | { kind: 'TEXT'; text: string; setup: string | null; confidence: number | null }
   | { kind: 'NONE' };
 
@@ -111,6 +112,18 @@ export async function entryReasons(trade: TradeDTO): Promise<EntryReasons> {
     if (!grid || m15.length < 20) return { kind: 'NONE' };
     const pattern = tfSignal(m15.filter((c) => c.time <= movementStartTime), trade.direction)?.pattern ?? null;
     return { kind: 'RANGE', candles: m15.slice(-140), grid, signalTime: movementStartTime, pattern };
+  }
+
+  if (trade.strategy === 'KUNLIK_BIAS') {
+    // The bias is found again from the daily, 1-hour and 15-minute candles that had closed when the trade was opened.
+    const [d1, h1, m15] = await Promise.all([
+      fetchCandles(symbol, 86400, 30, Math.ceil(confirmationTime / 1000)).then((list) => list.map(only)),
+      closedBefore(symbol, 3600, 60, confirmationTime),
+      closedBefore(symbol, 900, 300, confirmationTime),
+    ]);
+    const bias = kbBias(d1, m15, h1, trade.entryPrice, confirmationTime, DEFAULT_KB_CONFIG);
+    if (!bias || m15.length < 20) return { kind: 'NONE' };
+    return { kind: 'BIAS', candles: m15.slice(-140), bias, signalTime: movementStartTime };
   }
 
   if (trade.strategy === 'AI_LONG') {

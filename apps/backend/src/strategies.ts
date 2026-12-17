@@ -18,12 +18,14 @@ export const ZONA_SHAM_STRATEGY = 'ZONA_SHAM';
 export const TREND_FIBO_STRATEGY = 'TREND_FIBO';
 /** «Diapazon-OB» (range grid around the hour close + reversal candle at its border + order-book filter) from the Brokers Killers lesson; a separate module. */
 export const DIAPAZON_OB_STRATEGY = 'DIAPAZON_OB';
+/** «Kunlik Bias» (daily bias: previous-day sweep + 1-hour equilibrium + 15-minute entry at the POI) by the anonymous author; a separate module. */
+export const KUNLIK_BIAS_STRATEGY = 'KUNLIK_BIAS';
 
 export function parseStrategy(value: unknown): string | undefined {
-  return value === SCALPING_STRATEGY || value === LONG_TERM_STRATEGY || value === AI_STRATEGY || value === AI_LONG_STRATEGY || value === FIBO_QM_STRATEGY || value === SR_ZONE_STRATEGY || value === ZONA_SHAM_STRATEGY || value === TREND_FIBO_STRATEGY || value === DIAPAZON_OB_STRATEGY ? value : undefined;
+  return value === SCALPING_STRATEGY || value === LONG_TERM_STRATEGY || value === AI_STRATEGY || value === AI_LONG_STRATEGY || value === FIBO_QM_STRATEGY || value === SR_ZONE_STRATEGY || value === ZONA_SHAM_STRATEGY || value === TREND_FIBO_STRATEGY || value === DIAPAZON_OB_STRATEGY || value === KUNLIK_BIAS_STRATEGY ? value : undefined;
 }
 
-export const ALL_STRATEGIES = [SCALPING_STRATEGY, LONG_TERM_STRATEGY, AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY, TREND_FIBO_STRATEGY, DIAPAZON_OB_STRATEGY];
+export const ALL_STRATEGIES = [SCALPING_STRATEGY, LONG_TERM_STRATEGY, AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY, TREND_FIBO_STRATEGY, DIAPAZON_OB_STRATEGY, KUNLIK_BIAS_STRATEGY];
 
 /**
  * `strategies=A,B` (comma list; unknown ids make the whole value invalid → `null`). Without it the

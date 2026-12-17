@@ -1,13 +1,14 @@
 import { getOpenTrades, type TradeDTO } from '../db/tradeRepository';
 import type { Instrument } from '../instruments/catalog';
 import { fetchCandles, streamPrices } from '../marketdata/derivClient';
-import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, DIAPAZON_OB_STRATEGY } from '../strategies';
+import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, DIAPAZON_OB_STRATEGY, KUNLIK_BIAS_STRATEGY } from '../strategies';
 import { FiboQmRunner } from './fiboQmRunner';
 import { LongTermRunner } from './longTermRunner';
 import { EngineRunner } from './runner';
 import { SrZoneRunner } from './srZoneRunner';
 import { TrendFiboRunner } from './trendFiboRunner';
 import { DiapazonObRunner } from './diapazonObRunner';
+import { KunlikBiasRunner } from './kunlikBiasRunner';
 import { ZonaShamRunner } from './zonaShamRunner';
 
 const GRANULARITY_SECONDS = 300; // 5 minutes
@@ -32,6 +33,9 @@ const H4_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
 /** Diapazon-OB: 1-hour candles for the grid step (ATR(14)) and the grid price; 15-minute ones come from the same count as Classic. */
 const DO_H1_HISTORY_COUNT = 60;
 const DO_H1_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+/** Kunlik Bias: daily candles for the bias (the previous day and the ATR) are refreshed rarely, the 1-hour ones as in Diapazon-OB. */
+const KB_D1_HISTORY_COUNT = 30;
+const KB_D1_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 const DAY_SECONDS = 86400;
 /** Deriv counts calendar days/hours (weekends included): ~11 trading days of H1, 16 days → ≥8 completed daily bars. */
 const H1_HISTORY_COUNT = 400;
@@ -54,6 +58,7 @@ export interface Market {
   zonaShamRunner: ZonaShamRunner;
   trendFiboRunner: TrendFiboRunner;
   diapazonObRunner: DiapazonObRunner;
+  kunlikBiasRunner: KunlikBiasRunner;
   /** Positions that were still open when the market started (restored from Postgres). */
   restored: TradeDTO[];
   /** Wall-clock time of the last price tick (null until the first one). Tells an open market from a closed one. */
@@ -246,6 +251,31 @@ export class MarketRegistry {
     if (doH1) diapazonObRunner.setH1Candles(doH1);
     doHistoryLoaded = !!doM15 && !!doH1;
 
+    const kunlikBiasRunner: KunlikBiasRunner = new KunlikBiasRunner({ userId, symbol, strategy: KUNLIK_BIAS_STRATEGY, timeframe: '15m', unit }, (output) => {
+      hub()?.broadcastFor(symbol, { type: 'update-kunlik-bias', symbol, output, candles: kunlikBiasRunner.candleStore.getCandles() });
+      if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+    });
+    // 15-minute, 1-hour and daily candles; asked again until they arrive.
+    let kbHistoryLoaded = false;
+    const [kbM15, kbH1, kbD1] = await Promise.all([
+      fetchCandles(symbol, M15_SECONDS, M15_HISTORY_COUNT).catch((err) => {
+        console.error(`${tag} Kunlik Bias 15m history load failed (will retry):`, err instanceof Error ? err.message : err);
+        return null;
+      }),
+      fetchCandles(symbol, H1_SECONDS, DO_H1_HISTORY_COUNT).catch((err) => {
+        console.error(`${tag} Kunlik Bias 1h history load failed (will retry):`, err instanceof Error ? err.message : err);
+        return null;
+      }),
+      fetchCandles(symbol, DAY_SECONDS, KB_D1_HISTORY_COUNT).catch((err) => {
+        console.error(`${tag} Kunlik Bias daily history load failed (will retry):`, err instanceof Error ? err.message : err);
+        return null;
+      }),
+    ]);
+    if (kbM15) kunlikBiasRunner.candleStore.seedFromHistory(kbM15);
+    if (kbH1) kunlikBiasRunner.setH1Candles(kbH1);
+    if (kbD1) kunlikBiasRunner.setD1Candles(kbD1);
+    kbHistoryLoaded = !!kbM15 && !!kbH1 && !!kbD1;
+
     // Section 46: restore open positions across restarts from Postgres, not memory.
     // Only positions someone actually holds (legacy rows without an account are closed by migration).
     const restored: TradeDTO[] = [];
@@ -275,6 +305,7 @@ export class MarketRegistry {
     await restore(ZONA_SHAM_STRATEGY, (t) => zonaShamRunner.hydrateFromOpenTrade(t));
     await restore(TREND_FIBO_STRATEGY, (t) => trendFiboRunner.hydrateFromOpenTrade(t));
     await restore(DIAPAZON_OB_STRATEGY, (t) => diapazonObRunner.hydrateFromOpenTrade(t));
+    await restore(KUNLIK_BIAS_STRATEGY, (t) => kunlikBiasRunner.hydrateFromOpenTrade(t));
 
     const timers = [
       setInterval(async () => {
@@ -363,6 +394,30 @@ export class MarketRegistry {
       }, DO_H1_REFRESH_INTERVAL_MS),
       setInterval(async () => {
         try {
+          kunlikBiasRunner.candleStore.reconcile(await fetchCandles(symbol, M15_SECONDS, kbHistoryLoaded ? 8 : M15_HISTORY_COUNT));
+          if (!kbHistoryLoaded || kunlikBiasRunner.getH1Candles().length === 0) kunlikBiasRunner.setH1Candles(await fetchCandles(symbol, H1_SECONDS, DO_H1_HISTORY_COUNT));
+          if (!kbHistoryLoaded || kunlikBiasRunner.getD1Candles().length === 0) kunlikBiasRunner.setD1Candles(await fetchCandles(symbol, DAY_SECONDS, KB_D1_HISTORY_COUNT));
+          kbHistoryLoaded = true;
+        } catch (err) {
+          console.error(`${tag} Kunlik Bias candle reconciliation failed:`, err);
+        }
+      }, RECONCILE_INTERVAL_MS),
+      setInterval(async () => {
+        try {
+          kunlikBiasRunner.setH1Candles(await fetchCandles(symbol, H1_SECONDS, DO_H1_HISTORY_COUNT));
+        } catch (err) {
+          console.error(`${tag} Kunlik Bias 1h refresh failed:`, err);
+        }
+      }, DO_H1_REFRESH_INTERVAL_MS),
+      setInterval(async () => {
+        try {
+          kunlikBiasRunner.setD1Candles(await fetchCandles(symbol, DAY_SECONDS, KB_D1_HISTORY_COUNT));
+        } catch (err) {
+          console.error(`${tag} Kunlik Bias daily refresh failed:`, err);
+        }
+      }, KB_D1_REFRESH_INTERVAL_MS),
+      setInterval(async () => {
+        try {
           longTermRunner.setDailyCandles(await fetchCandles(symbol, DAY_SECONDS, DAILY_HISTORY_COUNT));
         } catch (err) {
           console.error(`${tag} Daily candle refresh failed:`, err);
@@ -381,6 +436,7 @@ export class MarketRegistry {
         void zonaShamRunner.tick(tick.price, tick.time);
         void trendFiboRunner.tick(tick.price, tick.time);
         void diapazonObRunner.tick(tick.price, tick.time);
+        void kunlikBiasRunner.tick(tick.price, tick.time);
         for (const listener of this.tickListeners.get(symbol) ?? []) listener(tick.price, tick.time);
       },
       (err) => console.error(`${tag} Price stream error (will retry):`, err.message),
@@ -395,6 +451,7 @@ export class MarketRegistry {
       zonaShamRunner,
       trendFiboRunner,
       diapazonObRunner,
+      kunlikBiasRunner,
       restored,
       lastTickAt: Date.now(),
       stop: () => {

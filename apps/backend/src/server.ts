@@ -14,6 +14,7 @@ import type { FiboQmRunner } from './engine/fiboQmRunner';
 import type { SrZoneRunner } from './engine/srZoneRunner';
 import type { TrendFiboRunner } from './engine/trendFiboRunner';
 import type { DiapazonObRunner } from './engine/diapazonObRunner';
+import type { KunlikBiasRunner } from './engine/kunlikBiasRunner';
 import type { ZonaShamRunner } from './engine/zonaShamRunner';
 import { FIBO_QM_REPLAY_MAX_DAYS, FiboQmReplayError, replayFiboQm } from './engine/fiboQmReplay';
 import type { AiRunner } from './engine/aiRunner';
@@ -33,7 +34,7 @@ import { classifyHeadline, eventPairs } from './marketdata/newsClassify';
 import { clearTelegramToken, describeTelegram, listChats, saveTelegram, sendBriefingNow, sendHeadlinesNow, sendTest } from './notify/telegram';
 import { clearAiKey, describeAiConfig, getAiConfig, saveAiConfig, validateBaseUrl } from './ai/aiConfig';
 import { aiStatsInRange, listAiAnalysesPage } from './db/aiRepository';
-import { AI_LONG_STRATEGY, AI_STRATEGY, DIAPAZON_OB_STRATEGY, FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, parseStrategies, parseStrategy, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY } from './strategies';
+import { AI_LONG_STRATEGY, AI_STRATEGY, DIAPAZON_OB_STRATEGY, FIBO_QM_STRATEGY, KUNLIK_BIAS_STRATEGY, LONG_TERM_STRATEGY, parseStrategies, parseStrategy, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY } from './strategies';
 import { getAllClosedTrades, getClosedTradesInRange, getOpenTrades, getTradeById, listTrades, type TradeDTO, type TradeFilters } from './db/tradeRepository';
 import { computeByDayOfWeek, computeByDirection, computePnlCurve, computeStopLossStats, computeSummary } from './stats/computeStats';
 import { Hub } from './ws/hub';
@@ -306,6 +307,7 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
       zonaSham: { output: market.zonaShamRunner.getLatest(), candles: market.zonaShamRunner.candleStore.getCandles() },
       trendFibo: { output: market.trendFiboRunner.getLatest(), candles: market.trendFiboRunner.candleStore.getCandles() },
       diapazonOb: { output: market.diapazonObRunner.getLatest(), candles: market.diapazonObRunner.candleStore.getCandles() },
+      kunlikBias: { output: market.kunlikBiasRunner.getLatest(), candles: market.kunlikBiasRunner.candleStore.getCandles() },
     };
   };
 
@@ -321,7 +323,7 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
   app.get('/api/pair-view', route(async (req, res) => {
     const market = marketOf(req.query.symbol);
     const strategy = String(req.query.strategy ?? 'TROYKA');
-    const runner = strategy === 'TROYKA_H1' ? market.longTermRunner : strategy === 'FIBO_QM' ? market.fiboQmRunner : strategy === 'SR_ZONE' ? market.srZoneRunner : strategy === 'ZONA_SHAM' ? market.zonaShamRunner : strategy === 'TREND_FIBO' ? market.trendFiboRunner : strategy === 'DIAPAZON_OB' ? market.diapazonObRunner : market.runner;
+    const runner = strategy === 'TROYKA_H1' ? market.longTermRunner : strategy === 'FIBO_QM' ? market.fiboQmRunner : strategy === 'SR_ZONE' ? market.srZoneRunner : strategy === 'ZONA_SHAM' ? market.zonaShamRunner : strategy === 'TREND_FIBO' ? market.trendFiboRunner : strategy === 'DIAPAZON_OB' ? market.diapazonObRunner : strategy === 'KUNLIK_BIAS' ? market.kunlikBiasRunner : market.runner;
     res.json({ symbol: market.instrument.id, output: runner.getLatest(), candles: runner.candleStore.getCandles(), market: marketStatus(market) });
   }));
 
@@ -342,8 +344,8 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     const strategy = req.body?.strategy;
     // The AI modules work on the main instrument only; the rule-based strategies run per instrument (`symbol`).
     const market = marketOf(req.body?.symbol);
-    const target = strategy === DIAPAZON_OB_STRATEGY ? market.diapazonObRunner : strategy === TREND_FIBO_STRATEGY ? market.trendFiboRunner : strategy === ZONA_SHAM_STRATEGY ? market.zonaShamRunner : strategy === SR_ZONE_STRATEGY ? market.srZoneRunner : strategy === FIBO_QM_STRATEGY ? market.fiboQmRunner : strategy === AI_LONG_STRATEGY ? aiLongRunner : strategy === AI_STRATEGY ? aiRunner : strategy === LONG_TERM_STRATEGY ? market.longTermRunner : market.runner;
-    const price = target === aiRunner || target === aiLongRunner ? (target as AiRunner | AiLongRunner).getStatus().price : ((target as EngineRunner | LongTermRunner | FiboQmRunner | SrZoneRunner | ZonaShamRunner | TrendFiboRunner | DiapazonObRunner).getLatest()?.currentPrice ?? null);
+    const target = strategy === KUNLIK_BIAS_STRATEGY ? market.kunlikBiasRunner : strategy === DIAPAZON_OB_STRATEGY ? market.diapazonObRunner : strategy === TREND_FIBO_STRATEGY ? market.trendFiboRunner : strategy === ZONA_SHAM_STRATEGY ? market.zonaShamRunner : strategy === SR_ZONE_STRATEGY ? market.srZoneRunner : strategy === FIBO_QM_STRATEGY ? market.fiboQmRunner : strategy === AI_LONG_STRATEGY ? aiLongRunner : strategy === AI_STRATEGY ? aiRunner : strategy === LONG_TERM_STRATEGY ? market.longTermRunner : market.runner;
+    const price = target === aiRunner || target === aiLongRunner ? (target as AiRunner | AiLongRunner).getStatus().price : ((target as EngineRunner | LongTermRunner | FiboQmRunner | SrZoneRunner | ZonaShamRunner | TrendFiboRunner | DiapazonObRunner | KunlikBiasRunner).getLatest()?.currentPrice ?? null);
     if (price === null) {
       res.status(409).json({ error: 'NO_DATA' });
       return;

@@ -16,6 +16,7 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   ZONA_SHAM: { prefix: 'how.zs', steps: 7, stop: 4, take: 3, none: 6 },
   TREND_FIBO: { prefix: 'how.tf', steps: 8, stop: 3, take: 3, none: 6 },
   DIAPAZON_OB: { prefix: 'how.do', steps: 7, stop: 3, take: 3, none: 6 },
+  KUNLIK_BIAS: { prefix: 'how.kb', steps: 7, stop: 3, take: 3, none: 6 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>
@@ -136,6 +137,16 @@ const DIAGRAMS: Record<StrategyId, Diagram> = {
       { y: 158, kind: 'stop', label: 'how.d.stop' },
     ],
   },
+  // BUY geometry: a shadow under the previous low, a rise over the equilibrium, a pull-back to the POI, the stop under it, the target at the previous high.
+  KUNLIK_BIAS: {
+    candles: [[142, 156], [150, 138], [140, 126]],
+    path: '72,100 96,132 112,158 140,96 170,70 196,112 214,140 232,60',
+    levels: [
+      { y: 52, kind: 'tp', label: 'how.d.resistance' },
+      { y: 138, kind: 'entry', label: 'how.d.entry' },
+      { y: 168, kind: 'stop', label: 'how.d.stop' },
+    ],
+  },
 };
 
 /** Fibo QM trades both ways: its sell example is the buy one turned upside down. */
@@ -225,7 +236,7 @@ export function HowItWorks({ strategy }: { strategy: StrategyId }) {
 
       <section className="how-card">
         <h3 className="how-h">{t('how.example')}</h3>
-        {strategy === 'FIBO_QM' || strategy === 'SR_ZONE' || strategy === 'ZONA_SHAM' || strategy === 'TREND_FIBO' || strategy === 'DIAPAZON_OB' ? (
+        {strategy === 'FIBO_QM' || strategy === 'SR_ZONE' || strategy === 'ZONA_SHAM' || strategy === 'TREND_FIBO' || strategy === 'DIAPAZON_OB' || strategy === 'KUNLIK_BIAS' ? (
           <>
             <ExampleDiagram strategy={strategy} side="BUY" />
             <ExampleDiagram strategy={strategy} side="SELL" />

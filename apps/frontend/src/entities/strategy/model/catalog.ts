@@ -30,6 +30,7 @@ export const AUTHORS: Author[] = [
   { id: 'team', nameKey: 'strat.author.team', bioKey: 'strat.author.team.bio', initials: 'Т', color: '#2f7bff' },
   { id: 'ai', nameKey: 'strat.author.ai', bioKey: 'strat.author.ai.bio', initials: 'AI', color: '#ff9f43' },
   { id: 'brokers', nameKey: 'strat.author.brokers', bioKey: 'strat.author.brokers.bio', initials: 'BK', color: '#e0a62b' },
+  { id: 'anon', nameKey: 'strat.author.anon', bioKey: 'strat.author.anon.bio', initials: '?', color: '#8c8c8c' },
 ];
 
 export const CATALOG: CatalogStrategy[] = [
@@ -113,6 +114,15 @@ export const CATALOG: CatalogStrategy[] = [
     tagKey: 'strat.tag.diapazonOb',
     adminOnly: false,
     whenKeys: ['strat.e.do.when1', 'strat.e.do.when2', 'strat.e.do.when3'],
+  },
+  {
+    id: 'KUNLIK_BIAS',
+    authorId: 'anon',
+    nameKey: 'strategyName.kunlikBias',
+    descKey: 'strat.kb.desc',
+    tagKey: 'strat.tag.kunlikBias',
+    adminOnly: false,
+    whenKeys: ['strat.e.kb.when1', 'strat.e.kb.when2', 'strat.e.kb.when3'],
   },
 ];
 
