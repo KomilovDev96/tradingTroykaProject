@@ -11,3 +11,4 @@ export * from './book';
 export * from './monthMid';
 export * from './bankSweep';
 export * from './fibSeq';
+export * from './trFibo';

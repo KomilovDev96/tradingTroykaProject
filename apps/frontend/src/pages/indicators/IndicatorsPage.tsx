@@ -2,10 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { Segmented, Typography } from 'antd';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { FibSeqSwing } from '../../widgets/indicators/FibSeqSwing';
+import { TrTrendFibo } from '../../widgets/indicators/TrTrendFibo';
 
 /** The indicators: drawings over the chart with no signals and no trades. Add an indicator here and it gets its own switch. */
 const INDICATORS: { id: string; nameKey: TranslationKey; descKey: TranslationKey; render: () => ReactNode }[] = [
   { id: 'fibSeq', nameKey: 'ind.fib.name', descKey: 'ind.fib.desc', render: () => <FibSeqSwing /> },
+  { id: 'trFibo', nameKey: 'ind.tr.name', descKey: 'ind.tr.desc', render: () => <TrTrendFibo /> },
 ];
 
 export function IndicatorsPage() {
