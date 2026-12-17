@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button, Card, DatePicker, Empty, Grid, Select, Space, Table } from 'antd';
 import { useTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO, TradeFilters } from '../../entities/trade/model/types';
-import { AI, AI_LONG, FIBO_QM, LONG_TERM, SCALPING, SR_ZONE, TREND_FIBO, KUNLIK_BIAS, SNR_KVAZIMODO, BIAS_SNR, MONTH_MID, BANK_SWEEP, TR_FIBO, ZONA_SHAM } from '../../entities/strategy/model/types';
+import { AI, AI_LONG, FIBO_QM, LONG_TERM, SCALPING, SR_ZONE, TREND_FIBO, KUNLIK_BIAS, SNR_KVAZIMODO, BIAS_SNR, MONTH_MID, BANK_SWEEP, TR_FIBO, ZONA_TROYKA, ZONA_SHAM } from '../../entities/strategy/model/types';
 import { exportTradesCsv } from '../../features/export-trades/model/useExportTrades';
 import { useMeQuery } from '../../entities/session/api/session';
 import { useT } from '../../shared/i18n';
@@ -67,6 +67,7 @@ export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProp
             { value: MONTH_MID, label: t('strategyName.monthMid') },
             { value: BANK_SWEEP, label: t('strategyName.bankSweep') },
             { value: TR_FIBO, label: t('strategyName.trFibo') },
+            { value: ZONA_TROYKA, label: t('strategyName.zonaTroyka') },
             ...(isSuperAdmin ? [{ value: AI, label: t('strategyName.ai') }, { value: AI_LONG, label: t('strategyName.aiLong') }] : []),
           ]}
           onChange={(v) => setFilters((f) => ({ ...f, strategy: v }))}

@@ -24,6 +24,7 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   MONTH_MID: { prefix: 'how.mm', steps: 7, stop: 3, take: 3, none: 5 },
   BANK_SWEEP: { prefix: 'how.bk', steps: 6, stop: 3, take: 3, none: 5 },
   TR_FIBO: { prefix: 'how.trf', steps: 6, stop: 3, take: 3, none: 5 },
+  ZONA_TROYKA: { prefix: 'how.zt', steps: 6, stop: 3, take: 3, none: 5 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>
@@ -260,6 +261,19 @@ const DIAGRAMS_OWN: Record<Exclude<StrategyId, 'FIBO_QM_H1' | 'FIBO_QM_H4' | 'FI
       { y: 140, kind: 'stop', label: 'how.d.stop' },
     ],
     lines: [{ x1: 6, y1: 60, x2: 226, y2: 130, label: 'how.d.trend', lx: 80 }],
+  },
+  // Three bullish candles that start in a 4-hour support zone; the stop under the first candle, no target: the stop follows at steps 1 and 2.
+  ZONA_TROYKA: {
+    x0: 100,
+    candles: [{ o: 146, c: 134, h: 130, l: 152 }, { o: 134, c: 122, h: 118, l: 138 }, { o: 122, c: 110, h: 106, l: 126, mark: true }],
+    path: '158,108 176,98 190,102 208,84 224,62',
+    levels: [
+      { y: 62, kind: 'moved', label: 'how.d.step2' },
+      { y: 84, kind: 'moved', label: 'how.d.step1' },
+      { y: 108, kind: 'entry', label: 'how.d.entry' },
+      { y: 132, kind: 'zone', band: 18, label: 'how.d.zoneH4', ly: 142 },
+      { y: 162, kind: 'stop', label: 'how.d.stop' },
+    ],
   },
 };
 

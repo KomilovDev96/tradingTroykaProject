@@ -13,3 +13,4 @@ export * from './bankSweep';
 export * from './fibSeq';
 export * from './trFibo';
 export * from './trfStrategy';
+export * from './zonaTroyka';

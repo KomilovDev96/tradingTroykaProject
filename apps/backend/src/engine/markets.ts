@@ -1,13 +1,14 @@
 import { getOpenTrades, type TradeDTO } from '../db/tradeRepository';
 import type { Instrument } from '../instruments/catalog';
 import { fetchCandles, streamPrices } from '../marketdata/derivClient';
-import { FIBO_QM_STRATEGY, FIBO_QM_VARIANTS, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY, TR_FIBO_STRATEGY } from '../strategies';
+import { FIBO_QM_STRATEGY, FIBO_QM_VARIANTS, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY, TR_FIBO_STRATEGY, ZONA_TROYKA_STRATEGY } from '../strategies';
 import { FiboQmRunner } from './fiboQmRunner';
 import { LongTermRunner } from './longTermRunner';
 import { EngineRunner } from './runner';
 import { SrZoneRunner } from './srZoneRunner';
 import { BankSweepRunner } from './bankSweepRunner';
 import { TrFiboRunner } from './trFiboRunner';
+import { ZT_H4_CAPACITY, ZonaTroykaRunner } from './zonaTroykaRunner';
 import { TrendFiboRunner } from './trendFiboRunner';
 import { KunlikBiasRunner } from './kunlikBiasRunner';
 import { SnrRunner } from './snrRunner';
@@ -31,6 +32,8 @@ const ZS_DAILY_HISTORY_COUNT = 60;
 /** Trend + Fibo: 4-hour candles for the trend and its line (130 ≈ 3 weeks), 5-minute ones for the signal candle. */
 const H4_SECONDS = 14400;
 const TF_H4_HISTORY_COUNT = 130;
+/** Zona + Troyka: the zones are built from up to 600 four-hour candles (about 100 days). */
+const ZT_H4_HISTORY_COUNT = ZT_H4_CAPACITY;
 const TF_M5_HISTORY_COUNT = 260;
 const H4_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
 /** Kunlik Bias, SNR-Kvazimodo and Bias-SNR: 1-hour candles (the equilibrium, the levels), daily ones (the bias), 4-hour ones (the SNR trend). */
@@ -73,6 +76,7 @@ export interface Market {
   monthMidRunner: MonthMidRunner;
   bankSweepRunner: BankSweepRunner;
   trFiboRunner: TrFiboRunner;
+  zonaTroykaRunner: ZonaTroykaRunner;
   /** Positions that were still open when the market started (restored from Postgres). */
   restored: TradeDTO[];
   /** Wall-clock time of the last price tick (null until the first one). Tells an open market from a closed one. */
@@ -361,6 +365,28 @@ export class MarketRegistry {
     });
     trFiboRunner.candleStore.seedFromHistory(m15Seed);
 
+    // «Zona + Troyka»: 5-minute and 1-hour candles are the ones already loaded; the 4-hour ones for the zones are asked again until they arrive.
+    const zonaTroykaRunner: ZonaTroykaRunner = new ZonaTroykaRunner({ userId, symbol, strategy: ZONA_TROYKA_STRATEGY, timeframe: '5m', unit }, (output) => {
+      hub()?.broadcastFor(symbol, { type: 'update-zona-troyka', symbol, output, candles: zonaTroykaRunner.candleStore.getCandles() });
+      if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+    });
+    zonaTroykaRunner.candleStore.seedFromHistory(history);
+    zonaTroykaRunner.h1Store.seedFromHistory(h1History);
+    zonaTroykaRunner.setDailyCandles(dailyHistory);
+    let ztHistoryLoaded = false;
+    zonaTroykaRunner.h4Store.seedFromHistory(
+      await fetchCandles(symbol, H4_SECONDS, ZT_H4_HISTORY_COUNT).then(
+        (candles) => {
+          ztHistoryLoaded = true;
+          return candles;
+        },
+        (err) => {
+          console.error(`${tag} Zona + Troyka 4h history load failed (will retry):`, err instanceof Error ? err.message : err);
+          return [];
+        },
+      ),
+    );
+
     // Section 46: restore open positions across restarts from Postgres, not memory.
     // Only positions someone actually holds (legacy rows without an account are closed by migration).
     const restored: TradeDTO[] = [];
@@ -394,10 +420,28 @@ export class MarketRegistry {
     await restoreAll(MONTH_MID_STRATEGY, (t) => monthMidRunner.hydrateFromOpenTrade(t));
     await restore(BANK_SWEEP_STRATEGY, (t) => bankSweepRunner.hydrateFromOpenTrade(t));
     await restore(TR_FIBO_STRATEGY, (t) => trFiboRunner.hydrateFromOpenTrade(t));
+    await restoreAll(ZONA_TROYKA_STRATEGY, (t) => zonaTroykaRunner.hydrateFromOpenTrade(t));
     await restore(SNR_KVAZIMODO_STRATEGY, (t) => snrRunner.hydrateFromOpenTrade(t));
     await restore(BIAS_SNR_STRATEGY, (t) => biasSnrRunner.hydrateFromOpenTrade(t));
 
     const timers = [
+      setInterval(async () => {
+        try {
+          zonaTroykaRunner.candleStore.reconcile(await fetchCandles(symbol, GRANULARITY_SECONDS, 10));
+          zonaTroykaRunner.h1Store.reconcile(await fetchCandles(symbol, H1_SECONDS, 6));
+          zonaTroykaRunner.h4Store.reconcile(await fetchCandles(symbol, H4_SECONDS, ztHistoryLoaded ? 8 : ZT_H4_HISTORY_COUNT));
+          ztHistoryLoaded = true;
+        } catch (err) {
+          console.error(`${tag} Zona + Troyka candle reconciliation failed:`, err);
+        }
+      }, RECONCILE_INTERVAL_MS),
+      setInterval(async () => {
+        try {
+          zonaTroykaRunner.setDailyCandles(await fetchCandles(symbol, DAY_SECONDS, DAILY_HISTORY_COUNT));
+        } catch (err) {
+          console.error(`${tag} Zona + Troyka daily refresh failed:`, err);
+        }
+      }, DAILY_REFRESH_INTERVAL_MS),
       setInterval(async () => {
         try {
           runner.candleStore.reconcile(await fetchCandles(symbol, GRANULARITY_SECONDS, 10));
@@ -568,6 +612,7 @@ export class MarketRegistry {
         void monthMidRunner.tick(tick.price, tick.time);
         void bankSweepRunner.tick(tick.price, tick.time);
         void trFiboRunner.tick(tick.price, tick.time);
+        void zonaTroykaRunner.tick(tick.price, tick.time);
         for (const listener of this.tickListeners.get(symbol) ?? []) listener(tick.price, tick.time);
       },
       (err) => console.error(`${tag} Price stream error (will retry):`, err.message),
@@ -588,6 +633,7 @@ export class MarketRegistry {
       monthMidRunner,
       bankSweepRunner,
       trFiboRunner,
+      zonaTroykaRunner,
       restored,
       lastTickAt: Date.now(),
       stop: () => {

@@ -16,7 +16,7 @@ export interface AuthorDTO {
 }
 
 const ASSIGN_KEY = 'strategy.authors';
-export const STRATEGY_IDS = ['TROYKA', 'TROYKA_H1', 'AI', 'AI_LONG', 'FIBO_QM', 'FIBO_QM_H1', 'FIBO_QM_H4', 'FIBO_QM_M5', 'SR_ZONE', 'ZONA_SHAM', 'TREND_FIBO', 'KUNLIK_BIAS', 'SNR_KVAZIMODO', 'BIAS_SNR', 'MONTH_MID', 'BANK_SWEEP', 'TR_FIBO'] as const;
+export const STRATEGY_IDS = ['TROYKA', 'TROYKA_H1', 'AI', 'AI_LONG', 'FIBO_QM', 'FIBO_QM_H1', 'FIBO_QM_H4', 'FIBO_QM_M5', 'SR_ZONE', 'ZONA_SHAM', 'TREND_FIBO', 'KUNLIK_BIAS', 'SNR_KVAZIMODO', 'BIAS_SNR', 'MONTH_MID', 'BANK_SWEEP', 'TR_FIBO', 'ZONA_TROYKA'] as const;
 export type Assignments = Partial<Record<(typeof STRATEGY_IDS)[number], string>>;
 
 const toDto = (r: { id: string; name: string; bio: string; about: string; socials: unknown; avatar: string | null; color: string; sortOrder: number }): AuthorDTO => ({

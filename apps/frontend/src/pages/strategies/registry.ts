@@ -3,6 +3,7 @@ import { AiAnalysisTab, AiEntriesTab, AiLongAnalysisTab, AiLongEntriesTab, FiboQ
 import { MmAnalysisTab, MmEntriesTab } from './mmTabs';
 import { BkAnalysisTab, BkEntriesTab } from './bkTabs';
 import { TrfAnalysisTab, TrfEntriesTab } from './trfTabs';
+import { ZtAnalysisTab, ZtEntriesTab } from './ztTabs';
 import { SrAnalysisTab, SrEntriesTab } from './srTabs';
 import { KbAnalysisTab, KbEntriesTab } from './kbTabs';
 import { BiasSnrAnalysisTab, BiasSnrEntriesTab, SnrAnalysisTab, SnrEntriesTab } from './snrTabs';
@@ -28,5 +29,6 @@ export const TABS: Record<StrategyId, { analysis: () => React.JSX.Element; entri
   MONTH_MID: { analysis: MmAnalysisTab, entries: MmEntriesTab },
   BANK_SWEEP: { analysis: BkAnalysisTab, entries: BkEntriesTab },
   TR_FIBO: { analysis: TrfAnalysisTab, entries: TrfEntriesTab },
+  ZONA_TROYKA: { analysis: ZtAnalysisTab, entries: ZtEntriesTab },
   BIAS_SNR: { analysis: BiasSnrAnalysisTab, entries: BiasSnrEntriesTab },
 };
