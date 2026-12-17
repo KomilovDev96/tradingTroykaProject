@@ -1,7 +1,6 @@
 import type { StrategyId } from '../../entities/strategy/model/types';
 import { AiAnalysisTab, AiEntriesTab, AiLongAnalysisTab, AiLongEntriesTab, FiboQmAnalysisTab, FiboQmEntriesTab, H1Analysis, H1Entries, TroykaAnalysis, TroykaEntries } from './tabs';
 import { SrAnalysisTab, SrEntriesTab } from './srTabs';
-import { DoAnalysisTab, DoEntriesTab } from './doTabs';
 import { KbAnalysisTab, KbEntriesTab } from './kbTabs';
 import { BiasSnrAnalysisTab, BiasSnrEntriesTab, SnrAnalysisTab, SnrEntriesTab } from './snrTabs';
 import { TfAnalysisTab, TfEntriesTab } from './tfTabs';
@@ -16,7 +15,6 @@ export const TABS: Record<StrategyId, { analysis: () => React.JSX.Element; entri
   SR_ZONE: { analysis: SrAnalysisTab, entries: SrEntriesTab },
   ZONA_SHAM: { analysis: ZsAnalysisTab, entries: ZsEntriesTab },
   TREND_FIBO: { analysis: TfAnalysisTab, entries: TfEntriesTab },
-  DIAPAZON_OB: { analysis: DoAnalysisTab, entries: DoEntriesTab },
   KUNLIK_BIAS: { analysis: KbAnalysisTab, entries: KbEntriesTab },
   SNR_KVAZIMODO: { analysis: SnrAnalysisTab, entries: SnrEntriesTab },
   BIAS_SNR: { analysis: BiasSnrAnalysisTab, entries: BiasSnrEntriesTab },

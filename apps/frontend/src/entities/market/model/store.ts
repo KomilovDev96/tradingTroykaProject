@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Candle, EngineOutput, FiboQmOutput, SrZoneOutput, ZonaShamOutput, TrendFiboOutput, DiapazonObOutput, KunlikBiasOutput, SnrOutput, LongTermOutput } from '../../strategy/model/types';
+import type { Candle, EngineOutput, FiboQmOutput, SrZoneOutput, ZonaShamOutput, TrendFiboOutput, KunlikBiasOutput, SnrOutput, LongTermOutput } from '../../strategy/model/types';
 import { GOLD, setDisplaySymbol } from '../../../shared/lib/instrument';
 import { readStoredTimezone, storeTimezone } from '../../../shared/lib/time';
 
@@ -36,8 +36,6 @@ interface MarketState {
   zsOutput: ZonaShamOutput | null;
   tfCandles: Candle[];
   tfOutput: TrendFiboOutput | null;
-  doCandles: Candle[];
-  doOutput: DiapazonObOutput | null;
   kbCandles: Candle[];
   kbOutput: KunlikBiasOutput | null;
   nrCandles: Candle[];
@@ -57,7 +55,6 @@ interface MarketState {
     srZone?: { candles: Candle[]; output: SrZoneOutput | null };
     zonaSham?: { candles: Candle[]; output: ZonaShamOutput | null };
     trendFibo?: { candles: Candle[]; output: TrendFiboOutput | null };
-    diapazonOb?: { candles: Candle[]; output: DiapazonObOutput | null };
     kunlikBias?: { candles: Candle[]; output: KunlikBiasOutput | null };
     snr?: { candles: Candle[]; output: SnrOutput | null };
     biasSnr?: { candles: Candle[]; output: SnrOutput | null };
@@ -68,7 +65,6 @@ interface MarketState {
   applySrUpdate: (data: { output: SrZoneOutput; candles: Candle[] }) => void;
   applyZsUpdate: (data: { output: ZonaShamOutput; candles: Candle[] }) => void;
   applyTfUpdate: (data: { output: TrendFiboOutput; candles: Candle[] }) => void;
-  applyDoUpdate: (data: { output: DiapazonObOutput; candles: Candle[] }) => void;
   applyKbUpdate: (data: { output: KunlikBiasOutput; candles: Candle[] }) => void;
   applyNrUpdate: (data: { output: SnrOutput; candles: Candle[] }) => void;
   applyBsUpdate: (data: { output: SnrOutput; candles: Candle[] }) => void;
@@ -86,7 +82,7 @@ export const useMarketStore = create<MarketState>((set, get) => ({
     }
     setDisplaySymbol(symbol);
     // The old pair's candles must not flash under the new pair's name while its snapshot is on the way.
-    set({ symbol, instrument: null, candles: [], output: null, longTermCandles: [], longTermOutput: null, fiboQmCandles: [], fiboQmOutput: null, srCandles: [], srOutput: null, zsCandles: [], zsOutput: null, tfCandles: [], tfOutput: null, doCandles: [], doOutput: null, kbCandles: [], kbOutput: null, nrCandles: [], nrOutput: null, bsCandles: [], bsOutput: null });
+    set({ symbol, instrument: null, candles: [], output: null, longTermCandles: [], longTermOutput: null, fiboQmCandles: [], fiboQmOutput: null, srCandles: [], srOutput: null, zsCandles: [], zsOutput: null, tfCandles: [], tfOutput: null, kbCandles: [], kbOutput: null, nrCandles: [], nrOutput: null, bsCandles: [], bsOutput: null });
   },
   instrument: null,
   connectionStatus: 'connecting',
@@ -102,8 +98,6 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   zsOutput: null,
   tfCandles: [],
   tfOutput: null,
-  doCandles: [],
-  doOutput: null,
   kbCandles: [],
   kbOutput: null,
   nrCandles: [],
@@ -117,15 +111,14 @@ export const useMarketStore = create<MarketState>((set, get) => ({
     storeTimezone(tz);
     set({ timezone: tz });
   },
-  applySnapshot: ({ instrument, candles, output, longTerm, fiboQm, srZone, zonaSham, trendFibo, diapazonOb, kunlikBias, snr, biasSnr }) =>
-    set({ instrument, candles, output, longTermCandles: longTerm?.candles ?? [], longTermOutput: longTerm?.output ?? null, fiboQmCandles: fiboQm?.candles ?? [], fiboQmOutput: fiboQm?.output ?? null, srCandles: srZone?.candles ?? [], srOutput: srZone?.output ?? null, zsCandles: zonaSham?.candles ?? [], zsOutput: zonaSham?.output ?? null, tfCandles: trendFibo?.candles ?? [], tfOutput: trendFibo?.output ?? null, doCandles: diapazonOb?.candles ?? [], doOutput: diapazonOb?.output ?? null, kbCandles: kunlikBias?.candles ?? [], kbOutput: kunlikBias?.output ?? null, nrCandles: snr?.candles ?? [], nrOutput: snr?.output ?? null, bsCandles: biasSnr?.candles ?? [], bsOutput: biasSnr?.output ?? null }),
+  applySnapshot: ({ instrument, candles, output, longTerm, fiboQm, srZone, zonaSham, trendFibo, kunlikBias, snr, biasSnr }) =>
+    set({ instrument, candles, output, longTermCandles: longTerm?.candles ?? [], longTermOutput: longTerm?.output ?? null, fiboQmCandles: fiboQm?.candles ?? [], fiboQmOutput: fiboQm?.output ?? null, srCandles: srZone?.candles ?? [], srOutput: srZone?.output ?? null, zsCandles: zonaSham?.candles ?? [], zsOutput: zonaSham?.output ?? null, tfCandles: trendFibo?.candles ?? [], tfOutput: trendFibo?.output ?? null, kbCandles: kunlikBias?.candles ?? [], kbOutput: kunlikBias?.output ?? null, nrCandles: snr?.candles ?? [], nrOutput: snr?.output ?? null, bsCandles: biasSnr?.candles ?? [], bsOutput: biasSnr?.output ?? null }),
   applyUpdate: ({ output, candles }) => set({ output, candles }),
   applyLongTermUpdate: ({ output, candles }) => set({ longTermOutput: output, longTermCandles: candles }),
   applyFiboQmUpdate: ({ output, candles }) => set({ fiboQmOutput: output, fiboQmCandles: candles }),
   applySrUpdate: ({ output, candles }) => set({ srOutput: output, srCandles: candles }),
   applyZsUpdate: ({ output, candles }) => set({ zsOutput: output, zsCandles: candles }),
   applyTfUpdate: ({ output, candles }) => set({ tfOutput: output, tfCandles: candles }),
-  applyDoUpdate: ({ output, candles }) => set({ doOutput: output, doCandles: candles }),
   applyKbUpdate: ({ output, candles }) => set({ kbOutput: output, kbCandles: candles }),
   applyNrUpdate: ({ output, candles }) => set({ nrOutput: output, nrCandles: candles }),
   applyBsUpdate: ({ output, candles }) => set({ bsOutput: output, bsCandles: candles }),

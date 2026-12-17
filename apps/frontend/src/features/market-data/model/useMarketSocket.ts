@@ -14,7 +14,6 @@ export function useMarketSocket() {
   const applySrUpdate = useMarketStore((s) => s.applySrUpdate);
   const applyZsUpdate = useMarketStore((s) => s.applyZsUpdate);
   const applyTfUpdate = useMarketStore((s) => s.applyTfUpdate);
-  const applyDoUpdate = useMarketStore((s) => s.applyDoUpdate);
   const applyKbUpdate = useMarketStore((s) => s.applyKbUpdate);
   const applyNrUpdate = useMarketStore((s) => s.applyNrUpdate);
   const applyBsUpdate = useMarketStore((s) => s.applyBsUpdate);
@@ -55,7 +54,6 @@ export function useMarketSocket() {
             srZone: message.srZone,
             zonaSham: message.zonaSham,
             trendFibo: message.trendFibo,
-            diapazonOb: message.diapazonOb,
             kunlikBias: message.kunlikBias,
             snr: message.snr,
             biasSnr: message.biasSnr,
@@ -72,8 +70,6 @@ export function useMarketSocket() {
           applyZsUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'update-trend-fibo') {
           applyTfUpdate({ output: message.output, candles: message.candles ?? [] });
-        } else if (message.type === 'update-diapazon-ob') {
-          applyDoUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'update-kunlik-bias') {
           applyKbUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'update-snr') {
@@ -102,7 +98,7 @@ export function useMarketSocket() {
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       socket?.close();
     };
-  }, [applySnapshot, applyUpdate, applyLongTermUpdate, applyFiboQmUpdate, applySrUpdate, applyZsUpdate, applyTfUpdate, applyDoUpdate, applyKbUpdate, applyNrUpdate, applyBsUpdate, setConnectionStatus, queryClient]);
+  }, [applySnapshot, applyUpdate, applyLongTermUpdate, applyFiboQmUpdate, applySrUpdate, applyZsUpdate, applyTfUpdate, applyKbUpdate, applyNrUpdate, applyBsUpdate, setConnectionStatus, queryClient]);
 
   // Switching the pair: tell the server which one to stream.
   useEffect(() => {

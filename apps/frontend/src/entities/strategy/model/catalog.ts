@@ -107,15 +107,6 @@ export const CATALOG: CatalogStrategy[] = [
     whenKeys: ['strat.e.tf.when1', 'strat.e.tf.when2', 'strat.e.tf.when3'],
   },
   {
-    id: 'DIAPAZON_OB',
-    authorId: 'team',
-    nameKey: 'strategyName.diapazonOb',
-    descKey: 'strat.do.desc',
-    tagKey: 'strat.tag.diapazonOb',
-    adminOnly: false,
-    whenKeys: ['strat.e.do.when1', 'strat.e.do.when2', 'strat.e.do.when3'],
-  },
-  {
     id: 'KUNLIK_BIAS',
     authorId: 'anon',
     nameKey: 'strategyName.kunlikBias',
