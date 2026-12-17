@@ -202,6 +202,24 @@ describe('Zona + Sham: the live step', () => {
     const touch = stepZonaSham(first.state, { currentPrice: support.top - 0.05, currentTime: closeTime + 1000, m30: history.slice(0, -1), daily: trendUp, variants: ['SCALP'] });
     expect(touch.output.position).toMatchObject({ variant: 'SCALP', direction: 'BUY', pattern: null });
   });
+
+  it('does not scalp the touch against a strong 5-minute candle (17.12 01:20: a falling candle closed on its low just before)', () => {
+    const zones = findZsZones(history);
+    const support = zones.find((z) => z.bottom < 101 && z.top > 99.5)!;
+    const run = (m5: Candle[]) => {
+      const input = { currentTime: closeTime, m30: history.slice(0, -1), daily: trendUp, variants: ['SCALP'] as const, m5 };
+      const first = stepZonaSham(createZonaShamState(), { ...input, currentPrice: support.top + 0.5 });
+      return stepZonaSham(first.state, { ...input, currentPrice: support.top - 0.05, currentTime: closeTime + 1000 }).output.position;
+    };
+    const m5At = (open: number, high: number, low: number, close: number): Candle[] => [{ time: closeTime - 300_000, open, high, low, close }];
+    // Falling candle, body = the whole range: the BUY is skipped.
+    expect(run(m5At(support.top + 3, support.top + 3, support.top + 0.5, support.top + 0.5))).toBeNull();
+    // A rising candle, or a falling one with a long lower shadow (a small body), does not stop it.
+    expect(run(m5At(support.top + 0.5, support.top + 1.5, support.top + 0.4, support.top + 1.4))).not.toBeNull();
+    expect(run(m5At(support.top + 1.5, support.top + 1.6, support.top - 2, support.top + 1.2))).not.toBeNull();
+    // The 5-minute candles absent: the old behaviour.
+    expect(run([])).not.toBeNull();
+  });
 });
 
 describe('SCALP with a 5-minute signal candle', () => {

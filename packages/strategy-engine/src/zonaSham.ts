@@ -331,6 +331,18 @@ export function detectDaySetup(closed: Candle[], zones: ZsZone[] = findZsZones(c
 const zoneKey = (z: ZsZone) => `${z.scope}:${z.bottom.toFixed(5)}`;
 
 /**
+ * The touch scalp enters without a candle of its own, but it does not enter against a strong one: the last closed 5-minute candle
+ * ran against the trade (a falling one for a BUY, a rising one for a SELL) with a body of at least half of its range.
+ * Without 5-minute candles in the input the check is skipped.
+ */
+export function candleAgainst(m5: Candle[] | undefined, currentTime: number, direction: 'BUY' | 'SELL'): boolean {
+  const last = m5?.filter((c) => c.time + ZS_SCALP_MS <= currentTime).at(-1);
+  if (!last || range(last) <= 0) return false;
+  const against = direction === 'BUY' ? last.close < last.open : last.close > last.open;
+  return against && body(last) >= 0.5 * range(last);
+}
+
+/**
  * SCALP: the price `previous` was outside a zone and `price` is inside it, having come from its near side.
  * `m30Atr` sizes the stop buffer. Returns the setup at `price`, or null.
  */
@@ -480,7 +492,7 @@ export function stepZonaSham(state: ZonaShamState, input: ZonaShamInput): { stat
     }
     if (!setup && allowed.includes('SCALP') && previousPrice !== null && analysis.zones.length > 0) {
       const scalp = detectScalpTouch(previousPrice, currentPrice, currentTime, analysis.zones, zsAtr(closed));
-      if (scalp && trendAllows(analysis.trend, scalp.direction) && !(lastScalp && lastScalp.key === zoneKey(scalp.zone) && currentTime - lastScalp.time < SCALP_COOLDOWN_MS)) setup = scalp;
+      if (scalp && trendAllows(analysis.trend, scalp.direction) && !candleAgainst(input.m5, currentTime, scalp.direction) && !(lastScalp && lastScalp.key === zoneKey(scalp.zone) && currentTime - lastScalp.time < SCALP_COOLDOWN_MS)) setup = scalp;
     }
     // SCALP with a candle: a signal candle has just closed on 5 minutes at a zone.
     if (!setup && allowed.includes('SCALP') && input.m5 && analysis.zones.length > 0) {
