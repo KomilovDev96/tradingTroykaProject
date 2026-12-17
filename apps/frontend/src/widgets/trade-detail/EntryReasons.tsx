@@ -48,6 +48,12 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
   const why = query.data;
   const price = (v: number) => priceText(v, trade.symbol);
   const time = (v: number) => formatDateTime(v, timezone);
+  // The same moment in seconds only, to put on the chart marks so both charts of the trade can be compared.
+  const hms = (v: number) => time(v).slice(-8);
+  // Timeframe of the drawn candles and the moment of the signal candle (both only where the drawing shows a candle signal).
+  let frame: string | null = null;
+  let signalAt: number | null = null;
+  const entryMark = { time: trade.confirmationTime, position: (trade.direction === 'BUY' ? 'belowBar' : 'aboveBar') as 'belowBar' | 'aboveBar', shape: (trade.direction === 'BUY' ? 'arrowUp' : 'arrowDown') as 'arrowUp' | 'arrowDown', color: BLUE, text: `${t('feed.entry')} ${hms(trade.confirmationTime)}` };
   const zone = (z: { top: number; bottom: number }) => `${price(z.bottom)} – ${price(z.top)}`;
   const buy = trade.direction === 'BUY';
 
@@ -88,9 +94,11 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
         levels={levels}
         symbol={trade.symbol}
         height={HEIGHT}
-        markers={[{ time: s.candleTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: GOLD, text: t(`sr.pattern.${s.pattern}` as const) }]}
+        markers={[{ time: s.candleTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: GOLD, text: `${t(`sr.pattern.${s.pattern}` as const)} ${hms(s.candleTime)}` }, entryMark]}
       />
     );
+    frame = 'M15';
+    signalAt = s.candleTime;
     steps = [
       s.zone ? t(buy ? 'why.sr.zoneBuy' : 'why.sr.zoneSell', { zone: zone(s.zone), n: s.zone.touches }) : t('why.sr.retest'),
       t('why.sr.pattern', { pattern: t(`sr.pattern.${s.pattern}` as const), time: time(s.candleTime) }),
@@ -121,11 +129,13 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
         levels={levels}
         drawing={rects}
         height={HEIGHT}
-        markers={[{ time: why.signalTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: GOLD, text: why.pattern ? t(`zs.pattern.${why.pattern}` as const) : t('feed.entry') }]}
+        markers={why.pattern ? [{ time: why.signalTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: GOLD, text: `${t(`zs.pattern.${why.pattern}` as const)} ${hms(why.signalTime)}` }, entryMark] : [entryMark]}
         focus={{ key: 1, from: Math.max(0, (at < 0 ? why.candles.length - 1 : at) - 50), to: Math.min(why.candles.length, (at < 0 ? why.candles.length - 1 : at) + 30) }}
       />
     );
     const hit = tp !== null && tp !== undefined && trade.exitPrice !== null && Math.abs(trade.exitPrice - tp) < Math.abs(trade.exitPrice - trade.stopLoss);
+    frame = 'M30';
+    signalAt = why.pattern ? why.signalTime : null;
     steps = [
       ...(why.zone ? [t('why.zs.zone', { zone: zone(why.zone), scope: t(why.zone.scope === 'GLOBAL' ? 'why.zs.global' : 'why.zs.local'), n: why.zone.touches })] : []),
       why.variant === 'SCALP' && !why.pattern ? t('why.zs.scalp', { time: time(why.signalTime) }) : why.pattern ? t('why.zs.pattern', { pattern: t(`zs.pattern.${why.pattern}` as const), time: time(why.signalTime) }) : t('why.zs.candle', { time: time(why.signalTime) }),
@@ -160,11 +170,13 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
         levels={levels}
         drawing={bands}
         height={HEIGHT}
-        markers={[{ time: why.signalTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: GOLD, text: why.pattern ? t(`zs.pattern.${why.pattern}` as const) : t('feed.entry') }]}
+        markers={why.pattern ? [{ time: why.signalTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: GOLD, text: `${t(`zs.pattern.${why.pattern}` as const)} ${hms(why.signalTime)}` }, entryMark] : [entryMark]}
         focus={{ key: 1, from: Math.max(0, (at < 0 ? why.candles.length - 1 : at) - 50), to: Math.min(why.candles.length, (at < 0 ? why.candles.length - 1 : at) + 25) }}
       />
     );
     const zoneOf = buy ? g.buyZone : g.sellZone;
+    frame = 'M15';
+    signalAt = why.pattern ? why.signalTime : null;
     steps = [
       t('why.do.grid', { price: price(g.center), step: price(g.step), lower: price(g.lower[0]), upper: price(g.upper[0]) }),
       t(buy ? 'why.do.zoneBuy' : 'why.do.zoneSell', { zone: zone({ top: Math.max(zoneOf.inner, zoneOf.outer), bottom: Math.min(zoneOf.inner, zoneOf.outer) }) }),
@@ -217,6 +229,9 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
     ];
   }
 
+  // Signal candle (its open) and entry (its close, or the touch itself) side by side, to compare with the trade chart above.
+  if (signalAt !== null) steps = [...steps, t('why.times', { signal: time(signalAt), entry: time(trade.confirmationTime) })];
+
   return (
     <section>
       <Typography.Title level={5} style={{ marginTop: 0 }}>
@@ -234,6 +249,7 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
         <Alert type="info" showIcon title={t('why.none')} />
       ) : (
         <>
+          {frame && <Tag style={{ margin: '0 0 8px' }}>{frame}</Tag>}
           <div style={{ minWidth: 0, marginBottom: 12 }}>{drawing}</div>
           <ol style={{ margin: 0, paddingInlineStart: 20, display: 'grid', gap: 6 }}>
             {steps.map((step) => (

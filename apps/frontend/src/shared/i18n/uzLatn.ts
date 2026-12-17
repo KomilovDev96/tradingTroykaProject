@@ -1390,6 +1390,7 @@ export const uzLatn: Dictionary = {
   "why.zs.scalp": "Narx zonaga tegdi ({time}): skalping, kiriş darhol, shamsiz.",
   "why.zs.pattern": "«{pattern}» signal şami {time} da yopildi: kiriş uning yopilişidan so'ng darhol.",
   "why.zs.candle": "Signal şami {time} da yopildi: kiriş uning yopilişidan so'ng darhol.",
+  "why.times": "Vaqt: signal şami {signal} da oçildi, kiriş {entry} da (şam yopilişida). Şu vaqtlar ikkala grafikning belgilarida ham turibdi.",
   "why.zs.rr": "Kiriş {entry}, stop {stop}, maqsad {target}: maqsad stopdan {rr} baravar uzoqroq.",
   "why.zs.closedTp": "Maqsad bo'yiça yopildi: narx {price} ga yetdi ({time}).",
   "why.zs.closedSl": "Stop bo'yiça yopildi: narx {price} dan o'tdi ({time}).",

@@ -21,6 +21,7 @@ const TIMEFRAME: Record<number, string> = { 300: 'M5', 900: 'M15', 1800: 'M30', 
 /** The candles around one trade, with its entry, exit, stop and targets. */
 function TradeChart({ trade }: { trade: TradeDTO }) {
   const t = useT();
+  const timezone = useMarketStore((s) => s.timezone);
   const query = useQuery({
     queryKey: ['trade-chart', trade.id, trade.exitTime],
     queryFn: () => getJson<{ granularity: number; candles: Candle[] }>(`/api/trades/${trade.id}/chart`),
@@ -41,10 +42,10 @@ function TradeChart({ trade }: { trade: TradeDTO }) {
     ...targets.map((price, i) => ({ price, color: GREEN, title: `TP${i + 1}` })),
   ];
   const markers: ChartMarker[] = [
-    { time: trade.confirmationTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: BLUE, text: t('feed.entry') },
+    { time: trade.confirmationTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: BLUE, text: `${t('feed.entry')} ${formatDateTime(trade.confirmationTime, timezone).slice(-8)}` },
   ];
   if (trade.exitTime !== null) {
-    markers.push({ time: trade.exitTime, position: buy ? 'aboveBar' : 'belowBar', shape: 'circle', color: pnl >= 0 ? GREEN : RED, text: t('feed.exit') });
+    markers.push({ time: trade.exitTime, position: buy ? 'aboveBar' : 'belowBar', shape: 'circle', color: pnl >= 0 ? GREEN : RED, text: `${t('feed.exit')} ${formatDateTime(trade.exitTime, timezone).slice(-8)}` });
   }
   const { candles, granularity } = query.data;
 
