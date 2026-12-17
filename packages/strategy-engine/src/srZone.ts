@@ -230,6 +230,15 @@ const lowerShadow = (c: Candle) => Math.min(c.open, c.close) - c.low;
 /** Shapes in BUY space. `PIERCING` is only used mirrored (dark cloud cover), `INVERTED_HAMMER` only upright. */
 type Shape = 'HAMMER' | 'INVERTED_HAMMER' | 'ENGULFING' | 'DOJI_STAR' | 'PIERCING';
 
+/**
+ * A hammer is a bottom signal (the cheat sheet: "appears in a downtrend"): the candle's low must be at the low of the last five
+ * candles (within a tenth of its range). After a rise the same shape is a hanging man, not a buy.
+ */
+function atFallLow(candles: Candle[], i: number): boolean {
+  if (i < 5) return true;
+  return candles[i].low <= Math.min(...candles.slice(i - 5, i).map((x) => x.low)) + 0.1 * range(candles[i]);
+}
+
 function shapeAt(candles: Candle[], i: number, allowed: readonly Shape[]): { shape: Shape; span: number } | null {
   const c = candles[i];
   const p = candles[i - 1];
@@ -240,8 +249,8 @@ function shapeAt(candles: Candle[], i: number, allowed: readonly Shape[]): { sha
   if (allowed.includes('DOJI_STAR') && pp && pp.close < pp.open && body(pp) >= 0.5 * range(pp) && body(p) <= 0.1 * range(p) && up && c.close > (pp.open + pp.close) / 2)
     return { shape: 'DOJI_STAR', span: 3 };
   if (allowed.includes('ENGULFING') && prevDown && up && c.open <= p.close + 0.05 * body(p) && c.close >= p.open && body(c) > body(p)) return { shape: 'ENGULFING', span: 2 };
-  if (allowed.includes('HAMMER') && lowerShadow(c) >= 2 * body(c) && lowerShadow(c) >= 2 * upperShadow(c) && upperShadow(c) <= 0.25 * range(c)) return { shape: 'HAMMER', span: 1 };
-  if (allowed.includes('INVERTED_HAMMER') && upperShadow(c) >= 2 * body(c) && upperShadow(c) >= 2 * lowerShadow(c) && lowerShadow(c) <= 0.25 * range(c))
+  if (allowed.includes('HAMMER') && lowerShadow(c) >= 2 * body(c) && lowerShadow(c) >= 2 * upperShadow(c) && upperShadow(c) <= 0.25 * range(c) && atFallLow(candles, i)) return { shape: 'HAMMER', span: 1 };
+  if (allowed.includes('INVERTED_HAMMER') && upperShadow(c) >= 2 * body(c) && upperShadow(c) >= 2 * lowerShadow(c) && lowerShadow(c) <= 0.25 * range(c) && atFallLow(candles, i))
     return { shape: 'INVERTED_HAMMER', span: 1 };
   // Last: a single candle with a long shadow says more than a half-way recovery.
   if (allowed.includes('PIERCING') && prevDown && body(p) >= 0.5 * range(p) && up && c.open <= p.close + 0.1 * body(p) && c.close > (p.open + p.close) / 2 && c.close < p.open)

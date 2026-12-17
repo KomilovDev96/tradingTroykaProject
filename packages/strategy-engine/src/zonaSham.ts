@@ -246,6 +246,16 @@ const lowerShadow = (c: Candle) => Math.min(c.open, c.close) - c.low;
 /** Shapes in BUY space. Mirrored they are the SELL ones: HAMMER → shooting star, INVERTED_HAMMER → hanging man, PIERCING → dark cloud cover. */
 export type Shape = 'HAMMER' | 'INVERTED_HAMMER' | 'ENGULFING' | 'HARAMI' | 'PIERCING' | 'DOJI_STAR' | 'TWEEZER' | 'SOLDIERS';
 
+/**
+ * A hammer is a bottom signal (the cheat sheet: "appears in a downtrend"): the candle's low must be at the low of the last five
+ * candles (within a tenth of its range). After a rise the same shape is a hanging man, not a buy. In SELL space (mirrored) the same
+ * check says the shooting star / hanging man stands at a top.
+ */
+function atFallLow(candles: Candle[], i: number): boolean {
+  if (i < 5) return true;
+  return candles[i].low <= Math.min(...candles.slice(i - 5, i).map((x) => x.low)) + 0.1 * range(candles[i]);
+}
+
 export function shapeAt(candles: Candle[], i: number): { shape: Shape; span: number } | null {
   const c = candles[i];
   const p = candles[i - 1];
@@ -259,8 +269,8 @@ export function shapeAt(candles: Candle[], i: number): { shape: Shape; span: num
   if (prevDown && up && c.open <= p.close + 0.05 * body(p) && c.close >= p.open && body(c) > body(p)) return { shape: 'ENGULFING', span: 2 };
   // A big falling candle with a small one inside its body: the fall is losing its strength.
   if (prevDown && body(p) >= 0.5 * range(p) && c.close >= c.open && Math.max(c.open, c.close) <= p.open && Math.min(c.open, c.close) >= p.close && body(c) <= 0.6 * body(p)) return { shape: 'HARAMI', span: 2 };
-  if (lowerShadow(c) >= 2 * body(c) && lowerShadow(c) >= 2 * upperShadow(c) && upperShadow(c) <= 0.25 * range(c)) return { shape: 'HAMMER', span: 1 };
-  if (upperShadow(c) >= 2 * body(c) && upperShadow(c) >= 2 * lowerShadow(c) && lowerShadow(c) <= 0.25 * range(c)) return { shape: 'INVERTED_HAMMER', span: 1 };
+  if (lowerShadow(c) >= 2 * body(c) && lowerShadow(c) >= 2 * upperShadow(c) && upperShadow(c) <= 0.25 * range(c) && atFallLow(candles, i)) return { shape: 'HAMMER', span: 1 };
+  if (upperShadow(c) >= 2 * body(c) && upperShadow(c) >= 2 * lowerShadow(c) && lowerShadow(c) <= 0.25 * range(c) && atFallLow(candles, i)) return { shape: 'INVERTED_HAMMER', span: 1 };
   if (prevDown && body(p) >= 0.5 * range(p) && up && c.open <= p.close + 0.1 * body(p) && c.close > (p.open + p.close) / 2 && c.close < p.open) return { shape: 'PIERCING', span: 2 };
   // Tweezer bottom: a falling candle, then a rising one with the same low and an open where the first closed; both have a real body.
   // (The page gives no tolerance: the lows may differ by 10% of the larger range, the open by 25% of the larger body.)

@@ -79,6 +79,14 @@ describe('Zona + Sham: candles', () => {
     const hammerCandle = at([[100, 105, 99, 104], [101, 101.5, 97, 101.4]]);
     expect(shapeAt(hammerCandle, 1)?.shape).toBe('HAMMER');
   });
+  it('a hammer must stand at the bottom of a fall: the same candle after a rise is not a hammer', () => {
+    // The real XAU/USD 15m candle of 17.12.2026 07:30 that the Classic zones strategy took for a hammer: almost a doji, long lower shadow,
+    // but the five candles before it were rising and its low was above theirs.
+    const afterRise = at([[3671, 3675, 3670, 3674], [3674, 3678, 3672, 3677], [3677, 3680, 3675, 3679], [3679, 3683, 3677, 3681], [3681, 3685, 3679, 3682], [3682.06, 3684.11, 3673.43, 3682.12]]);
+    expect(shapeAt(afterRise, 5)?.shape).not.toBe('HAMMER');
+    const afterFall = at([[3690, 3691, 3686, 3687], [3687, 3688, 3682, 3683], [3683, 3684, 3678, 3679], [3679, 3680, 3675, 3676], [3676, 3677, 3673.8, 3675], [3675, 3677, 3668, 3675.1]]);
+    expect(shapeAt(afterFall, 5)?.shape).toBe('HAMMER');
+  });
   it('knows the tweezer bottom and top: same low (high), the second candle opens where the first closed', () => {
     const bottom = at([[106, 110, 100, 102], [102.5, 107, 100.2, 106]]);
     expect(shapeAt(bottom, 1)).toMatchObject({ shape: 'TWEEZER', span: 2 });
