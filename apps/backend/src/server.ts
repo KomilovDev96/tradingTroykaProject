@@ -351,7 +351,9 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
       res.status(409).json({ error: 'NO_DATA' });
       return;
     }
-    const closed = await target.closePositionFor(accountOf(res).id, price, Date.now());
+    const onlySignalId = typeof req.body?.signalId === 'string' ? req.body.signalId : undefined;
+    // A single open position can be closed on its own; the multi-position runners take the signal id.
+    const closed = await (target as EngineRunner | LongTermRunner).closePositionFor(accountOf(res).id, price, Date.now(), onlySignalId);
     if (!closed) {
       res.status(409).json({ error: 'NO_POSITION' });
       return;

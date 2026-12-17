@@ -9,10 +9,10 @@ import { useClosePosition } from '../model/useClosePosition';
  * «Закрыть позицию» with a confirm step, shared by the chart overlay and the open trades table.
  * Always visible to everyone: inactive (with a hint) while the account holds no position of this strategy.
  */
-export function ClosePositionButton({ strategy, symbol, children, ...buttonProps }: ButtonProps & { strategy: StrategyId; symbol?: string }) {
+export function ClosePositionButton({ strategy, symbol, signalId, children, ...buttonProps }: ButtonProps & { strategy: StrategyId; symbol?: string; signalId?: string }) {
   const t = useT();
   const { message } = App.useApp();
-  const closePosition = useClosePosition(strategy, symbol);
+  const closePosition = useClosePosition(strategy, symbol, signalId);
   const hasPosition = (useOpenTradesQuery(strategy, symbol).data?.length ?? 0) > 0;
   const hint = hasPosition ? null : t('signal.closeNoPosition');
 

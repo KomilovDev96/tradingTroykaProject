@@ -233,7 +233,7 @@ export class LongTermRunner {
   }
 
   /** «Закрыть позицию» for one account: all of the caller's open troikas at the current price. */
-  closePositionFor(accountId: string, currentPrice: number, currentTime: number) {
+  closePositionFor(accountId: string, currentPrice: number, currentTime: number, onlySignalId?: string) {
     return this.enqueue(async () => {
       let pnlPoints = 0;
       let closedAny = false;
@@ -242,6 +242,7 @@ export class LongTermRunner {
         const position = slot.activePosition;
         const dbId = position ? this.openSignals.get(position.signalId) : undefined;
         if (!position || !dbId) continue;
+        if (onlySignalId && dbId !== onlySignalId) continue;
 
         const pnl = position.direction === 'BUY' ? currentPrice - position.entryPrice : position.entryPrice - currentPrice;
         if (!(await closeTradeManually(dbId, accountId, currentPrice, currentTime, pnl))) continue;

@@ -78,7 +78,7 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
             },
           },
           { title: t('trades.colDuration'), render: (_, trade) => formatDuration(now - trade.confirmationTime) },
-          { title: '', key: 'close', render: (_: unknown, trade: TradeDTO) => <ClosePositionButton strategy={trade.strategy as StrategyId} symbol={trade.symbol} size="small" /> },
+          { title: '', key: 'close', render: (_: unknown, trade: TradeDTO) => <ClosePositionButton strategy={trade.strategy as StrategyId} symbol={trade.symbol} signalId={trade.signalId} size="small" /> },
         ])}
       />
       <TradeDetail trade={opened} onClose={() => setOpened(null)} />

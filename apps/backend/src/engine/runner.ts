@@ -202,7 +202,7 @@ export class EngineRunner {
    * «Закрыть позицию» for one account: closes all of the caller's open positions of this strategy at the current price.
    * Returns null when that account holds none. A position nobody holds any more is released from the engine.
    */
-  closePositionFor(accountId: string, currentPrice: number, currentTime: number) {
+  closePositionFor(accountId: string, currentPrice: number, currentTime: number, onlySignalId?: string) {
     return this.enqueue(async () => {
       let pnlPoints = 0;
       let closedAny = false;
@@ -211,6 +211,7 @@ export class EngineRunner {
         const position = slot.activePosition;
         const dbId = position ? this.openSignals.get(position.signalId) : undefined;
         if (!position || !dbId) continue;
+        if (onlySignalId && dbId !== onlySignalId) continue;
 
         const pnl = position.direction === 'BUY' ? currentPrice - position.entryPrice : position.entryPrice - currentPrice;
         if (!(await closeTradeManually(dbId, accountId, currentPrice, currentTime, pnl))) continue;
