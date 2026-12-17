@@ -17,7 +17,7 @@ type Why =
   | { kind: 'FIBO_QM'; candles: Candle[]; setup: FiboQmSetup }
   | { kind: 'SR_ZONE'; candles: Candle[]; setup: SrSetup }
   | { kind: 'CANDLES'; candles: Candle[]; timeframe: 'M5' | 'H1'; run: number[] }
-  | { kind: 'ZONES'; candles: Candle[]; zones: ZsZone[]; zone: ZsZone | null; signalTime: number; pattern: ZsPattern | null; variant: 'DAY' | 'SCALP' | null }
+  | { kind: 'ZONES'; candles: Candle[]; zones: ZsZone[]; zone: ZsZone | null; signalTime: number; pattern: ZsPattern | null; variant: 'DAY' | 'SCALP' | null; seconds: number }
   | { kind: 'RANGE'; candles: Candle[]; grid: DoGrid; signalTime: number; pattern: ZsPattern | null }
   | { kind: 'TEXT'; text: string; setup: string | null; confidence: number | null }
   | { kind: 'NONE' };
@@ -35,6 +35,8 @@ const SHAPE_OF: Record<string, 'HAMMER' | 'INVERTED_HAMMER' | 'ENGULFING' | 'HAR
   PIERCING_LINE: 'PIERCING', DARK_CLOUD_COVER: 'PIERCING', MORNING_DOJI_STAR: 'DOJI_STAR', EVENING_DOJI_STAR: 'DOJI_STAR',
   TWEEZER_BOTTOM: 'TWEEZER', TWEEZER_TOP: 'TWEEZER', THREE_SOLDIERS: 'SOLDIERS', THREE_CROWS: 'SOLDIERS',
 };
+
+const FRAME: Record<number, string> = { 300: 'M5', 900: 'M15', 1800: 'M30', 3600: 'H1', 14400: 'H4' };
 
 /** The reasons of the entry: a drawing of what the strategy saw and the same in numbered words. */
 export function EntryReasons({ trade }: { trade: TradeDTO }) {
@@ -121,7 +123,7 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
         })}
       </g>
     );
-    const at = why.candles.findIndex((c) => c.time <= why.signalTime && why.signalTime < c.time + 30 * 60_000);
+    const at = why.candles.findIndex((c) => c.time <= why.signalTime && why.signalTime < c.time + why.seconds * 1000);
     drawing = (
       <TradingChart
         symbol={trade.symbol}
@@ -130,11 +132,11 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
         drawing={rects}
         height={HEIGHT}
         markers={why.pattern ? [{ time: why.signalTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: GOLD, text: `${t(`zs.pattern.${why.pattern}` as const)} ${hms(why.signalTime)}` }, entryMark] : [entryMark]}
-        focus={{ key: 1, from: Math.max(0, (at < 0 ? why.candles.length - 1 : at) - 50), to: Math.min(why.candles.length, (at < 0 ? why.candles.length - 1 : at) + 30) }}
+        focus={{ key: 1, from: Math.max(0, (at < 0 ? why.candles.length - 1 : at) - 60), to: Math.min(why.candles.length, (at < 0 ? why.candles.length - 1 : at) + 24) }}
       />
     );
     const hit = tp !== null && tp !== undefined && trade.exitPrice !== null && Math.abs(trade.exitPrice - tp) < Math.abs(trade.exitPrice - trade.stopLoss);
-    frame = 'M30';
+    frame = FRAME[why.seconds] ?? null;
     signalAt = why.pattern ? why.signalTime : null;
     steps = [
       ...(why.zone ? [t('why.zs.zone', { zone: zone(why.zone), scope: t(why.zone.scope === 'GLOBAL' ? 'why.zs.global' : 'why.zs.local'), n: why.zone.touches })] : []),

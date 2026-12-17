@@ -2,6 +2,7 @@ import { DEFAULT_DO_CONFIG, makeGrid, detectDaySetup, detectFiboQmSetup, detectS
 import { prisma } from '../db/prisma';
 import type { TradeDTO } from '../db/tradeRepository';
 import { fetchCandles } from './derivClient';
+import { tradeWindow } from './tradeWindow';
 
 /**
  * Why a trade was opened, rebuilt for its detail view from the candles of that moment: the same detection the
@@ -11,7 +12,7 @@ export type EntryReasons =
   | { kind: 'FIBO_QM'; candles: Candle[]; setup: FiboQmSetup }
   | { kind: 'SR_ZONE'; candles: Candle[]; setup: SrSetup }
   | { kind: 'CANDLES'; candles: Candle[]; timeframe: 'M5' | 'H1'; run: number[] }
-  | { kind: 'ZONES'; candles: Candle[]; zones: ZsZone[]; zone: ZsZone | null; signalTime: number; pattern: string | null; variant: 'DAY' | 'SCALP' | null }
+  | { kind: 'ZONES'; candles: Candle[]; zones: ZsZone[]; zone: ZsZone | null; signalTime: number; pattern: string | null; variant: 'DAY' | 'SCALP' | null; seconds: number }
   | { kind: 'RANGE'; candles: Candle[]; grid: DoGrid; signalTime: number; pattern: string | null }
   | { kind: 'TEXT'; text: string; setup: string | null; confidence: number | null }
   | { kind: 'NONE' };
@@ -84,9 +85,23 @@ export async function entryReasons(trade: TradeDTO): Promise<EntryReasons> {
         // The name is only an explanation: the drawing stays without it.
       }
     }
+    // The drawing uses the candle size of the trade chart above (5 minutes for a scalp), so the two can be compared mark by mark.
+    // The zones are still those of the 30-minute candles: they are prices, they stand on any timeframe.
+    let drawn: Candle[] = closed.slice(-140);
+    let seconds = 1800;
+    try {
+      const { granularity } = tradeWindow(confirmationTime, trade.exitTime, trade.timeframe, Date.now());
+      const fine = (await fetchCandles(symbol, granularity, 160, Math.ceil((confirmationTime + 12 * granularity * 1000) / 1000))).filter((c) => c.time % (granularity * 1000) === 0).map(only); // Deriv's first candle of a window may start off the grid
+      if (fine.length >= 40) {
+        drawn = fine;
+        seconds = granularity;
+      }
+    } catch {
+      // The 30-minute candles stay.
+    }
     const price = trade.entryPrice;
     const near = zones.filter((z) => Math.abs((z.top + z.bottom) / 2 - price) <= Math.abs((trade.takeProfit1 ?? price) - price) * 1.2 + 1e-9 || z === zone);
-    return { kind: 'ZONES', candles: closed.slice(-140), zones: near, zone, signalTime: movementStartTime, pattern, variant: trade.strategy === 'ZONA_SHAM' ? (day ? 'DAY' : 'SCALP') : null };
+    return { kind: 'ZONES', candles: drawn, zones: near, zone, signalTime: movementStartTime, pattern, variant: trade.strategy === 'ZONA_SHAM' ? (day ? 'DAY' : 'SCALP') : null, seconds };
   }
 
   if (trade.strategy === 'DIAPAZON_OB') {
