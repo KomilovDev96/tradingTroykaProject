@@ -40,6 +40,8 @@ const STRATEGY: Record<string, Record<Language, string>> = {
   TREND_FIBO: { uz: 'Trend + Fibo', ru: 'Тренд + Фибо' },
   DIAPAZON_OB: { uz: 'Diapazon-OB', ru: 'Диапазон + Стакан' },
   KUNLIK_BIAS: { uz: 'Kunlik bias', ru: 'Дневной биас' },
+  SNR_KVAZIMODO: { uz: 'SNR-Kvazimodo', ru: 'SNR-Квазимодо' },
+  BIAS_SNR: { uz: 'Bias-SNR', ru: 'Биас + SNR' },
   AI: { uz: 'AI-strategiya', ru: 'ИИ-стратегия' },
   AI_LONG: { uz: 'AI uzoq muddat', ru: 'ИИ долгосрок' },
 };

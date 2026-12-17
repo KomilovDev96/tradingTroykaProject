@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Alert, Skeleton, Tag, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import type { DoGrid, KbBias, SrSetup, ZsPattern, ZsZone } from '@troyka/strategy-engine';
+import type { DoGrid, KbBias, SnrAnalysis, SrSetup, ZsPattern, ZsZone } from '@troyka/strategy-engine';
 import { useMarketStore } from '../../entities/market/model/store';
 import type { Candle, FiboQmSetup } from '../../entities/strategy/model/types';
 import type { TradeDTO } from '../../entities/trade/model/types';
@@ -20,6 +20,7 @@ type Why =
   | { kind: 'ZONES'; candles: Candle[]; zones: ZsZone[]; zone: ZsZone | null; signalTime: number; pattern: ZsPattern | null; variant: 'DAY' | 'SCALP' | null; seconds: number }
   | { kind: 'RANGE'; candles: Candle[]; grid: DoGrid; signalTime: number; pattern: ZsPattern | null }
   | { kind: 'BIAS'; candles: Candle[]; bias: KbBias; signalTime: number }
+  | { kind: 'SNR'; candles: Candle[]; analysis: SnrAnalysis; signalTime: number; combined: boolean }
   | { kind: 'TEXT'; text: string; setup: string | null; confidence: number | null }
   | { kind: 'NONE' };
 
@@ -142,6 +143,47 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
     steps = [
       ...(why.zone ? [t('why.zs.zone', { zone: zone(why.zone), scope: t(why.zone.scope === 'GLOBAL' ? 'why.zs.global' : 'why.zs.local'), n: why.zone.touches })] : []),
       why.variant === 'SCALP' && !why.pattern ? t('why.zs.scalp', { time: time(why.signalTime) }) : why.pattern ? t('why.zs.pattern', { pattern: t(`zs.pattern.${why.pattern}` as const), time: time(why.signalTime) }) : t('why.zs.candle', { time: time(why.signalTime) }),
+      ...(tp !== null && tp !== undefined ? [t('why.zs.rr', { entry: price(trade.entryPrice), stop: price(trade.stopLoss), target: price(tp), rr: (Math.abs(tp - trade.entryPrice) / Math.max(1e-9, Math.abs(trade.entryPrice - trade.stopLoss))).toFixed(1) })] : []),
+      ...(trade.exitTime !== null && trade.exitPrice !== null ? [t(hit ? 'why.zs.closedTp' : 'why.zs.closedSl', { price: price(trade.exitPrice), time: time(trade.exitTime) })] : []),
+    ];
+  } else if (why?.kind === 'SNR') {
+    const c = why.analysis.candidate!;
+    const tp = trade.takeProfit1;
+    const hit = tp !== null && tp !== undefined && trade.exitPrice !== null && Math.abs(trade.exitPrice - tp) < Math.abs(trade.exitPrice - trade.stopLoss);
+    const levels: ChartLevel[] = [
+      { price: c.level, color: buy ? GREEN : RED, title: 'SNR', lineStyle: 1 },
+      ...(c.sweepExtreme !== null ? [{ price: c.sweepExtreme, color: BLUE, title: 'SWEEP', lineStyle: 1 }] : []),
+      ...(c.ob ? [{ price: c.ob.mid, color: GOLD, title: 'OB 50%', lineStyle: 1 }] : []),
+      { price: trade.entryPrice, color: BLUE, title: t('feed.entry'), lineStyle: 0 },
+      { price: trade.stopLoss, color: RED, title: t('feed.stop'), lineStyle: 0 },
+      ...(tp !== null && tp !== undefined ? [{ price: tp, color: GREEN, title: 'TP', lineStyle: 0 }] : []),
+    ];
+    const ob = c.ob;
+    const obAt = ob ? why.candles.findIndex((x) => x.time >= ob.time) : -1;
+    const bands = ({ x, y, width }: Projector): ReactNode =>
+      ob && obAt >= 0 ? <rect x={x(obAt)} y={y(ob.high)} width={Math.max(0, width - x(obAt))} height={Math.max(3, Math.abs(y(ob.low) - y(ob.high)))} fill={GOLD} fillOpacity={0.16} stroke={GOLD} strokeOpacity={0.5} /> : null;
+    const at = why.candles.findIndex((x) => x.time === why.signalTime);
+    drawing = (
+      <TradingChart
+        symbol={trade.symbol}
+        candles={why.candles}
+        levels={levels}
+        drawing={bands}
+        height={HEIGHT}
+        markers={[{ time: why.signalTime, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: GOLD, text: `${t('feed.entry')} ${hms(why.signalTime)}` }]}
+        focus={{ key: 1, from: Math.max(0, (at < 0 ? why.candles.length - 1 : at) - 50), to: Math.min(why.candles.length, (at < 0 ? why.candles.length - 1 : at) + 25) }}
+      />
+    );
+    const a = why.analysis;
+    const trendName = (v: 'UP' | 'DOWN' | null) => t(v === 'UP' ? 'sn.trend.UP' : v === 'DOWN' ? 'sn.trend.DOWN' : 'sn.trend.none');
+    steps = [
+      why.combined && a.daily
+        ? t(buy ? 'why.kb.biasBuy' : 'why.kb.biasSell', { level: price(a.daily.sweepLevel), extreme: price(a.daily.extreme), shadow: price(a.daily.shadow) })
+        : t('why.sn.trend', { d1: trendName(a.d1), h4: trendName(a.h4) }),
+      t('why.sn.level', { level: price(c.level), touches: c.touches }),
+      ...(c.sweepExtreme !== null ? [t('why.sn.sweep', { extreme: price(c.sweepExtreme) })] : []),
+      ...(c.ob ? [t('why.sn.ob', { low: price(c.ob.low), high: price(c.ob.high), mid: price(c.ob.mid) })] : []),
+      t('why.sn.candle', { time: time(why.signalTime) }),
       ...(tp !== null && tp !== undefined ? [t('why.zs.rr', { entry: price(trade.entryPrice), stop: price(trade.stopLoss), target: price(tp), rr: (Math.abs(tp - trade.entryPrice) / Math.max(1e-9, Math.abs(trade.entryPrice - trade.stopLoss))).toFixed(1) })] : []),
       ...(trade.exitTime !== null && trade.exitPrice !== null ? [t(hit ? 'why.zs.closedTp' : 'why.zs.closedSl', { price: price(trade.exitPrice), time: time(trade.exitTime) })] : []),
     ];

@@ -17,6 +17,8 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   TREND_FIBO: { prefix: 'how.tf', steps: 8, stop: 3, take: 3, none: 6 },
   DIAPAZON_OB: { prefix: 'how.do', steps: 7, stop: 3, take: 3, none: 6 },
   KUNLIK_BIAS: { prefix: 'how.kb', steps: 7, stop: 3, take: 3, none: 6 },
+  SNR_KVAZIMODO: { prefix: 'how.sn', steps: 7, stop: 3, take: 3, none: 6 },
+  BIAS_SNR: { prefix: 'how.bs', steps: 6, stop: 2, take: 2, none: 4 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>
@@ -147,6 +149,27 @@ const DIAGRAMS: Record<StrategyId, Diagram> = {
       { y: 168, kind: 'stop', label: 'how.d.stop' },
     ],
   },
+  // BUY geometry: a sweep under a fresh support, a quick return, a pull-back to the middle of the order block, the stop under the sweep, the target at the nearest liquidity.
+  SNR_KVAZIMODO: {
+    candles: [[130, 150], [150, 136], [140, 124]],
+    path: '72,60 100,92 130,150 150,126 176,140 204,96 232,52',
+    levels: [
+      { y: 52, kind: 'tp', label: 'how.d.resistance' },
+      { y: 138, kind: 'entry', label: 'how.d.entry' },
+      { y: 122, kind: 'moved', label: 'how.d.support' },
+      { y: 164, kind: 'stop', label: 'how.d.stop' },
+    ],
+  },
+  BIAS_SNR: {
+    candles: [[130, 150], [150, 136], [140, 124]],
+    path: '72,60 100,92 130,150 150,126 176,140 204,96 232,52',
+    levels: [
+      { y: 52, kind: 'tp', label: 'how.d.resistance' },
+      { y: 138, kind: 'entry', label: 'how.d.entry' },
+      { y: 122, kind: 'moved', label: 'how.d.support' },
+      { y: 164, kind: 'stop', label: 'how.d.stop' },
+    ],
+  },
 };
 
 /** Fibo QM trades both ways: its sell example is the buy one turned upside down. */
@@ -236,7 +259,7 @@ export function HowItWorks({ strategy }: { strategy: StrategyId }) {
 
       <section className="how-card">
         <h3 className="how-h">{t('how.example')}</h3>
-        {strategy === 'FIBO_QM' || strategy === 'SR_ZONE' || strategy === 'ZONA_SHAM' || strategy === 'TREND_FIBO' || strategy === 'DIAPAZON_OB' || strategy === 'KUNLIK_BIAS' ? (
+        {strategy === 'FIBO_QM' || strategy === 'SR_ZONE' || strategy === 'ZONA_SHAM' || strategy === 'TREND_FIBO' || strategy === 'DIAPAZON_OB' || strategy === 'KUNLIK_BIAS' || strategy === 'SNR_KVAZIMODO' || strategy === 'BIAS_SNR' ? (
           <>
             <ExampleDiagram strategy={strategy} side="BUY" />
             <ExampleDiagram strategy={strategy} side="SELL" />

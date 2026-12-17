@@ -3,6 +3,7 @@ import { AiAnalysisTab, AiEntriesTab, AiLongAnalysisTab, AiLongEntriesTab, FiboQ
 import { SrAnalysisTab, SrEntriesTab } from './srTabs';
 import { DoAnalysisTab, DoEntriesTab } from './doTabs';
 import { KbAnalysisTab, KbEntriesTab } from './kbTabs';
+import { BiasSnrAnalysisTab, BiasSnrEntriesTab, SnrAnalysisTab, SnrEntriesTab } from './snrTabs';
 import { TfAnalysisTab, TfEntriesTab } from './tfTabs';
 import { ZsAnalysisTab, ZsEntriesTab } from './zsTabs';
 
@@ -17,4 +18,6 @@ export const TABS: Record<StrategyId, { analysis: () => React.JSX.Element; entri
   TREND_FIBO: { analysis: TfAnalysisTab, entries: TfEntriesTab },
   DIAPAZON_OB: { analysis: DoAnalysisTab, entries: DoEntriesTab },
   KUNLIK_BIAS: { analysis: KbAnalysisTab, entries: KbEntriesTab },
+  SNR_KVAZIMODO: { analysis: SnrAnalysisTab, entries: SnrEntriesTab },
+  BIAS_SNR: { analysis: BiasSnrAnalysisTab, entries: BiasSnrEntriesTab },
 };

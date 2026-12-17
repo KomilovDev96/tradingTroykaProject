@@ -124,6 +124,24 @@ export const CATALOG: CatalogStrategy[] = [
     adminOnly: false,
     whenKeys: ['strat.e.kb.when1', 'strat.e.kb.when2', 'strat.e.kb.when3'],
   },
+  {
+    id: 'SNR_KVAZIMODO',
+    authorId: 'anon',
+    nameKey: 'strategyName.snr',
+    descKey: 'strat.sn.desc',
+    tagKey: 'strat.tag.snr',
+    adminOnly: false,
+    whenKeys: ['strat.e.sn.when1', 'strat.e.sn.when2', 'strat.e.sn.when3'],
+  },
+  {
+    id: 'BIAS_SNR',
+    authorId: 'anon',
+    nameKey: 'strategyName.biasSnr',
+    descKey: 'strat.bs.desc',
+    tagKey: 'strat.tag.biasSnr',
+    adminOnly: false,
+    whenKeys: ['strat.e.bs.when1', 'strat.e.bs.when2', 'strat.e.bs.when3'],
+  },
 ];
 
 export const findAuthor = (id: string) => AUTHORS.find((a) => a.id === id);

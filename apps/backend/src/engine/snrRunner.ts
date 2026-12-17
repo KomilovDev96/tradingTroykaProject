@@ -1,0 +1,236 @@
+import type { Candle, SnrOutput, SnrState, SnrPosition } from '@troyka/strategy-engine';
+import { closeSnrPosition, createSnrState, SNR_M15_MS, snrPnl, stepSnr } from '@troyka/strategy-engine';
+import { listRecipientIds } from '../db/strategyActivationRepository';
+import { createTradingSession } from '../db/sessionRepository';
+import {
+  buildSignalId,
+  closeTradeByStopLoss,
+  closeTradeByTakeProfit,
+  closeTradeManually,
+  countOpenTradesForSignal,
+  createTradesForSignal,
+  type TradeDTO,
+} from '../db/tradeRepository';
+import { newsBlackout } from '../marketdata/calendar';
+import { CandleStore } from '../marketdata/candleStore';
+import type { EngineRunnerConfig } from './runner';
+
+/** The entry candle is a 15-minute one. */
+const TRADE_TIMEFRAME = '15m';
+
+interface PendingClose {
+  signalId: string;
+  reason: 'STOP_LOSS' | 'TAKE_PROFIT';
+  exitPrice: number;
+  exitTime: number;
+  pnlPoints: number;
+}
+
+/**
+ * «SNR-Kvazimodo» and the combined «Bias-SNR»: one runner for both (the strategy id picks the mode of the engine). Same
+ * lifecycle as the other rule strategies — one shared signal, one Trade row per account that switched it ON, one target
+ * that closes the whole position. Postgres is the source of truth. The engine works on 15-minute, 1-hour, 4-hour and daily
+ * candles and the live price, with the default parameters (docs/STRATEGIES.md).
+ *
+ * Trade columns reuse (no schema change): movementStartTime = the signal time, high/lowDemand = the entry/stop band,
+ * rangePoints = its height, takeProfit1/2/3 = the single target, timeframe = 15m.
+ */
+export class SnrRunner {
+  private state: SnrState = createSnrState();
+  private latest: SnrOutput | null = null;
+  private openTradeSignalId: string | null = null;
+  private pendingCloses: PendingClose[] = [];
+  private queue: Promise<unknown> = Promise.resolve();
+  private h1Candles: Candle[] = [];
+  private h4Candles: Candle[] = [];
+  private d1Candles: Candle[] = [];
+  /** The 15-minute candles. */
+  readonly candleStore = new CandleStore(SNR_M15_MS);
+
+  constructor(
+    private readonly config: EngineRunnerConfig,
+    private readonly onUpdate: (output: SnrOutput) => void,
+  ) {}
+
+  setH1Candles(candles: Candle[]) {
+    this.h1Candles = candles;
+  }
+
+  getH1Candles() {
+    return this.h1Candles;
+  }
+
+  setH4Candles(candles: Candle[]) {
+    this.h4Candles = candles;
+  }
+
+  getH4Candles() {
+    return this.h4Candles;
+  }
+
+  setD1Candles(candles: Candle[]) {
+    this.d1Candles = candles;
+  }
+
+  getD1Candles() {
+    return this.d1Candles;
+  }
+
+  hydrateFromOpenTrade(trade: TradeDTO) {
+    if (trade.takeProfit1 === null) {
+      console.error(`[snr] Open trade ${trade.id} has no target — not restored`);
+      return;
+    }
+    this.openTradeSignalId = trade.signalId;
+    const position: SnrPosition = {
+      signalId: `${trade.movementStartTime}-${trade.direction}`,
+      direction: trade.direction,
+      entryPrice: trade.entryPrice,
+      stopLoss: trade.stopLoss,
+      takeProfit: trade.takeProfit1,
+      signalTime: trade.movementStartTime,
+      confirmationTime: trade.confirmationTime,
+    };
+    this.state = { ...createSnrState(), activePosition: position };
+  }
+
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(task);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  tick(currentPrice: number, currentTime: number): Promise<void> {
+    return this.enqueue(() => this.processTick(currentPrice, currentTime)).catch((err) => {
+      console.error('[snr] Tick processing failed:', err);
+    });
+  }
+
+  private async processTick(currentPrice: number, currentTime: number) {
+    await this.flushPendingCloses();
+
+    this.candleStore.applyTick({ time: currentTime, price: currentPrice });
+    const result = stepSnr(this.state, {
+      currentPrice,
+      currentTime,
+      m15: this.candleStore.getCandles(),
+      h1: this.h1Candles,
+      h4: this.h4Candles,
+      d1: this.d1Candles,
+      mode: this.config.strategy === 'BIAS_SNR' ? 'BIAS_SNR' : 'SNR',
+      newsBlocked: newsBlackout(currentTime) !== null,
+    });
+
+    // Any failed write drops the whole step: the next tick recomputes the same events and retries.
+    try {
+      for (const event of result.output.events) {
+        if (event.type === 'SIGNAL_CONFIRMED') {
+          const stored = await this.persistSignal(event.position, currentTime);
+          this.openTradeSignalId = buildSignalId(this.config.strategy, this.config.symbol, event.position.signalTime, event.position.direction);
+          if (!stored || (await countOpenTradesForSignal(this.openTradeSignalId)) === 0) {
+            // Nobody has the strategy ON: don't let an unowned position block the next setup.
+            result.state = closeSnrPosition(result.state, currentPrice, currentTime).state;
+            result.output = { ...result.output, phase: 'WAITING', signal: 'WAIT', position: null, pnlPoints: null, riskReward: null, state: result.state };
+            this.openTradeSignalId = null;
+          }
+        } else if (event.type === 'POSITION_CLOSED' && event.reason !== 'MANUAL' && this.openTradeSignalId) {
+          this.pendingCloses.push({ signalId: this.openTradeSignalId, reason: event.reason, exitPrice: event.exitPrice, exitTime: event.exitTime, pnlPoints: event.pnlPoints });
+          this.openTradeSignalId = null;
+        }
+      }
+    } catch (err) {
+      console.error('[snr] Failed to persist engine events, will retry on next tick:', err);
+      return;
+    }
+
+    this.state = result.state;
+    this.latest = result.output;
+    await this.flushPendingCloses();
+    this.onUpdate(result.output);
+  }
+
+  /** False when nobody has the strategy ON for this pair: nothing is written (the scalp fires often). */
+  private async persistSignal(position: SnrPosition, currentTime: number): Promise<boolean> {
+    const accountIds = await listRecipientIds(this.config.strategy, this.config.symbol);
+    if (accountIds.length === 0) return false;
+    const buy = position.direction === 'BUY';
+    const range = {
+      rangeStart: position.signalTime,
+      rangeEnd: currentTime,
+      highDemand: Math.max(position.entryPrice, position.stopLoss),
+      lowDemand: Math.min(position.entryPrice, position.stopLoss),
+      rangePoints: Math.abs(position.entryPrice - position.stopLoss),
+      upperLevel: buy ? position.takeProfit : position.stopLoss,
+      lowerLevel: buy ? position.stopLoss : position.takeProfit,
+    };
+    const session = await createTradingSession(this.config.symbol, this.config.strategy, range);
+    await createTradesForSignal(
+      {
+        userId: this.config.userId,
+        symbol: this.config.symbol,
+        strategy: this.config.strategy,
+        timeframe: TRADE_TIMEFRAME,
+        sessionId: session.id,
+        direction: position.direction,
+        ...range,
+        movementStartTime: position.signalTime,
+        movementStartPrice: position.entryPrice,
+        confirmationTime: position.confirmationTime,
+        entryPrice: position.entryPrice,
+        stopLoss: position.stopLoss,
+        longTerm: {
+          dailySpeed: range.rangePoints,
+          breakevenStep: Math.abs(position.takeProfit - position.entryPrice),
+          takeProfit1: position.takeProfit,
+          takeProfit2: position.takeProfit,
+          takeProfit3: position.takeProfit,
+          stage: 0,
+          targetsHit: 0,
+        },
+      },
+      accountIds,
+    );
+    return true;
+  }
+
+  private async flushPendingCloses() {
+    while (this.pendingCloses.length > 0) {
+      const close = this.pendingCloses[0];
+      try {
+        if (close.reason === 'TAKE_PROFIT') await closeTradeByTakeProfit(close.signalId, close.exitPrice, close.exitTime, close.pnlPoints);
+        else await closeTradeByStopLoss(close.signalId, close.exitPrice, close.exitTime, close.pnlPoints);
+      } catch (err) {
+        console.error('[snr] Failed to record position close, will retry on next tick:', err);
+        return;
+      }
+      this.pendingCloses.shift();
+    }
+  }
+
+  /** «Закрыть позицию» for one account; the engine is released once nobody holds the position. */
+  closePositionFor(accountId: string, currentPrice: number, currentTime: number) {
+    return this.enqueue(async () => {
+      const position = this.state.activePosition;
+      const signalId = this.openTradeSignalId;
+      if (!position || !signalId) return null;
+
+      const pnlPoints = snrPnl(position, currentPrice);
+      const closed = await closeTradeManually(signalId, accountId, currentPrice, currentTime, pnlPoints);
+      if (!closed) return null;
+
+      if ((await countOpenTradesForSignal(signalId)) === 0) {
+        this.state = closeSnrPosition(this.state, currentPrice, currentTime).state;
+        this.openTradeSignalId = null;
+        if (this.latest) {
+          this.latest = { ...this.latest, phase: 'WAITING', signal: 'WAIT', position: null, pnlPoints: null, riskReward: null, events: [], state: this.state };
+          this.onUpdate(this.latest);
+        }
+      }
+      return { exitPrice: currentPrice, exitTime: currentTime, pnlPoints };
+    });
+  }
+
+  getLatest() {
+    return this.latest;
+  }
+}
