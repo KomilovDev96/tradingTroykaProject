@@ -44,6 +44,7 @@ input string          InpComment         = "BK ZonaSham"; // Комментар�
 input group "Отображение"
 input bool            InpDrawZones       = true;       // Рисовать зоны на графике
 input bool            InpShowPanel       = true;       // Показывать статус в углу графика
+input bool            InpDumpDebug       = false;      // Писать свечи и зоны в файл MQL5\\Files\\ZonaSham_dump.txt (для сверки с сайтом)
 
 //--- константы стратегии
 #define ZS_STRENGTH        3
@@ -556,8 +557,28 @@ bool Rebuild()
    FindZones(g_m30, g_zones);
    g_trend = FindTrend(g_d1);
    g_atr30 = ZsAtr(g_m30);
+   DumpDebug();
    DrawZones();
    return true;
+  }
+
+//--- отладка: свечи, зоны, тренд и ATR на момент пересчёта (для сверки с движком сайта)
+void DumpDebug()
+  {
+   if(!InpDumpDebug) return;
+   int h = FileOpen("ZonaSham_dump.txt", FILE_WRITE | FILE_TXT | FILE_ANSI);
+   if(h == INVALID_HANDLE) return;
+   FileWriteString(h, "SYMBOL," + _Symbol + "\r\n");
+   FileWriteString(h, "NOW," + IntegerToString((long)TimeCurrent()) + "\r\n");
+   FileWriteString(h, "TREND," + IntegerToString(g_trend) + "\r\n");
+   FileWriteString(h, "ATR30," + DoubleToString(g_atr30, 8) + "\r\n");
+   for(int i = 0; i < ArraySize(g_zones); i++)
+      FileWriteString(h, StringFormat("ZONE,%d,%.5f,%.5f,%d,%I64d,%d\r\n", g_zones[i].scope, g_zones[i].bottom, g_zones[i].top, g_zones[i].touches, (long)g_zones[i].since, (int)g_zones[i].broken));
+   for(int i = 0; i < ArraySize(g_m30); i++)
+      FileWriteString(h, StringFormat("M30,%I64d,%.5f,%.5f,%.5f,%.5f\r\n", (long)g_m30[i].t, g_m30[i].o, g_m30[i].h, g_m30[i].l, g_m30[i].c));
+   for(int i = 0; i < ArraySize(g_d1); i++)
+      FileWriteString(h, StringFormat("D1,%I64d,%.5f,%.5f,%.5f,%.5f\r\n", (long)g_d1[i].t, g_d1[i].o, g_d1[i].h, g_d1[i].l, g_d1[i].c));
+   FileClose(h);
   }
 
 void DrawZones()
