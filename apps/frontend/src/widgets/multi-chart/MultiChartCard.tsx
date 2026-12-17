@@ -30,7 +30,7 @@ export interface ChartCardState {
   strategy: WatchStrategy;
 }
 
-export const STRATEGY_OPTIONS: StrategyId[] = [SCALPING, LONG_TERM, FIBO_QM, SR_ZONE, ZONA_SHAM, TREND_FIBO, KUNLIK_BIAS, SNR_KVAZIMODO, BIAS_SNR, MONTH_MID, BANK_SWEEP];
+export const STRATEGY_OPTIONS: StrategyId[] = [SCALPING, LONG_TERM, FIBO_QM, 'FIBO_QM_H1', 'FIBO_QM_H4', 'FIBO_QM_M5', SR_ZONE, ZONA_SHAM, TREND_FIBO, KUNLIK_BIAS, SNR_KVAZIMODO, BIAS_SNR, MONTH_MID, BANK_SWEEP];
 export const SIZE_HEIGHT: Record<Size, number> = { s: 260, m: 340, l: 480 };
 /** How many grid columns a card takes (the wall is a 4-column grid on wide screens). */
 export const SIZE_SPAN: Record<Size, number> = { s: 1, m: 2, l: 4 };

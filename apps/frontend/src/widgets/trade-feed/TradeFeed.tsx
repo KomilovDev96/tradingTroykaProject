@@ -5,7 +5,7 @@ import dayjs from 'dayjs';
 import { useMarketStore } from '../../entities/market/model/store';
 import { useTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO, TradeFilters } from '../../entities/trade/model/types';
-import { FIBO_QM, strategyHex, strategyNameKey } from '../../entities/strategy/model/types';
+import { isFiboQm, strategyHex, strategyNameKey } from '../../entities/strategy/model/types';
 import { exportTradesCsv } from '../../features/export-trades/model/useExportTrades';
 import { useT } from '../../shared/i18n';
 import { outcomeKey } from '../../entities/trade/model/outcome';
@@ -63,7 +63,7 @@ function TradeCard({ trade, onOpen }: { trade: TradeDTO; onOpen: () => void }) {
         </div>
         <div className="feed-card__outcome">
           <span className={`feed-pill feed-pill--${tone(pnl)}`}>{t(outcomeKey(trade))}</span>
-          {trade.strategy === FIBO_QM && trade.targetsHit >= 1 && <span className="feed-card__note">{t('feed.res.half')}</span>}
+          {isFiboQm(trade.strategy) && trade.targetsHit >= 1 && <span className="feed-card__note">{t('feed.res.half')}</span>}
         </div>
       </div>
       <dl className="feed-prices">

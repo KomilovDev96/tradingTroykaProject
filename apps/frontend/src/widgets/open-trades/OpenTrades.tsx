@@ -3,7 +3,7 @@ import { fiboQmPnl } from '@troyka/strategy-engine';
 import { Card, Empty, Grid, Table, Tag } from 'antd';
 import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO } from '../../entities/trade/model/types';
-import { AI_LONG, FIBO_QM, LONG_TERM, strategyNameKey, type StrategyId } from '../../entities/strategy/model/types';
+import { AI_LONG, isFiboQm, LONG_TERM, strategyNameKey, type StrategyId } from '../../entities/strategy/model/types';
 import { useMarketStore } from '../../entities/market/model/store';
 import { ClosePositionButton } from '../../features/close-position/ui/ClosePositionButton';
 import { useT } from '../../shared/i18n';
@@ -65,7 +65,7 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
             render: (_, trade) => {
               const currentPrice = priceFor(trade.symbol);
               if (currentPrice === null) return '—';
-              const half = trade.strategy === FIBO_QM && trade.targetsHit >= 1 && trade.takeProfit1 !== null;
+              const half = isFiboQm(trade.strategy) && trade.targetsHit >= 1 && trade.takeProfit1 !== null;
               const pnl = half
                 ? fiboQmPnl({ direction: trade.direction, entryPrice: trade.entryPrice, takeProfit1: trade.takeProfit1!, targetsHit: 1 }, currentPrice)
                 : trade.direction === 'BUY' ? currentPrice - trade.entryPrice : trade.entryPrice - currentPrice;

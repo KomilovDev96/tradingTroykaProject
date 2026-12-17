@@ -5,7 +5,7 @@ import { fiboQmPnl } from '@troyka/strategy-engine';
 import { Link } from 'react-router-dom';
 import { useOpenTradesQuery, useTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO } from '../../entities/trade/model/types';
-import { FIBO_QM, strategyNameKey, type StrategyId } from '../../entities/strategy/model/types';
+import { isFiboQm, strategyNameKey, type StrategyId } from '../../entities/strategy/model/types';
 import { ClosePositionButton } from '../../features/close-position/ui/ClosePositionButton';
 import { getJson } from '../../shared/api/httpClient';
 import { useT } from '../../shared/i18n';
@@ -18,7 +18,7 @@ const STEP = 15;
 
 function OpenCard({ trade, price, onOpen }: { trade: TradeDTO; price: number | null; onOpen: () => void }) {
   const t = useT();
-  const half = trade.strategy === FIBO_QM && trade.targetsHit >= 1 && trade.takeProfit1 !== null;
+  const half = isFiboQm(trade.strategy) && trade.targetsHit >= 1 && trade.takeProfit1 !== null;
   const pnl =
     price === null
       ? null

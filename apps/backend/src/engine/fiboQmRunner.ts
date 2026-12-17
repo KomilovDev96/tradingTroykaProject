@@ -50,12 +50,16 @@ export class FiboQmRunner {
   private openTradeSignalId: string | null = null;
   private pendingCloses: PendingClose[] = [];
   private queue: Promise<unknown> = Promise.resolve();
-  readonly candleStore = new CandleStore(FIBO_QM_TIMEFRAME_MS);
+  readonly candleStore: CandleStore;
 
+  /** `timeframeMs`: the candle length of this instance (30 minutes by default; the H1, H4 and M5 variants pass their own). */
   constructor(
     readonly config: EngineRunnerConfig,
     private readonly onUpdate: (output: FiboQmOutput) => void,
-  ) {}
+    readonly timeframeMs: number = FIBO_QM_TIMEFRAME_MS,
+  ) {
+    this.candleStore = new CandleStore(timeframeMs);
+  }
 
   hydrateFromOpenTrade(trade: TradeDTO) {
     if (trade.takeProfit1 === null || trade.takeProfit2 === null) {
@@ -108,7 +112,7 @@ export class FiboQmRunner {
     await this.flushPendingCloses();
 
     this.candleStore.applyTick({ time: currentTime, price: currentPrice });
-    const result = stepFiboQm(this.state, { currentPrice, currentTime, candles: this.candleStore.getCandles() });
+    const result = stepFiboQm(this.state, { currentPrice, currentTime, candles: this.candleStore.getCandles(), timeframeMs: this.timeframeMs });
 
     // Any failed write drops the whole step: the next tick recomputes the same events and retries.
     try {

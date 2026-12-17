@@ -12,6 +12,9 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   AI: { prefix: 'how.ai', steps: 4, stop: 3, take: 2, none: 7 },
   AI_LONG: { prefix: 'how.aiLong', steps: 5, stop: 4, take: 3, none: 7 },
   FIBO_QM: { prefix: 'how.fibo', steps: 5, stop: 2, take: 2, none: 5 },
+  FIBO_QM_H1: { prefix: 'how.fibo', steps: 5, stop: 2, take: 2, none: 5 },
+  FIBO_QM_H4: { prefix: 'how.fibo', steps: 5, stop: 2, take: 2, none: 5 },
+  FIBO_QM_M5: { prefix: 'how.fibo', steps: 5, stop: 2, take: 2, none: 5 },
   SR_ZONE: { prefix: 'how.sr', steps: 5, stop: 2, take: 2, none: 5 },
   ZONA_SHAM: { prefix: 'how.zs', steps: 7, stop: 4, take: 3, none: 6 },
   TREND_FIBO: { prefix: 'how.tf', steps: 8, stop: 3, take: 3, none: 6 },
@@ -74,7 +77,7 @@ const wickTop = (c: DCandle) => c.h ?? Math.min(c.o, c.c) - 5;
 const wickBottom = (c: DCandle) => c.l ?? Math.max(c.o, c.c) + 5;
 
 /** Illustrative geometry for a BUY example. Not real prices: the scale is arbitrary, but the logic of each strategy is drawn as it works. */
-const DIAGRAMS: Record<StrategyId, Diagram> = {
+const DIAGRAMS_OWN: Record<Exclude<StrategyId, 'FIBO_QM_H1' | 'FIBO_QM_H4' | 'FIBO_QM_M5'>, Diagram> = {
   // Three rising 5-minute candles; the stop at the open of the first one; the trailing stop later pulls it above the entry.
   TROYKA: {
     candles: [{ o: 170, c: 152 }, { o: 152, c: 134 }, { o: 134, c: 116 }],
@@ -283,6 +286,9 @@ function upsideDown(d: Diagram): Diagram {
     notes: d.notes?.map((n) => ({ ...n, y: Math.min(186, Math.max(12, flip(n.y))), text: turn(n.text) })),
   };
 }
+
+/** The Fibo QM variants on other timeframes draw the same picture as the 30-minute one. */
+const DIAGRAMS: Record<StrategyId, Diagram> = { ...DIAGRAMS_OWN, FIBO_QM_H1: DIAGRAMS_OWN.FIBO_QM, FIBO_QM_H4: DIAGRAMS_OWN.FIBO_QM, FIBO_QM_M5: DIAGRAMS_OWN.FIBO_QM };
 
 export function ExampleDiagram({ strategy, side }: { strategy: StrategyId; side?: 'BUY' | 'SELL' }) {
   const t = useT();

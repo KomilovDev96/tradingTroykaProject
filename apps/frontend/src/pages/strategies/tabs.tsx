@@ -1,11 +1,11 @@
 import { ClosePositionButton } from '../../features/close-position/ui/ClosePositionButton';
 import { fiboQmLevels, fiboQmPnl, type FiboQmProgress } from '@troyka/strategy-engine';
-import { useFiboQmView } from '../../entities/strategy/model/fiboQmView';
+import { useFiboQmData, useFiboQmView } from '../../entities/strategy/model/fiboQmView';
 import { Alert, Card, Col, Empty, Progress, Row, Space, Tag, Typography, Descriptions } from 'antd';
 import { useAiStatus } from '../../entities/ai/api/ai';
 import { useAiLongStatus } from '../../entities/ai-long/api/aiLong';
 import { useMarketStore } from '../../entities/market/model/store';
-import { AI, AI_LONG, FIBO_QM, LONG_TERM, SCALPING } from '../../entities/strategy/model/types';
+import { AI, AI_LONG, FIBO_QM, FIBO_QM_NATIVE, LONG_TERM, SCALPING, type StrategyId } from '../../entities/strategy/model/types';
 import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import { useStrategyActivation } from '../../entities/strategy/api/activation';
 import { useT } from '../../shared/i18n';
@@ -382,12 +382,12 @@ const IMB_COLOR = '#13c2c2';
 
 const zoneText = (zone: { top: number; bottom: number }) => `${fmt(zone.top)} – ${fmt(zone.bottom)}`;
 
-export function FiboQmAnalysisTab() {
+export function FiboQmAnalysisTab({ strategy = FIBO_QM }: { strategy?: StrategyId }) {
   const t = useT();
-  const o = useMarketStore((s) => s.fiboQmOutput);
-  const candles = useMarketStore((s) => s.fiboQmCandles);
+  const { output: o, candles } = useFiboQmData(strategy);
+  const native = FIBO_QM_NATIVE[strategy];
   const timezone = useMarketStore((s) => s.timezone);
-  const { setup: s } = useFiboQmView();
+  const { setup: s } = useFiboQmView(strategy);
   if (!o) return <Waiting />;
   const a = o.analysis;
   const buy = s?.direction === 'BUY';
@@ -411,12 +411,12 @@ export function FiboQmAnalysisTab() {
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {s ? (
-        <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('fibo.d.analysisTitle')} drawing={<>
+        <StrategyChart native={native} liveCandles={candles} levels={levels} title={t('fibo.d.analysisTitle')} drawing={<>
           <FiboQmDrawing candles={candles} setup={s} mode="analysis" levels={levels} />
           <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.d.analysisLegend')}</Typography.Paragraph>
         </>} />
       ) : (
-        <StrategyChart native="M30" liveCandles={candles} levels={levels} />
+        <StrategyChart native={native} liveCandles={candles} levels={levels} />
       )}
       <StatRow
         stats={[
@@ -427,7 +427,7 @@ export function FiboQmAnalysisTab() {
           ...(s ? [{ label: brokenLabel, value: fmt(s.oldLevel), color: RED }] : []),
         ]}
       />
-      <Alert type="info" showIcon title={t('fibo.a.hint')} />
+      <Alert type="info" showIcon title={t('fibo.a.hint', { tf: native })} />
       {!s ? (
         <Alert type="warning" showIcon title={t('fibo.a.noSetup')} />
       ) : (
@@ -513,12 +513,12 @@ function FiboQmReadiness({ progress }: { progress: FiboQmProgress | null }) {
   );
 }
 
-export function FiboQmEntriesTab() {
+export function FiboQmEntriesTab({ strategy = FIBO_QM }: { strategy?: StrategyId }) {
   const t = useT();
-  const o = useMarketStore((s) => s.fiboQmOutput);
-  const candles = useMarketStore((s) => s.fiboQmCandles);
-  const mine = useOpenTradesQuery(FIBO_QM).data?.[0] ?? null;
-  const view = useFiboQmView();
+  const { output: o, candles } = useFiboQmData(strategy);
+  const native = FIBO_QM_NATIVE[strategy];
+  const mine = useOpenTradesQuery(strategy).data?.[0] ?? null;
+  const view = useFiboQmView(strategy);
   const timezone = useMarketStore((s) => s.timezone);
   // An open trade shows its own setup; otherwise the one waiting for entry, else the newest live one.
   const candidate = o?.pending ?? view.setup;
@@ -571,16 +571,17 @@ export function FiboQmEntriesTab() {
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <div>
         {setup ? (
-          <StrategyChart native="M30" liveCandles={candles} levels={levels} title={t('fibo.d.entriesTitle')} drawing={<>
+          <StrategyChart native={native} liveCandles={candles} levels={levels} title={t('fibo.d.entriesTitle')} drawing={<>
             <FiboQmDrawing candles={candles} setup={setup} mode="entries" levels={levels} entryTimes={current ? (o?.analysis.entryTimes ?? null) : null} tp1Time={tp1Time} exit={exit} />
             <Typography.Paragraph type="secondary" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('fibo.d.entriesLegend')}</Typography.Paragraph>
           </>} />
         ) : (
-          <StrategyChart native="M30" liveCandles={candles} levels={levels} />
+          <StrategyChart native={native} liveCandles={candles} levels={levels} />
         )}
       </div>
 
       <FiboQmSignalCard
+        strategy={strategy}
         state={state}
         mine={mine}
         setup={setup}
@@ -628,9 +629,9 @@ export function FiboQmEntriesTab() {
 
       <div className="side-grid">
         <WhenCard keys={['strat.e.fibo.when1', 'strat.e.fibo.when2', 'strat.e.fibo.when3']} />
-        <RecentTrades strategy={FIBO_QM} />
+        <RecentTrades strategy={strategy} />
       </div>
-      <DeskResults strategy={FIBO_QM} />
+      <DeskResults strategy={strategy} />
     </Space>
   );
 }
@@ -639,6 +640,7 @@ type PositionState = 'OPEN' | 'MISSED' | 'PENDING' | 'NONE';
 
 /** The one place that says where the Fibo QM position stands, whatever the chart shows. «Закрыть позицию» is always here. */
 function FiboQmSignalCard(p: {
+  strategy: StrategyId;
   state: PositionState;
   mine: TradeDTO | null;
   setup: FiboQmSetup | null;
@@ -657,7 +659,7 @@ function FiboQmSignalCard(p: {
   timezone: string;
 }) {
   const t = useT();
-  const act = useStrategyActivation(FIBO_QM);
+  const act = useStrategyActivation(p.strategy);
   const signed = (v: number) => `${v >= 0 ? '+' : ''}${priceText(v)}`;
   const nowText = p.now === null ? '—' : priceText(p.now);
   let body: React.ReactNode;
@@ -722,7 +724,7 @@ function FiboQmSignalCard(p: {
         )}
       </Descriptions>
       <Space wrap style={{ marginTop: 16 }}>
-        <ClosePositionButton strategy={FIBO_QM} />
+        <ClosePositionButton strategy={p.strategy} />
       </Space>
     </Card>
   );

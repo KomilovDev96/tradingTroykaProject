@@ -30,6 +30,8 @@ interface MarketState {
   /** The Fibo QM engine (30m): its own candles and output. */
   fiboQmCandles: Candle[];
   fiboQmOutput: FiboQmOutput | null;
+  /** Fibo QM on 1-hour, 4-hour and 5-minute candles, by strategy id. */
+  fiboQmVariants: Record<string, { candles: Candle[]; output: FiboQmOutput | null }>;
   srCandles: Candle[];
   srOutput: SrZoneOutput | null;
   zsCandles: Candle[];
@@ -56,6 +58,7 @@ interface MarketState {
     output: EngineOutput | null;
     longTerm?: { candles: Candle[]; output: LongTermOutput | null };
     fiboQm?: { candles: Candle[]; output: FiboQmOutput | null };
+    fiboQmVariants?: Record<string, { candles: Candle[]; output: FiboQmOutput | null }>;
     srZone?: { candles: Candle[]; output: SrZoneOutput | null };
     zonaSham?: { candles: Candle[]; output: ZonaShamOutput | null };
     trendFibo?: { candles: Candle[]; output: TrendFiboOutput | null };
@@ -67,7 +70,7 @@ interface MarketState {
   }) => void;
   applyUpdate: (payload: { output: EngineOutput; candles: Candle[] }) => void;
   applyLongTermUpdate: (payload: { output: LongTermOutput; candles: Candle[] }) => void;
-  applyFiboQmUpdate: (payload: { output: FiboQmOutput; candles: Candle[] }) => void;
+  applyFiboQmUpdate: (payload: { output: FiboQmOutput; candles: Candle[]; strategy?: string }) => void;
   applySrUpdate: (data: { output: SrZoneOutput; candles: Candle[] }) => void;
   applyZsUpdate: (data: { output: ZonaShamOutput; candles: Candle[] }) => void;
   applyTfUpdate: (data: { output: TrendFiboOutput; candles: Candle[] }) => void;
@@ -90,7 +93,7 @@ export const useMarketStore = create<MarketState>((set, get) => ({
     }
     setDisplaySymbol(symbol);
     // The old pair's candles must not flash under the new pair's name while its snapshot is on the way.
-    set({ symbol, instrument: null, candles: [], output: null, longTermCandles: [], longTermOutput: null, fiboQmCandles: [], fiboQmOutput: null, srCandles: [], srOutput: null, zsCandles: [], zsOutput: null, tfCandles: [], tfOutput: null, kbCandles: [], kbOutput: null, nrCandles: [], nrOutput: null, bsCandles: [], bsOutput: null, mmCandles: [], mmOutput: null, bkCandles: [], bkOutput: null });
+    set({ symbol, instrument: null, candles: [], output: null, longTermCandles: [], longTermOutput: null, fiboQmCandles: [], fiboQmOutput: null, fiboQmVariants: {}, srCandles: [], srOutput: null, zsCandles: [], zsOutput: null, tfCandles: [], tfOutput: null, kbCandles: [], kbOutput: null, nrCandles: [], nrOutput: null, bsCandles: [], bsOutput: null, mmCandles: [], mmOutput: null, bkCandles: [], bkOutput: null });
   },
   instrument: null,
   connectionStatus: 'connecting',
@@ -100,6 +103,7 @@ export const useMarketStore = create<MarketState>((set, get) => ({
   longTermOutput: null,
   fiboQmCandles: [],
   fiboQmOutput: null,
+  fiboQmVariants: {},
   srCandles: [],
   srOutput: null,
   zsCandles: [],
@@ -127,7 +131,10 @@ export const useMarketStore = create<MarketState>((set, get) => ({
     set({ instrument, candles, output, longTermCandles: longTerm?.candles ?? [], longTermOutput: longTerm?.output ?? null, fiboQmCandles: fiboQm?.candles ?? [], fiboQmOutput: fiboQm?.output ?? null, srCandles: srZone?.candles ?? [], srOutput: srZone?.output ?? null, zsCandles: zonaSham?.candles ?? [], zsOutput: zonaSham?.output ?? null, tfCandles: trendFibo?.candles ?? [], tfOutput: trendFibo?.output ?? null, kbCandles: kunlikBias?.candles ?? [], kbOutput: kunlikBias?.output ?? null, nrCandles: snr?.candles ?? [], nrOutput: snr?.output ?? null, bsCandles: biasSnr?.candles ?? [], bsOutput: biasSnr?.output ?? null, mmCandles: monthMid?.candles ?? [], mmOutput: monthMid?.output ?? null, bkCandles: bankSweep?.candles ?? [], bkOutput: bankSweep?.output ?? null }),
   applyUpdate: ({ output, candles }) => set({ output, candles }),
   applyLongTermUpdate: ({ output, candles }) => set({ longTermOutput: output, longTermCandles: candles }),
-  applyFiboQmUpdate: ({ output, candles }) => set({ fiboQmOutput: output, fiboQmCandles: candles }),
+  applyFiboQmUpdate: ({ output, candles, strategy }) =>
+    strategy && strategy !== 'FIBO_QM'
+      ? set((s) => ({ fiboQmVariants: { ...s.fiboQmVariants, [strategy]: { output, candles } } }))
+      : set({ fiboQmOutput: output, fiboQmCandles: candles }),
   applySrUpdate: ({ output, candles }) => set({ srOutput: output, srCandles: candles }),
   applyZsUpdate: ({ output, candles }) => set({ zsOutput: output, zsCandles: candles }),
   applyTfUpdate: ({ output, candles }) => set({ tfOutput: output, tfCandles: candles }),

@@ -1,5 +1,5 @@
 /**
- * «Fibo QM» — QM + FIBO + OB + IMB. XAUUSD, 30-minute candles. Pure like the other engines: no I/O,
+ * «Fibo QM» — QM + FIBO + OB + IMB. XAUUSD, 30-minute candles (H1, H4 and M5 variants run the same rules on their own candles). Pure like the other engines: no I/O,
  * no clocks; the caller carries FiboQmState between ticks. Shares nothing with the other strategies.
  *
  * Rules (as explained by the project owner; BUY, SELL is the exact mirror):
@@ -171,8 +171,10 @@ export type FiboQmEvent =
 export interface FiboQmInput {
   currentPrice: number;
   currentTime: number;
-  /** 30-minute candles, ascending, open times aligned to the half hour (the last one may still be forming). */
+  /** Candles of the strategy's timeframe, ascending, open times aligned to it (the last one may still be forming). */
   candles: Candle[];
+  /** Candle length in ms; 30 minutes when absent. */
+  timeframeMs?: number;
   paused?: boolean;
 }
 
@@ -383,13 +385,13 @@ function progressOf(closed: Candle[], setup: FiboQmSetup | null, live: boolean, 
 }
 
 /** How close the NEXT setup is, leaving out the newest one: for when that one is already finished for the viewer. */
-export function fiboQmNextProgress(candles: Candle[], currentTime: number): FiboQmProgress | null {
-  return progressOf(candles.filter((c) => c.time + FIBO_QM_TIMEFRAME_MS <= currentTime), null, false, false);
+export function fiboQmNextProgress(candles: Candle[], currentTime: number, tf = FIBO_QM_TIMEFRAME_MS): FiboQmProgress | null {
+  return progressOf(candles.filter((c) => c.time + tf <= currentTime), null, false, false);
 }
 
 /** Analysis section: structure, last swings, the newest setup and which entries were reached. */
-export function analyzeFiboQm(candles: Candle[], currentTime: number): FiboQmAnalysis {
-  const closed = candles.filter((c) => c.time + FIBO_QM_TIMEFRAME_MS <= currentTime);
+export function analyzeFiboQm(candles: Candle[], currentTime: number, tf = FIBO_QM_TIMEFRAME_MS): FiboQmAnalysis {
+  const closed = candles.filter((c) => c.time + tf <= currentTime);
   const highs = swingPoints(closed, closed.length - 1, 'high');
   const lows = swingPoints(closed, closed.length - 1, 'low');
   const setup = latestFiboQmSetup(closed);
@@ -482,15 +484,15 @@ function closedEvent(position: FiboQmPosition, reason: 'STOP_LOSS' | 'TAKE_PROFI
  * by a candle that started after the setup was already complete, and neither the stop nor TP1 was reached since.
  * A finished or half-finished trade is never taken afterwards: its result would already be known.
  */
-function missedEntry(candles: Candle[], currentPrice: number, currentTime: number): { setup: FiboQmSetup; time: number } | null {
-  const { setup, invalidated, entryTimes, tp1Time, exit } = analyzeFiboQm(candles, currentTime);
+function missedEntry(candles: Candle[], currentPrice: number, currentTime: number, tf: number): { setup: FiboQmSetup; time: number } | null {
+  const { setup, invalidated, entryTimes, tp1Time, exit } = analyzeFiboQm(candles, currentTime, tf);
   const time = entryTimes?.[0] ?? null;
   if (!setup || invalidated || time === null || tp1Time !== null || exit) return null;
   const buy = setup.direction === 'BUY';
   const live = buy ? currentPrice > setup.stopLoss && currentPrice < setup.takeProfit1 : currentPrice < setup.stopLoss && currentPrice > setup.takeProfit1;
   if (!live) return null;
   // The order must have been there when price came: IMB and OB were known before the entry candle opened.
-  const before = candles.filter((c) => c.time + FIBO_QM_TIMEFRAME_MS <= time);
+  const before = candles.filter((c) => c.time + tf <= time);
   const index = before.findIndex((c) => c.time === setup.signalCandle.time);
   return index >= 0 && isCompleteFiboQmSetup(detectFiboQmSetup(before, index)) ? { setup, time } : null;
 }
@@ -513,6 +515,7 @@ function setupCompletedAt(closed: Candle[]): FiboQmSetup | null {
 
 export function stepFiboQm(state: FiboQmState, input: FiboQmInput): { state: FiboQmState; output: FiboQmOutput } {
   const { currentPrice, currentTime, candles } = input;
+  const tf = input.timeframeMs ?? FIBO_QM_TIMEFRAME_MS;
   const paused = input.paused ?? false;
   const events: FiboQmEvent[] = [];
 
@@ -538,16 +541,16 @@ export function stepFiboQm(state: FiboQmState, input: FiboQmInput): { state: Fib
   };
   manage();
 
-  const closed = candles.filter((c) => c.time + FIBO_QM_TIMEFRAME_MS <= currentTime);
+  const closed = candles.filter((c) => c.time + tf <= currentTime);
   if (lastClosedCandleTime === null) {
     // First tick: start from the latest closed candle instead of replaying history into trades.
     lastClosedCandleTime = closed.length > 0 ? closed[closed.length - 1].time : null;
     // A restart forgets the order waiting at level 1: take it back while price has reached neither level 1 nor level 0.
     if (!activePosition && !paused) {
-      const { setup, invalidated, entryTimes } = analyzeFiboQm(candles, currentTime);
+      const { setup, invalidated, entryTimes } = analyzeFiboQm(candles, currentTime, tf);
       const waiting = setup && (setup.direction === 'BUY' ? currentPrice < setup.entries.main : currentPrice > setup.entries.main);
       if (waiting && !invalidated && entryTimes?.[0] === null) pending = setup;
-      const missed = missedEntry(candles, currentPrice, currentTime);
+      const missed = missedEntry(candles, currentPrice, currentTime, tf);
       if (missed) {
         activePosition = buildFiboQmPosition(missed.setup, missed.time);
         pending = null;
@@ -588,7 +591,7 @@ export function stepFiboQm(state: FiboQmState, input: FiboQmInput): { state: Fib
     phase,
     signal: activePosition ? activePosition.direction : 'WAIT',
     paused,
-    analysis: analyzeFiboQm(candles, currentTime),
+    analysis: analyzeFiboQm(candles, currentTime, tf),
     pending,
     position: activePosition,
     pnlPoints: activePosition ? fiboQmPnl(activePosition, currentPrice) : null,

@@ -323,3 +323,21 @@ describe('Fibo QM engine', () => {
     expect(restart([...BUY, { ...entry, high: 141 }], 123).position).toBeNull();
   });
 });
+
+describe('Fibo QM on other timeframes', () => {
+  // The same scene stretched to H1 or squeezed to M5: only the candle length differs, the rules are the same.
+  const at = (ms: number) => (k: Candle): Candle => ({ ...k, time: BASE + ((k.time - BASE) / M30) * ms });
+  for (const [name, ms] of [['H1', 3_600_000], ['H4', 14_400_000], ['M5', 300_000]] as const) {
+    it(`${name}: arms the setup and enters at level 1 when told the candle length`, () => {
+      const history = HISTORY.map(at(ms));
+      const buy = BUY.map(at(ms));
+      const run = (state: FiboQmState, candles: Candle[], price: number, time: number) => stepFiboQm(state, { currentPrice: price, currentTime: time, candles, timeframeMs: ms });
+      const first = run(createFiboQmState(), history, 117, history[14].time + ms);
+      const armed = run(first.state, buy, 119, buy[15].time + ms);
+      expect(armed.output.phase).toBe('PENDING_ENTRY');
+      expect(armed.output.pending?.entries.main).toBe(124);
+      const filled = run(armed.state, buy, 124, buy[15].time + ms + 60_000);
+      expect(filled.output.position).toMatchObject({ entryPrice: 124, stopLoss: 98 });
+    });
+  }
+});

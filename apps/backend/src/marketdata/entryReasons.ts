@@ -1,4 +1,4 @@
-import { analyzeSnr, type SnrAnalysis, DEFAULT_KB_CONFIG, kbBias, detectDaySetup, detectFiboQmSetup, detectScalpCandle, detectSrSetup, findZsZones, tfSignal, zsAtr, FIBO_QM_TIMEFRAME_MS, SR_TIMEFRAME_MS, type Candle, type FiboQmSetup, type KbBias, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
+import { analyzeSnr, type SnrAnalysis, DEFAULT_KB_CONFIG, kbBias, detectDaySetup, detectFiboQmSetup, detectScalpCandle, detectSrSetup, findZsZones, tfSignal, zsAtr, FIBO_QM_TIMEFRAME_MS as FIBO_QM_TIMEFRAME_MS_30, SR_TIMEFRAME_MS, type Candle, type FiboQmSetup, type KbBias, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
 import { prisma } from '../db/prisma';
 import type { TradeDTO } from '../db/tradeRepository';
 import { fetchCandles } from './derivClient';
@@ -29,7 +29,8 @@ const only = (c: { time: number; open: number; high: number; low: number; close:
 export async function entryReasons(trade: TradeDTO): Promise<EntryReasons> {
   const { symbol, movementStartTime, confirmationTime } = trade;
 
-  if (trade.strategy === 'FIBO_QM') {
+  if (trade.strategy === 'FIBO_QM' || trade.strategy === 'FIBO_QM_H1' || trade.strategy === 'FIBO_QM_H4' || trade.strategy === 'FIBO_QM_M5') {
+    const FIBO_QM_TIMEFRAME_MS = trade.strategy === 'FIBO_QM_H1' ? 3_600_000 : trade.strategy === 'FIBO_QM_H4' ? 14_400_000 : trade.strategy === 'FIBO_QM_M5' ? 300_000 : FIBO_QM_TIMEFRAME_MS_30;
     // movementStartTime is the breaking candle; the imbalance may have completed up to two candles later.
     const closed = await closedBefore(symbol, FIBO_QM_TIMEFRAME_MS / 1000, 600, Math.max(confirmationTime, movementStartTime + 3 * FIBO_QM_TIMEFRAME_MS));
     const index = closed.findIndex((c) => c.time === movementStartTime);

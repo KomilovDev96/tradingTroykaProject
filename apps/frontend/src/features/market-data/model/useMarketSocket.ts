@@ -53,6 +53,7 @@ export function useMarketSocket() {
             output: message.output ?? null,
             longTerm: message.longTerm,
             fiboQm: message.fiboQm,
+            fiboQmVariants: message.fiboQmVariants,
             srZone: message.srZone,
             zonaSham: message.zonaSham,
             trendFibo: message.trendFibo,
@@ -67,7 +68,7 @@ export function useMarketSocket() {
         } else if (message.type === 'update-long-term') {
           applyLongTermUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'update-fibo-qm') {
-          applyFiboQmUpdate({ output: message.output, candles: message.candles ?? [] });
+          applyFiboQmUpdate({ output: message.output, candles: message.candles ?? [], strategy: message.strategy });
         } else if (message.type === 'update-sr-zone') {
           applySrUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'update-zona-sham') {

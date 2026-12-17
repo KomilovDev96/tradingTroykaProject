@@ -1,7 +1,7 @@
 import { getOpenTrades, type TradeDTO } from '../db/tradeRepository';
 import type { Instrument } from '../instruments/catalog';
 import { fetchCandles, streamPrices } from '../marketdata/derivClient';
-import { FIBO_QM_STRATEGY, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY } from '../strategies';
+import { FIBO_QM_STRATEGY, FIBO_QM_VARIANTS, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY } from '../strategies';
 import { FiboQmRunner } from './fiboQmRunner';
 import { LongTermRunner } from './longTermRunner';
 import { EngineRunner } from './runner';
@@ -61,6 +61,8 @@ export interface Market {
   runner: EngineRunner;
   longTermRunner: LongTermRunner;
   fiboQmRunner: FiboQmRunner;
+  /** Fibo QM on 1-hour, 4-hour and 5-minute candles, by strategy id. */
+  fiboQmVariants: Record<string, FiboQmRunner>;
   srZoneRunner: SrZoneRunner;
   zonaShamRunner: ZonaShamRunner;
   trendFiboRunner: TrendFiboRunner;
@@ -175,6 +177,30 @@ export class MarketRegistry {
         },
       ),
     );
+
+    // Same rules on other candles: each variant is its own runner (own candles, own trades) under its own strategy id.
+    const fiboQmVariants: Record<string, FiboQmRunner> = {};
+    const fqLoaded: Record<string, boolean> = {};
+    for (const v of FIBO_QM_VARIANTS) {
+      const variant: FiboQmRunner = new FiboQmRunner({ userId, symbol, strategy: v.strategy, timeframe: v.timeframe, unit }, (output) => {
+        hub()?.broadcastFor(symbol, { type: 'update-fibo-qm', strategy: v.strategy, symbol, output, candles: variant.candleStore.getCandles() });
+        if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+      }, v.seconds * 1000);
+      fiboQmVariants[v.strategy] = variant;
+      fqLoaded[v.strategy] = false;
+      variant.candleStore.seedFromHistory(
+        await fetchCandles(symbol, v.seconds, v.historyCount).then(
+          (candles) => {
+            fqLoaded[v.strategy] = true;
+            return candles;
+          },
+          (err) => {
+            console.error(`${tag} ${v.timeframe} history load failed (will retry):`, err instanceof Error ? err.message : err);
+            return [];
+          },
+        ),
+      );
+    }
 
     const srZoneRunner: SrZoneRunner = new SrZoneRunner({ userId, symbol, strategy: SR_ZONE_STRATEGY, timeframe: '15m', unit }, (output) => {
       hub()?.broadcastFor(symbol, { type: 'update-sr-zone', symbol, output, candles: srZoneRunner.candleStore.getCandles() });
@@ -351,6 +377,7 @@ export class MarketRegistry {
     await restoreAll(SCALPING_STRATEGY, (t) => runner.hydrateFromOpenTrade(t));
     await restoreAll(LONG_TERM_STRATEGY, (t) => longTermRunner.hydrateFromOpenTrade(t));
     await restore(FIBO_QM_STRATEGY, (t) => fiboQmRunner.hydrateFromOpenTrade(t));
+    for (const v of FIBO_QM_VARIANTS) await restore(v.strategy, (t) => fiboQmVariants[v.strategy].hydrateFromOpenTrade(t));
     await restore(SR_ZONE_STRATEGY, (t) => srZoneRunner.hydrateFromOpenTrade(t));
     await restore(ZONA_SHAM_STRATEGY, (t) => zonaShamRunner.hydrateFromOpenTrade(t));
     await restore(TREND_FIBO_STRATEGY, (t) => trendFiboRunner.hydrateFromOpenTrade(t));
@@ -387,6 +414,20 @@ export class MarketRegistry {
           console.error(`${tag} 30m candle reconciliation failed:`, err);
         }
       }, M30_RECONCILE_INTERVAL_MS),
+      ...FIBO_QM_VARIANTS.map((v) =>
+        setInterval(async () => {
+          try {
+            fiboQmVariants[v.strategy].candleStore.reconcile(await fetchCandles(symbol, v.seconds, fqLoaded[v.strategy] ? 6 : v.historyCount));
+            if (!fqLoaded[v.strategy]) {
+              fqLoaded[v.strategy] = true;
+              await fiboQmVariants[v.strategy].onHistoryBackfilled();
+              console.log(`${tag} ${v.timeframe} history loaded on retry.`);
+            }
+          } catch (err) {
+            console.error(`${tag} ${v.timeframe} candle reconciliation failed:`, err);
+          }
+        }, M30_RECONCILE_INTERVAL_MS),
+      ),
       setInterval(async () => {
         try {
           const m15 = await fetchCandles(symbol, M15_SECONDS, m15HistoryLoaded ? 8 : M15_HISTORY_COUNT);
@@ -506,6 +547,7 @@ export class MarketRegistry {
         void runner.tick(tick.price, tick.time);
         void longTermRunner.tick(tick.price, tick.time);
         void fiboQmRunner.tick(tick.price, tick.time);
+        for (const r of Object.values(fiboQmVariants)) void r.tick(tick.price, tick.time);
         void srZoneRunner.tick(tick.price, tick.time);
         void zonaShamRunner.tick(tick.price, tick.time);
         void trendFiboRunner.tick(tick.price, tick.time);
@@ -524,6 +566,7 @@ export class MarketRegistry {
       runner,
       longTermRunner,
       fiboQmRunner,
+      fiboQmVariants,
       srZoneRunner,
       zonaShamRunner,
       trendFiboRunner,

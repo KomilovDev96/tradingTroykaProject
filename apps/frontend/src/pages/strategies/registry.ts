@@ -8,12 +8,17 @@ import { BiasSnrAnalysisTab, BiasSnrEntriesTab, SnrAnalysisTab, SnrEntriesTab } 
 import { TfAnalysisTab, TfEntriesTab } from './tfTabs';
 import { ZsAnalysisTab, ZsEntriesTab } from './zsTabs';
 
+const fq = (strategy: StrategyId) => ({ analysis: () => FiboQmAnalysisTab({ strategy }), entries: () => FiboQmEntriesTab({ strategy }) });
+
 export const TABS: Record<StrategyId, { analysis: () => React.JSX.Element; entries: () => React.JSX.Element }> = {
   TROYKA: { analysis: TroykaAnalysis, entries: TroykaEntries },
   TROYKA_H1: { analysis: H1Analysis, entries: H1Entries },
   AI: { analysis: AiAnalysisTab, entries: AiEntriesTab },
   AI_LONG: { analysis: AiLongAnalysisTab, entries: AiLongEntriesTab },
-  FIBO_QM: { analysis: FiboQmAnalysisTab, entries: FiboQmEntriesTab },
+  FIBO_QM: fq('FIBO_QM'),
+  FIBO_QM_H1: fq('FIBO_QM_H1'),
+  FIBO_QM_H4: fq('FIBO_QM_H4'),
+  FIBO_QM_M5: fq('FIBO_QM_M5'),
   SR_ZONE: { analysis: SrAnalysisTab, entries: SrEntriesTab },
   ZONA_SHAM: { analysis: ZsAnalysisTab, entries: ZsEntriesTab },
   TREND_FIBO: { analysis: TfAnalysisTab, entries: TfEntriesTab },
