@@ -1,5 +1,6 @@
 import { MultiChartPage } from '../pages/multi/MultiChartPage';
 import { CheatSheetPage } from '../pages/cheatsheet/CheatSheetPage';
+import { IndicatorsPage } from '../pages/indicators/IndicatorsPage';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
@@ -59,6 +60,7 @@ export default function App() {
               <Route path="/strategies/:id" element={<StrategyDetailPage />} />
               <Route path="/long-term" element={<LongTermPage />} />
               <Route path="/multi" element={<MultiChartPage />} />
+              <Route path="/indicators" element={<IndicatorsPage />} />
               <Route path="/cheatsheet" element={<RequireAuth cheatSheet><CheatSheetPage /></RequireAuth>} />
               <Route path="/trades" element={isMiniApp() ? <MiniTrades /> : <TradesPage />} />
               <Route path="/analytics" element={isMiniApp() ? <MiniAnalytics /> : <AnalyticsPage />} />

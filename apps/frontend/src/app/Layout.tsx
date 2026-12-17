@@ -35,6 +35,7 @@ function SiteLayout() {
     item('/strategies', t('nav.strategies')),
     item('/trades', t('nav.trades')),
     item('/multi', t('nav.multi')),
+    item('/indicators', t('nav.indicators')),
     item('/analytics', t('nav.analytics')),
     ...(isSuper || me.data?.cheatSheet ? [item('/cheatsheet', t('nav.cheatsheet'))] : []),
     item('/settings', t('nav.settings')),
