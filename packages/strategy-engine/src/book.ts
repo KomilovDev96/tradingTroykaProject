@@ -109,7 +109,8 @@ export function longTermBookWithout(book: LongTermBook, signalIds: string[], pha
   return { slots, detector: slots.length === 0 ? { ...book.detector, phase } : book.detector };
 }
 
-export function stepLongTermBook(book: LongTermBook, input: LongTermInput): { book: LongTermBook; output: LongTermOutput } {
+/** `maxPositions` lets a strategy that holds one trade at a time (Hourly Troika) use the same book. */
+export function stepLongTermBook(book: LongTermBook, input: LongTermInput, maxPositions = MAX_OPEN_POSITIONS): { book: LongTermBook; output: LongTermOutput } {
   const events: LongTermOutput['events'] = [];
   const slots: LongTermState[] = [];
   let closedPhase: LongTermPhase | null = null;
@@ -127,7 +128,7 @@ export function stepLongTermBook(book: LongTermBook, input: LongTermInput): { bo
     // The same triple twice (a replay after a restart meets the restored position): it is already in a slot.
     const again = slots.some((s) => s.activePosition?.signalId === found.state.activePosition!.signalId);
     if (again) foundEvents = foundEvents.filter((e) => e.type !== 'SIGNAL_CONFIRMED');
-    else if (slots.length < MAX_OPEN_POSITIONS) slots.push(found.state);
+    else if (slots.length < maxPositions) slots.push(found.state);
     else foundEvents = foundEvents.filter((e) => e.type !== 'SIGNAL_CONFIRMED');
     detector = { ...createLongTermState(), lastClosedCandleTime: found.state.lastClosedCandleTime, blockedDirection: found.state.blockedDirection };
   }

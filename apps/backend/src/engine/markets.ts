@@ -1,7 +1,7 @@
 import { getOpenTrades, type TradeDTO } from '../db/tradeRepository';
 import type { Instrument } from '../instruments/catalog';
 import { fetchCandles, streamPrices } from '../marketdata/derivClient';
-import { FIBO_QM_STRATEGY, FIBO_QM_VARIANTS, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY, TR_FIBO_STRATEGY, ZONA_TROYKA_STRATEGY } from '../strategies';
+import { FIBO_QM_STRATEGY, FIBO_QM_VARIANTS, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY, TR_FIBO_STRATEGY, ZONA_TROYKA_STRATEGY, HOURLY_TROIKA_STRATEGY } from '../strategies';
 import { FiboQmRunner } from './fiboQmRunner';
 import { LongTermRunner } from './longTermRunner';
 import { EngineRunner } from './runner';
@@ -77,6 +77,7 @@ export interface Market {
   bankSweepRunner: BankSweepRunner;
   trFiboRunner: TrFiboRunner;
   zonaTroykaRunner: ZonaTroykaRunner;
+  hourlyTroikaRunner: LongTermRunner;
   /** Positions that were still open when the market started (restored from Postgres). */
   restored: TradeDTO[];
   /** Wall-clock time of the last price tick (null until the first one). Tells an open market from a closed one. */
@@ -163,6 +164,18 @@ export class MarketRegistry {
     });
     longTermRunner.candleStore.seedFromHistory(h1History);
     longTermRunner.setDailyCandles(dailyHistory);
+
+    // «Часовая тройка»: the same H1 engine, but one trade at a time and a 2-pip stop buffer (0.2 of the unit; gold: 0.20).
+    const hourlyTroikaRunner: LongTermRunner = new LongTermRunner(
+      { userId, symbol, strategy: HOURLY_TROIKA_STRATEGY, timeframe: '1h', unit: unit * 0.2 },
+      (output) => {
+        hub()?.broadcastFor(symbol, { type: 'update-hourly-troika', symbol, output, candles: hourlyTroikaRunner.candleStore.getCandles() });
+        if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+      },
+      { maxPositions: 1 },
+    );
+    hourlyTroikaRunner.candleStore.seedFromHistory(h1History);
+    hourlyTroikaRunner.setDailyCandles(dailyHistory);
 
     const fiboQmRunner: FiboQmRunner = new FiboQmRunner({ userId, symbol, strategy: FIBO_QM_STRATEGY, timeframe: '30m', unit }, (output) => {
       hub()?.broadcastFor(symbol, { type: 'update-fibo-qm', symbol, output, candles: fiboQmRunner.candleStore.getCandles() });
@@ -411,6 +424,7 @@ export class MarketRegistry {
     };
     await restoreAll(SCALPING_STRATEGY, (t) => runner.hydrateFromOpenTrade(t));
     await restoreAll(LONG_TERM_STRATEGY, (t) => longTermRunner.hydrateFromOpenTrade(t));
+    await restoreAll(HOURLY_TROIKA_STRATEGY, (t) => hourlyTroikaRunner.hydrateFromOpenTrade(t));
     await restore(FIBO_QM_STRATEGY, (t) => fiboQmRunner.hydrateFromOpenTrade(t));
     for (const v of FIBO_QM_VARIANTS) await restore(v.strategy, (t) => fiboQmVariants[v.strategy].hydrateFromOpenTrade(t));
     await restore(SR_ZONE_STRATEGY, (t) => srZoneRunner.hydrateFromOpenTrade(t));
@@ -451,7 +465,9 @@ export class MarketRegistry {
       }, RECONCILE_INTERVAL_MS),
       setInterval(async () => {
         try {
-          longTermRunner.candleStore.reconcile(await fetchCandles(symbol, H1_SECONDS, 6));
+          const h1 = await fetchCandles(symbol, H1_SECONDS, 6);
+          longTermRunner.candleStore.reconcile(h1);
+          hourlyTroikaRunner.candleStore.reconcile(h1);
         } catch (err) {
           console.error(`${tag} H1 candle reconciliation failed:`, err);
         }
@@ -588,7 +604,9 @@ export class MarketRegistry {
       }, KB_D1_REFRESH_INTERVAL_MS),
       setInterval(async () => {
         try {
-          longTermRunner.setDailyCandles(await fetchCandles(symbol, DAY_SECONDS, DAILY_HISTORY_COUNT));
+          const daily = await fetchCandles(symbol, DAY_SECONDS, DAILY_HISTORY_COUNT);
+          longTermRunner.setDailyCandles(daily);
+          hourlyTroikaRunner.setDailyCandles(daily);
         } catch (err) {
           console.error(`${tag} Daily candle refresh failed:`, err);
         }
@@ -601,6 +619,7 @@ export class MarketRegistry {
         market.lastTickAt = Date.now();
         void runner.tick(tick.price, tick.time);
         void longTermRunner.tick(tick.price, tick.time);
+        void hourlyTroikaRunner.tick(tick.price, tick.time);
         void fiboQmRunner.tick(tick.price, tick.time);
         for (const r of Object.values(fiboQmVariants)) void r.tick(tick.price, tick.time);
         void srZoneRunner.tick(tick.price, tick.time);
@@ -634,6 +653,7 @@ export class MarketRegistry {
       bankSweepRunner,
       trFiboRunner,
       zonaTroykaRunner,
+      hourlyTroikaRunner,
       restored,
       lastTickAt: Date.now(),
       stop: () => {

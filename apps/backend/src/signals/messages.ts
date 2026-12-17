@@ -48,6 +48,7 @@ const STRATEGY: Record<string, Record<Language, string>> = {
   BANK_SWEEP: { uz: 'Bank manipulyatsiyasi', ru: 'Банк манипуляция' },
   TR_FIBO: { uz: 'TR Trend Fibo', ru: 'TR Trend Fibo' },
   ZONA_TROYKA: { uz: 'Zona + Troyka', ru: 'Зона + Тройка' },
+  HOURLY_TROIKA: { uz: 'Soatlik troyka', ru: 'Часовая тройка' },
   AI: { uz: 'AI-strategiya', ru: 'ИИ-стратегия' },
   AI_LONG: { uz: 'AI uzoq muddat', ru: 'ИИ долгосрок' },
 };

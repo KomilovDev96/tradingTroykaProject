@@ -62,6 +62,8 @@ export class LongTermRunner {
   constructor(
     private readonly config: EngineRunnerConfig,
     private readonly onUpdate: (output: LongTermOutput) => void,
+    /** Hourly Troika: one trade at a time (default: as many as the book allows). */
+    private readonly options: { maxPositions?: number } = {},
   ) {}
 
   /** Daily candles for the speedometer (ADR of the last 8 completed days). */
@@ -118,7 +120,7 @@ export class LongTermRunner {
     this.candleStore.applyTick({ time: currentTime, price: currentPrice });
     const speedometer = computeSpeedometer(this.dailyCandles, currentTime);
     const input: LongTermInput = { currentPrice, currentTime, candles: this.candleStore.getCandles(), speedometer, unit: this.config.unit };
-    const result = stepLongTermBook(this.book, input);
+    const result = stepLongTermBook(this.book, input, this.options.maxPositions);
     let book = result.book;
     let output = result.output;
 
@@ -158,7 +160,7 @@ export class LongTermRunner {
 
     if (unowned.length > 0) {
       book = longTermBookWithout(book, unowned, 'WAITING');
-      output = { ...stepLongTermBook(book, input).output, events: output.events };
+      output = { ...stepLongTermBook(book, input, this.options.maxPositions).output, events: output.events };
     }
     for (const [engineId, dbId] of opened) {
       if (book.slots.some((s) => s.activePosition?.signalId === engineId)) this.openSignals.set(engineId, dbId);
@@ -256,7 +258,7 @@ export class LongTermRunner {
         this.book = longTermBookWithout(this.book, released, 'CLOSED');
         for (const id of released) this.openSignals.delete(id);
         if (this.lastInput) {
-          const result = stepLongTermBook(this.book, this.lastInput);
+          const result = stepLongTermBook(this.book, this.lastInput, this.options.maxPositions);
           this.book = result.book;
           this.latest = { ...result.output, events: [] };
           this.onUpdate(this.latest);

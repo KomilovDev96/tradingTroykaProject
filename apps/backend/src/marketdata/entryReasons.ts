@@ -48,7 +48,7 @@ export async function entryReasons(trade: TradeDTO): Promise<EntryReasons> {
     return { kind: 'SR_ZONE', candles: history.slice(-160), setup };
   }
 
-  if (trade.strategy === 'TROYKA' || trade.strategy === 'TROYKA_H1' || trade.strategy === 'MONTH_MID') {
+  if (trade.strategy === 'TROYKA' || trade.strategy === 'TROYKA_H1' || trade.strategy === 'HOURLY_TROIKA' || trade.strategy === 'MONTH_MID') {
     const h1 = trade.strategy !== 'TROYKA';
     const seconds = h1 ? 3600 : 300;
     const candles = (await fetchCandles(symbol, seconds, 200, Math.ceil((confirmationTime + 12 * seconds * 1000) / 1000))).map(only);
