@@ -71,6 +71,34 @@ function itemImage(item: string): string | null {
   return null;
 }
 
+// Pictures taken from the article page itself (og:image), for feeds that carry none. Cached by link.
+const pageImageCache = new Map<string, { image: string | null; at: number }>();
+const PAGE_IMAGE_TTL_MS = 6 * 3_600_000;
+
+export async function articleImage(link: string): Promise<string | null> {
+  if (!/^https:\/\//i.test(link) || /(^|\.)news\.google\./i.test(new URL(link).hostname)) return null;
+  const hit = pageImageCache.get(link);
+  if (hit && Date.now() - hit.at < PAGE_IMAGE_TTL_MS) return hit.image;
+  let image: string | null = null;
+  try {
+    const res = await fetch(link, {
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; troyka/1.0)', accept: 'text/html' },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (res.ok) {
+      const html = (await res.text()).slice(0, 200_000);
+      const tag = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*>/i)?.[0];
+      const url = tag?.match(/\bcontent=["']([^"']+)["']/i)?.[1]?.replace(/&amp;/g, '&').trim();
+      if (url && /^https:\/\//i.test(url) && !/\.(gif|svg)(\?|$)/i.test(url)) image = url;
+    }
+  } catch {
+    /* no picture — the slide gets its gradient */
+  }
+  if (pageImageCache.size > 500) pageImageCache.clear();
+  pageImageCache.set(link, { image, at: Date.now() });
+  return image;
+}
+
 function parseRss(xml: string, source: Source): Stored[] {
   const out: Stored[] = [];
   for (const item of xml.match(/<item[\s>][\s\S]*?<\/item>/g) ?? []) {

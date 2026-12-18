@@ -33,7 +33,7 @@ import { createAuthor, deleteAuthor, listAuthors, readAssignments, saveAssignmen
 import { listPlansPage } from './db/aiLongRepository';
 import { askClaude } from './ai/claudeClient';
 import { briefingState, type Briefing } from './ai/briefing';
-import { getHeadlines, getPageHeadlines, newsStatus } from './marketdata/news';
+import { articleImage, getHeadlines, getPageHeadlines, newsStatus } from './marketdata/news';
 import { eventsAround, worldEventsAround } from './marketdata/calendar';
 import { classifyHeadline, eventPairs } from './marketdata/newsClassify';
 import { clearTelegramToken, describeTelegram, listChats, saveTelegram, sendBriefingNow, sendHeadlinesNow, sendTest } from './notify/telegram';
@@ -566,6 +566,10 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
       // The strong ones first, then by time; pictures are a plus, not a requirement.
       .sort((a, b) => Number(b.level === 'high') - Number(a.level === 'high') || b.time - a.time)
       .slice(0, 12);
+    // Feeds without a picture: take the og:image of the article page (cached, parallel, short timeout).
+    await Promise.all(items.map(async (h) => {
+      if (!h.image && h.link) h.image = await articleImage(h.link);
+    }));
     res.json({ items });
   }));
 
