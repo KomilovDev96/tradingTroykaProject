@@ -3,6 +3,7 @@ import { STRATEGY_IDS } from '../db/strategyActivationRepository';
 import { ENTRY_STEPS } from './entrySteps';
 import { richHtml } from './slideshow';
 import { parsePost } from './postInput';
+import { sentEntry } from './sentEntry';
 import { chatRef } from './chatRef';
 import { entryMessage, followUps, type SignalTrade } from './messages';
 import { lastPeriod, reportMessage } from './report';
@@ -74,4 +75,7 @@ assert.ok(typeof post1 !== 'string' && post1.text === 'Salom' && post1.sendAt.to
 assert.equal(parsePost({ channelId: 'c', text: '' }), 'INVALID_REQUEST');
 assert.equal(parsePost({ channelId: 'c', text: 'x'.repeat(1025), image: png }), 'TEXT_TOO_LONG');
 assert.equal(parsePost({ channelId: 'c', image: 'data:text/html;base64,AAAA' }), 'IMAGE_INVALID');
+assert.deepEqual(sentEntry('sendRichMessage', { chat_id: -100, rich_message: { html: richHtml(['https://x/1.png'], '<b>A</b>\nB') } }), { chatId: '-100', text: 'A\nB', hasImage: true });
+assert.deepEqual(sentEntry('sendMessage', { chat_id: '1', text: '1 < 2' }), { chatId: '1', text: '1 < 2', hasImage: false });
+assert.equal(sentEntry('getMe', {}), null);
 console.log('signal messages ok');

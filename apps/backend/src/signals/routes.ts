@@ -76,6 +76,19 @@ export function createSignalRouter(): Router {
     res.json({ ok: true });
   }));
 
+  /** What the bot sent, newest first; `chatId` narrows it to one channel. */
+  router.get('/history', route(async (req, res) => {
+    const size = 20;
+    const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
+    const where = typeof req.query.chatId === 'string' && req.query.chatId ? { chatId: req.query.chatId } : {};
+    const [items, total, channels] = await Promise.all([
+      prisma.botMessage.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * size, take: size }),
+      prisma.botMessage.count({ where }),
+      prisma.signalChannel.findMany({ select: { chatId: true, title: true } }),
+    ]);
+    res.json({ items, total, size, channels });
+  }));
+
   router.get('/posts', route(async (_req, res) => {
     const posts = await prisma.channelPost.findMany({
       orderBy: { sendAt: 'desc' },

@@ -375,3 +375,17 @@ model SignalPost {
   @@id([channelId, signalId])
   @@index([closed])
 }
+
+/// Everything the signal bot sent (or tried to send) to channels and groups. No pictures are kept.
+model BotMessage {
+  id        String   @id @default(cuid())
+  chatId    String
+  text      String
+  hasImage  Boolean  @default(false)
+  /// Telegram's refusal; null = delivered.
+  error     String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([chatId, createdAt])
+}

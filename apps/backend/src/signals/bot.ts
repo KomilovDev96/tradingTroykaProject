@@ -1,5 +1,7 @@
 import { readSetting, writeSetting } from '../db/aiRepository';
+import { prisma } from '../db/prisma';
 import { env } from '../env';
+import { sentEntry } from './sentEntry';
 
 /** The bot that posts signals: its own token from the admin panel, else the server's Mini App bot. */
 const TOKEN_KEY = 'signals.token';
@@ -12,9 +14,25 @@ export async function signalToken(): Promise<{ token: string | null; own: boolea
 
 export const saveSignalToken = (token: string) => writeSetting(TOKEN_KEY, token);
 
+/** Runs a send call and writes it into the history, delivered or not. A failed write never stops a message. */
+async function logged<T>(method: string, body: Record<string, unknown>, call: Promise<T>): Promise<T> {
+  const entry = sentEntry(method, body);
+  if (!entry) return call;
+  const save = (error: string | null) =>
+    prisma.botMessage.create({ data: { ...entry, error } }).catch((err) => console.error('[signals] history not saved:', err instanceof Error ? err.message : err));
+  try {
+    const result = await call;
+    void save(null);
+    return result;
+  } catch (err) {
+    void save(err instanceof Error ? err.message : String(err));
+    throw err;
+  }
+}
+
 /** One Bot API call. The error text is Telegram's own description and never contains the token. */
 export async function callBot<T>(token: string, method: string, body: Record<string, unknown> = {}): Promise<T> {
-  return request<T>(token, method, { headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify(body) });
+  return logged(method, body, request<T>(token, method, { headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify(body) }));
 }
 
 /** A picture with its text under it. */
@@ -22,7 +40,7 @@ export function sendPhoto<T>(token: string, fields: Record<string, unknown>, png
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.set(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
   form.set('photo', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'chart.png');
-  return request<T>(token, 'sendPhoto', { body: form });
+  return logged('sendPhoto', fields, request<T>(token, 'sendPhoto', { body: form }));
 }
 
 async function request<T>(token: string, method: string, init: RequestInit): Promise<T> {
