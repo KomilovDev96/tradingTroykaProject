@@ -656,6 +656,7 @@ export const ru = {
   'signals.sent': "Отправлено",
   'signals.saved': "Сохранено",
   'signals.save': "Сохранить",
+  'signals.reportsDefault': "Отчёты по умолчанию",
   'signals.connect': "Подключить",
   'signals.cancel': "Отмена",
   'signals.edit': "Изменить",

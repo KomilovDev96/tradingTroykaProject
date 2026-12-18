@@ -658,6 +658,7 @@ export const uzLatn: Dictionary = {
   'signals.sent': "Yuborildi",
   'signals.saved': "Saqlandi",
   'signals.save': "Saqlaş",
+  'signals.reportsDefault': "Hisobotlar odatdagidek",
   'signals.connect': "Ulaş",
   'signals.cancel': "Bekor qiliş",
   'signals.edit': "Özgartiriş",

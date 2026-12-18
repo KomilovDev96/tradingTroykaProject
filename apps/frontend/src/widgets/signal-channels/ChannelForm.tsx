@@ -104,6 +104,9 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
         <Form.Item name="events" label={t('signals.events')} extra={t('signals.eventsHint')}>
           <Checkbox.Group className="signal-checks" options={EVENTS.map((id) => ({ value: id, label: t(`signals.event.${id}` as const) }))} />
         </Form.Item>
+        <Button size="small" style={{ marginBottom: 16 }} onClick={() => form.setFieldsValue({ events: DEFAULT_EVENTS, reportHour: 6 })}>
+          {t('signals.reportsDefault')}
+        </Button>
         <Form.Item name="reportHour" label={t('signals.reportHour')}>
           <Select style={{ width: 120 }} options={Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: `${String(hour).padStart(2, '0')}:00` }))} />
         </Form.Item>

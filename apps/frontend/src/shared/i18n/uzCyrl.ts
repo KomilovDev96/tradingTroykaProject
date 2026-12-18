@@ -658,6 +658,7 @@ export const uzCyrl: Dictionary = {
   'signals.sent': "Юборилди",
   'signals.saved': "Сақланди",
   'signals.save': "Сақлаш",
+  'signals.reportsDefault': "Ҳисоботлар одатдагидек",
   'signals.connect': "Улаш",
   'signals.cancel': "Бекор қилиш",
   'signals.edit': "Ўзгартириш",
