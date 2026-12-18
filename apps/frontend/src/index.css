@@ -2120,3 +2120,43 @@ html, body {
 .reports-grid th { color: var(--muted, #8a93a6); font-weight: 600; }
 .reports-grid th:first-child, .reports-grid td:first-child { text-align: left; font-weight: 600; }
 .reports-grid__when { color: var(--muted, #8a93a6); text-align: left !important; }
+
+/* ---- Telegram channels: cards ---- */
+.chan-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 16px; }
+.chan { display: flex; flex-direction: column; gap: 16px; padding: 18px; border-radius: 16px; border: 1px solid var(--border-strong); background: linear-gradient(160deg, rgba(var(--accent-rgb), 0.05), transparent 55%), var(--card); transition: border-color 0.2s, box-shadow 0.2s; }
+.chan:hover { border-color: rgba(var(--accent-rgb), 0.45); box-shadow: var(--shadow-hover); }
+.chan--off { opacity: 0.7; }
+.chan__head { display: flex; align-items: center; gap: 12px; }
+.chan__avatar { flex: 0 0 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font: 700 15px 'Space Grotesk', Inter, sans-serif; color: var(--accent-ink); background: linear-gradient(135deg, var(--accent), var(--blue)); }
+.chan__who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.chan__title { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chan__meta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--label); }
+.chan__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--neg); }
+.chan__dot--on { background: var(--pos); box-shadow: 0 0 0 3px rgba(61, 220, 151, 0.18); }
+.chan__lang { margin-left: 6px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--subtle-border); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
+.chan__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.chan__block { padding: 12px 14px; border-radius: 12px; background: rgba(217, 222, 230, 0.035); border: 1px solid var(--subtle-border-2); min-width: 0; }
+.chan__block--wide { grid-column: 1 / -1; }
+.chan__block h4 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--label); font-family: Inter, sans-serif !important; }
+.chan__block h4 b { margin-left: 4px; padding: 0 6px; border-radius: 8px; background: var(--pill-bg); color: var(--pill-text); letter-spacing: 0; }
+.chan__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chan__chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; border: 1px solid var(--subtle-border); background: rgba(217, 222, 230, 0.04); color: var(--silver); font-family: inherit; }
+.chan__chip i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; }
+.chan__chip--pair { border-color: rgba(var(--blue-rgb), 0.45); background: rgba(var(--blue-rgb), 0.1); }
+.chan__chip--more { cursor: pointer; color: var(--accent); border-style: dashed; border-color: var(--pill-border); }
+.chan__chip--more:hover { background: var(--pill-bg); }
+.chan__events, .chan__reports { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.chan__events li { font-size: 13px; color: var(--label); display: flex; align-items: center; gap: 8px; opacity: 0.55; }
+.chan__events li::before { content: ''; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--label); }
+.chan__events li.is-on { opacity: 1; color: var(--silver); }
+.chan__events li.is-on::before { background: var(--accent); border-color: var(--accent); }
+.chan__hour { margin-left: 6px; padding: 0 6px; border-radius: 6px; background: var(--pill-bg); color: var(--pill-text); letter-spacing: 0; }
+.chan__reports li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.chan__rname { flex: 1; color: var(--silver); }
+.chan__badge { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 13px; color: var(--label); border: 1px dashed var(--subtle-border); opacity: 0.5; }
+.chan__badge.is-on { opacity: 1; border-style: solid; color: var(--accent); background: var(--pill-bg); border-color: var(--pill-border); }
+.chan__badge.is-xlsx { color: #4cc38a; background: rgba(33, 115, 70, 0.22); border-color: rgba(76, 195, 138, 0.5); }
+.chan__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+.chan__actions .ant-btn-primary { margin-left: auto; }
+.chan__delete { color: var(--neg) !important; }
+@media (max-width: 560px) { .chan__grid { grid-template-columns: 1fr; } .chan__actions .ant-btn-primary { margin-left: 0; } }

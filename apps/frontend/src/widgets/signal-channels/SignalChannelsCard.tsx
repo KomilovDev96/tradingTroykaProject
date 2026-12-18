@@ -1,16 +1,11 @@
 import { useState } from 'react';
-import { Alert, App, Button, Card, Empty, Input, Popconfirm, Select, Space, Spin, Switch, Tag, Typography } from 'antd';
-import { useDeleteChannel, useSaveSignalToken, useSendToChannel, useSignalsQuery, useUpdateChannel, type SendKind, type SignalChannel } from '../../entities/signals/api/signals';
-import { strategyNameKey } from '../../entities/strategy/model/types';
+import { Alert, App, Button, Card, Empty, Input, Popconfirm, Select, Space, Spin, Typography } from 'antd';
+import { useDeleteChannel, useSaveSignalToken, useSendToChannel, useSignalsQuery, useUpdateChannel, type SignalChannel } from '../../entities/signals/api/signals';
 import { useT } from '../../shared/i18n';
+import { ChannelCard } from './ChannelCard';
 import { ChannelForm } from './ChannelForm';
 import { REPORT_EVENTS, ReportsGrid } from './ReportsGrid';
 import { errorText } from './errorText';
-
-const SEND_LABEL = {
-  sample: 'signals.send.sample', test: 'signals.send.test', day: 'signals.send.day', week: 'signals.send.week', month: 'signals.send.month',
-  dayXlsx: 'signals.sendXlsxDay', weekXlsx: 'signals.sendXlsxWeek', monthXlsx: 'signals.sendXlsxMonth',
-} as const;
 
 /** Super admin: the bot that posts signals and reports (`part` = 'bot'), or the channels and groups it posts to. */
 export function SignalChannelsCard({ part }: { part: 'bot' | 'channels' }) {
@@ -52,15 +47,6 @@ export function SignalChannelsCard({ part }: { part: 'bot' | 'channels' }) {
     );
     return ok;
   };
-  const sendButton = (c: SignalChannel, kind: SendKind) => (
-    <Button
-      size="small"
-      loading={send.isPending && send.variables?.id === c.id && send.variables.kind === kind}
-      onClick={() => void run(send.mutateAsync({ id: c.id, kind }), t('signals.sent'))}
-    >
-      {t(SEND_LABEL[kind])}
-    </Button>
-  );
 
   if (isLoading || !data) return <Spin />;
   const { bot, channels, instruments } = data;
@@ -125,51 +111,18 @@ export function SignalChannelsCard({ part }: { part: 'bot' | 'channels' }) {
         {channels.length === 0 ? (
           <Empty description={t('signals.empty')} />
         ) : (
-          <ul className="signal-rows">
+          <ul className="chan-list">
             {channels.map((c) => (
-              <li key={c.id} className="signal-row">
-                <div className="signal-row__head">
-                  <div style={{ minWidth: 0 }}>
-                    <Typography.Text strong ellipsis style={{ display: 'block' }}>
-                      {c.title}
-                    </Typography.Text>
-                    <Typography.Text type="secondary">{c.language === 'ru' ? 'Русский' : 'Özbekça'}</Typography.Text>
-                  </div>
-                  <Switch checked={c.enabled} aria-label={c.title} onChange={(enabled) => void run(update.mutateAsync({ id: c.id, enabled }))} />
-                </div>
-                <div className="signal-row__tags">
-                  {c.strategies.map((id) => (
-                    <Tag key={id} color="gold">
-                      {t(strategyNameKey(id))}
-                    </Tag>
-                  ))}
-                  {c.symbols.map((id) => (
-                    <Tag key={id}>{pairName(id)}</Tag>
-                  ))}
-                </div>
-                <Typography.Text type="secondary">
-                  {[t('signals.event.entry'), ...c.events.map((e) => t(`signals.event.${e}` as const))].join(' · ')}
-                </Typography.Text>
-                {c.lastError && <Alert type="error" showIcon title={c.lastError} />}
-                <Space wrap>
-                  {sendButton(c, 'test')}
-                  {sendButton(c, 'sample')}
-                  {sendButton(c, 'day')}
-                  {sendButton(c, 'week')}
-                  {sendButton(c, 'month')}
-                  {sendButton(c, 'dayXlsx')}
-                  {sendButton(c, 'weekXlsx')}
-                  {sendButton(c, 'monthXlsx')}
-                  <Button size="small" onClick={() => setEditing(c)}>
-                    {t('signals.edit')}
-                  </Button>
-                  <Popconfirm title={t('signals.deleteConfirm')} okText={t('signals.delete')} cancelText={t('signals.cancel')} onConfirm={() => void run(remove.mutateAsync(c.id))}>
-                    <Button size="small" danger>
-                      {t('signals.delete')}
-                    </Button>
-                  </Popconfirm>
-                </Space>
-              </li>
+              <ChannelCard
+                key={c.id}
+                channel={c}
+                pairName={pairName}
+                sending={send.isPending && send.variables?.id === c.id ? send.variables.kind : null}
+                onToggle={(enabled) => void run(update.mutateAsync({ id: c.id, enabled }))}
+                onEdit={() => setEditing(c)}
+                onDelete={() => void run(remove.mutateAsync(c.id))}
+                onSend={(kind) => void run(send.mutateAsync({ id: c.id, kind }), t('signals.sent'))}
+              />
             ))}
           </ul>
         )}
