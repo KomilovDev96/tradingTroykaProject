@@ -101,8 +101,18 @@ export interface TelegramMiniAppInfo {
   /** TELEGRAM_BOT_TOKEN is set on the server. */
   enabled: boolean;
   botUsername: string | null;
+  /** The super admin's switch. */
+  active: boolean;
 }
 
 export function useTelegramMiniAppInfo() {
   return useQuery({ queryKey: [ADMIN_KEY, 'telegram-miniapp'], queryFn: () => getJson<TelegramMiniAppInfo>('/api/admin/telegram-miniapp') });
+}
+
+export function useSetMiniAppActive() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (active: boolean) => sendJson('PUT', '/api/admin/telegram-miniapp', { active }),
+    onSettled: () => qc.invalidateQueries({ queryKey: [ADMIN_KEY, 'telegram-miniapp'] }),
+  });
 }

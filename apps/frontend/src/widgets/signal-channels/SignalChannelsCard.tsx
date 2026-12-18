@@ -118,6 +118,7 @@ export function SignalChannelsCard({ part }: { part: 'bot' | 'channels' }) {
                 <Space wrap>
                   {sendButton(c, 'test')}
                   {sendButton(c, 'sample')}
+                  {sendButton(c, 'day')}
                   {sendButton(c, 'week')}
                   {sendButton(c, 'month')}
                   <Button size="small" onClick={() => setEditing(c)}>

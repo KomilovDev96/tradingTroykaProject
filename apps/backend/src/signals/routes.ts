@@ -8,6 +8,7 @@ import { syncChannelSwitches } from './channelAccount';
 import { chatRef } from './chatRef';
 import { buildReport } from './publisher';
 import { signalChart } from './signalChart';
+import { sendPost } from './slideshow';
 import { MESSAGE_FIELDS, type Language } from './messages';
 import { sampleSignal } from './sample';
 
@@ -16,12 +17,12 @@ const route = (handler: Handler) => (req: Request, res: Response, next: NextFunc
   handler(req, res).catch(next);
 };
 
-const EVENTS = ['stop', 'target', 'close', 'weekly', 'monthly'];
+const EVENTS = ['stop', 'target', 'close', 'daily', 'weekly', 'monthly'];
 const only = (value: unknown, allowed: readonly string[]) => (Array.isArray(value) ? [...new Set(value.filter((x): x is string => allowed.includes(x as string)))] : null);
 
 /** The fields present in the body, cleaned; null = something is not acceptable. */
 function parseChannel(body: Record<string, unknown>) {
-  const out: { enabled?: boolean; language?: string; strategies?: string[]; symbols?: string[]; events?: string[]; fields?: string[] } = {};
+  const out: { enabled?: boolean; language?: string; strategies?: string[]; symbols?: string[]; events?: string[]; fields?: string[]; reportHour?: number } = {};
   if (typeof body.enabled === 'boolean') out.enabled = body.enabled;
   if (body.language !== undefined) {
     if (body.language !== 'uz' && body.language !== 'ru') return null;
@@ -32,6 +33,11 @@ function parseChannel(body: Record<string, unknown>) {
     const list = only(body[key], allowed);
     if (!list || ((key === 'strategies' || key === 'symbols') && list.length === 0)) return null;
     out[key] = list;
+  }
+  if (body.reportHour !== undefined) {
+    const hour = body.reportHour;
+    if (typeof hour !== 'number' || !Number.isInteger(hour) || hour < 0 || hour > 23) return null;
+    out.reportHour = hour;
   }
   return out;
 }
@@ -92,7 +98,7 @@ export function createSignalRouter(): Router {
     const chatId = String(found.id);
     if (await prisma.signalChannel.findUnique({ where: { chatId } })) return void res.status(409).json({ error: 'CHANNEL_EXISTS' });
     const channel = await prisma.signalChannel.create({
-      data: { chatId, title: found.title ?? chat, language: input.language ?? 'uz', strategies: input.strategies, symbols: input.symbols, events: input.events ?? ['target', 'close', 'weekly', 'monthly'], fields: input.fields ?? [...MESSAGE_FIELDS] },
+      data: { chatId, title: found.title ?? chat, language: input.language ?? 'uz', strategies: input.strategies, symbols: input.symbols, events: input.events ?? ['target', 'close', 'daily', 'weekly', 'monthly'], reportHour: input.reportHour, fields: input.fields ?? [...MESSAGE_FIELDS] },
     });
     await syncChannelSwitches();
     res.status(201).json(channel);
@@ -119,10 +125,10 @@ export function createSignalRouter(): Router {
     const input = parseChannel(req.body ?? {});
     if (!input?.strategies || !input.symbols) return void res.status(400).json({ error: 'INVALID_REQUEST' });
     try {
-      const { text, picture } = await sampleSignal({
+      const { text, picture, why } = await sampleSignal({
         symbol: input.symbols[0]!, strategy: input.strategies[0]!, language: (input.language ?? 'uz') as Language, fields: input.fields ?? MESSAGE_FIELDS,
       });
-      res.json({ text, image: picture ? `data:image/png;base64,${picture.toString('base64')}` : null });
+      res.json({ text, images: [picture, why].flatMap((png) => (png ? [`data:image/png;base64,${png.toString('base64')}`] : [])) });
     } catch (err) {
       res.status(502).json({ error: 'PREVIEW_FAILED', detail: err instanceof Error ? err.message : String(err) });
     }
@@ -133,14 +139,13 @@ export function createSignalRouter(): Router {
     const channel = await prisma.signalChannel.findUnique({ where: { id: String(req.params.id) } });
     if (!channel) return void res.status(404).json({ error: 'NOT_FOUND' });
     const kind = req.body?.kind;
-    if (kind !== 'sample' && kind !== 'test' && kind !== 'week' && kind !== 'month') return void res.status(400).json({ error: 'INVALID_REQUEST' });
+    if (kind !== 'sample' && kind !== 'test' && kind !== 'day' && kind !== 'week' && kind !== 'month') return void res.status(400).json({ error: 'INVALID_REQUEST' });
     const { token } = await signalToken();
     if (!token) return void fail(res, new Error('Токен бота не задан'));
     if (kind === 'sample') {
       try {
-        const { text, picture } = await sampleSignal({ symbol: channel.symbols[0]!, strategy: channel.strategies[0]!, language: channel.language as Language, fields: channel.fields });
-        if (picture) await sendPhoto(token, { chat_id: channel.chatId, caption: text, parse_mode: 'HTML' }, picture);
-        else await callBot(token, 'sendMessage', { chat_id: channel.chatId, text, parse_mode: 'HTML' });
+        const { text, picture, why } = await sampleSignal({ symbol: channel.symbols[0]!, strategy: channel.strategies[0]!, language: channel.language as Language, fields: channel.fields });
+        await sendPost(token, { chat_id: channel.chatId, text, pictures: [picture, why] });
       } catch (err) {
         return void fail(res, err);
       }

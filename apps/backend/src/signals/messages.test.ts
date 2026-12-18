@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { STRATEGY_IDS } from '../db/strategyActivationRepository';
+import { ENTRY_STEPS } from './entrySteps';
+import { richHtml } from './slideshow';
 import { chatRef } from './chatRef';
 import { entryMessage, followUps, type SignalTrade } from './messages';
 import { lastPeriod, reportMessage } from './report';
@@ -28,12 +31,24 @@ assert.match(done.texts[0]!, /❌.*сработал стоп[\s\S]*-36\.82 пт/
 assert.equal(done.next.closed, true);
 assert.deepEqual(followUps(trade, done.next, ['close'], 'ru').texts, []);
 
-// Monday 14.12.2026 09:00 in Tashkent: last week is 07.12 – 13.12 and due.
-const week = lastPeriod('week', Date.UTC(2026, 11, 14, 4, 0));
-assert.equal(week.label, '07.12 – 13.12');
+// Saturday 12.12.2026 06:00 in Tashkent: the week 05.12 – 11.12 is due.
+const week = lastPeriod('week', Date.UTC(2026, 11, 12, 1, 0));
+assert.equal(week.label, '05.12 – 11.12');
 assert.equal(week.due, true);
-assert.equal(lastPeriod('week', Date.UTC(2026, 11, 14, 3, 59)).due, false);
+assert.equal(lastPeriod('week', Date.UTC(2026, 11, 12, 0, 59)).due, false);
+assert.deepEqual([lastPeriod('day', Date.UTC(2026, 11, 14, 1, 0)).label, lastPeriod('day', Date.UTC(2026, 11, 14, 0, 59)).due], ['13.12', false]);
+// 1 November 2026 is a Sunday: the report of October waits for Monday.
+assert.equal(lastPeriod('month', Date.UTC(2026, 10, 1, 5, 0)).due, false);
+assert.equal(lastPeriod('month', Date.UTC(2026, 10, 2, 1, 0)).due, true);
 assert.equal(lastPeriod('month', Date.UTC(2026, 11, 14, 4, 0)).label, '01.11 – 30.11');
+
+// Ranked by R, not by raw points.
+const ranking = reportMessage('day', '13.12', [
+  { symbol: 'cryBTCUSD', strategy: 'TROYKA', pnlPoints: 100, risk: 200 },
+  { symbol: 'frxXAUUSD', strategy: 'FIBO_QM', pnlPoints: 10, risk: 5 },
+], 'ru')!;
+assert.match(ranking, /🥇 <b>Fibo QM<\/b> · \+2\.00R[\s\S]*🥈 <b>Скальпинг 5M<\/b> · \+0\.50R/);
+assert.match(ranking, /С прибылью: 2/);
 
 const report = reportMessage('week', week.label, [
   { symbol: 'frxXAUUSD', strategy: 'FIBO_QM', pnlPoints: 10 },
@@ -50,4 +65,6 @@ assert.doesNotMatch(bare, /Стоп|TP1|Время|Виртуальная/);
 for (const typed of ['vantora', '@vantora', 'https://t.me/vantora', 't.me/vantora/15']) assert.equal(chatRef(typed), '@vantora');
 assert.equal(chatRef(' -1001234567890 '), '-1001234567890');
 assert.throws(() => chatRef('https://t.me/+AbCdEf'), /ссылке/);
+for (const id of STRATEGY_IDS.filter((x) => !x.startsWith('AI'))) assert.ok(ENTRY_STEPS[id]?.ru.length && ENTRY_STEPS[id]?.uz.length, id);
+assert.equal(richHtml(['https://x/1.png', 'https://x/2.png'], 'A\nB\n\nC'), '<tg-slideshow><img src="https://x/1.png"/><img src="https://x/2.png"/></tg-slideshow><p>A<br>B</p><p>C</p>');
 console.log('signal messages ok');

@@ -1,10 +1,12 @@
 import type { SignalChannel } from '@prisma/client';
 import { prisma } from '../db/prisma';
-import { callBot, sendPhoto, signalToken } from './bot';
+import { signalToken } from './bot';
 import { CHANNEL_LOGIN } from './constants';
 import { entryMessage, followUps, type Language, type SignalTrade } from './messages';
 import { lastPeriod, reportMessage, type ReportKind } from './report';
+import { explainPng } from './explainChart';
 import { signalChart } from './signalChart';
+import { sendPost } from './slideshow';
 
 /**
  * Says in the channels what happens to the system account's positions. It reads the database instead of hooking
@@ -37,31 +39,28 @@ function toSignal(row: TradeRow): SignalTrade {
   };
 }
 
-async function send(token: string, chatId: string, text: string, replyTo?: number, picture?: Buffer | null): Promise<number> {
-  const common = { chat_id: chatId, parse_mode: 'HTML', ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}) };
-  const message = picture
-    ? await sendPhoto<{ message_id: number }>(token, { ...common, caption: text }, picture)
-    : await callBot<{ message_id: number }>(token, 'sendMessage', { ...common, text });
+async function send(token: string, chatId: string, text: string, replyTo?: number, ...pictures: (Buffer | null)[]): Promise<number> {
+  const messageId = await sendPost(token, { chat_id: chatId, text, pictures, replyTo });
   await new Promise((r) => setTimeout(r, SEND_GAP_MS));
-  return message.message_id;
+  return messageId;
 }
 
 /** The report of the last finished week or month, or null when the channel had no closed signal in it. */
 export async function buildReport(channel: SignalChannel, kind: ReportKind, now = Date.now()) {
   const account = await prisma.account.findUnique({ where: { login: CHANNEL_LOGIN }, select: { id: true } });
-  const period = lastPeriod(kind, now);
+  const period = lastPeriod(kind, now, channel.reportHour);
   if (!account) return { period, text: null };
   const rows = await prisma.trade.findMany({
     where: { accountId: account.id, strategy: { in: channel.strategies }, symbol: { in: channel.symbols }, status: { not: 'OPEN' }, exitTime: { gte: new Date(period.from), lt: new Date(period.to) } },
     orderBy: { exitTime: 'asc' },
   });
-  return { period, text: reportMessage(kind, period.label, rows.map(toSignal), channel.language as Language) };
+  return { period, text: reportMessage(kind, period.label, rows.map((row) => ({ ...toSignal(row), risk: row.initialStopLoss ? Math.abs(row.entryPrice.toNumber() - row.initialStopLoss.toNumber()) : null })), channel.language as Language) };
 }
 
 async function publishReports(channel: SignalChannel, token: string) {
-  for (const [kind, event, field] of [['week', 'weekly', 'weeklySent'], ['month', 'monthly', 'monthlySent']] as const) {
+  for (const [kind, event, field] of [['day', 'daily', 'dailySent'], ['week', 'weekly', 'weeklySent'], ['month', 'monthly', 'monthlySent']] as const) {
     if (!channel.events.includes(event)) continue;
-    const period = lastPeriod(kind, Date.now());
+    const period = lastPeriod(kind, Date.now(), channel.reportHour);
     if (!period.due || channel[field] === period.key) continue;
     const { text } = await buildReport(channel, kind);
     if (text) await send(token, channel.chatId, text);
@@ -93,7 +92,9 @@ async function publishChannel(channel: SignalChannel, token: string, accountId: 
     const picture = channel.fields.includes('chart')
       ? await signalChart(row.symbol, row.timeframe, { ...given, status: 'OPEN', exitPrice: null, exitTime: null, pnlPoints: null }, lang)
       : null;
-    const messageId = await send(token, channel.chatId, entryMessage(given, lang, channel.fields), undefined, picture);
+    // The second slide goes with the first: without the chart there is no picture at all.
+    const why = picture && channel.fields.includes('explain') ? explainPng(given, lang) : null;
+    const messageId = await send(token, channel.chatId, entryMessage(given, lang, channel.fields), undefined, picture, why);
     await prisma.signalPost.create({ data: { channelId: channel.id, signalId: row.signalId, messageId, lastStop: given.stopLoss, lastTargets: 0 } });
   }
 

@@ -22,12 +22,12 @@ export interface SignalTrade {
 
 const TEXT = {
   uz: {
-    buy: 'SOTIB OLIŞ', sell: 'SOTIŞ', entry: 'Kiriş', stop: 'Stop', time: 'Vaqt', stopMoved: 'Stop köçirildi', target: 'olindi', closed: 'Bitim yopildi', byTarget: 'maqsadga yetdi', byStop: 'stop işladi',
-    manual: 'qölda yopildi', result: 'Natija', exit: 'Çiqiş', points: 'punkt', disclaimer: 'Virtual bitim. Moliyaviy maslahat emas.',
+    buy: 'SOTIB OLIŞ', sell: 'SOTIŞ', entry: 'Kiriş', stop: 'Stop', time: 'Vaqt', stopMoved: 'Stop köçirildi', target: 'olindi', closed: 'Bitim yopildi', byTarget: 'teyk-profit olindi', byStop: 'stop-loss işladi',
+    manual: 'qölda yopildi', result: 'Natija', exit: 'Çiqiş', points: 'punkt', disclaimer: 'Tavakkal öz qölingizda: hajmni balansingizga qarab tanlang va stopsiz savdo qilmang. Virtual bitim, moliyaviy maslahat emas.',
   },
   ru: {
-    buy: 'ПОКУПКА', sell: 'ПРОДАЖА', entry: 'Вход', stop: 'Стоп', time: 'Время', stopMoved: 'Стоп перенесён', target: 'взят', closed: 'Сделка закрыта', byTarget: 'цель достигнута', byStop: 'сработал стоп',
-    manual: 'закрыта вручную', result: 'Результат', exit: 'Выход', points: 'пт', disclaimer: 'Виртуальная сделка. Не финансовый совет.',
+    buy: 'ПОКУПКА', sell: 'ПРОДАЖА', entry: 'Вход', stop: 'Стоп', time: 'Время', stopMoved: 'Стоп перенесён', target: 'взят', closed: 'Сделка закрыта', byTarget: 'взят тейк-профит', byStop: 'сработал стоп-лосс',
+    manual: 'закрыта вручную', result: 'Результат', exit: 'Выход', points: 'пт', disclaimer: 'Риск на вас: выбирайте объём по своему балансу и всегда ставьте стоп. Виртуальная сделка, не финансовый совет.',
   },
 } as const;
 
@@ -64,7 +64,7 @@ const header = (trade: SignalTrade, lang: Language) => `${pairTitle(trade.symbol
 const clock = (ms: number) => new Intl.DateTimeFormat('ru-RU', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(ms);
 
 /** The parts of the entry post a channel can switch off. Pair, direction, strategy and entry price are always there. */
-export const MESSAGE_FIELDS = ['chart', 'stop', 'targets', 'time', 'disclaimer'] as const;
+export const MESSAGE_FIELDS = ['chart', 'explain', 'stop', 'targets', 'time', 'disclaimer'] as const;
 
 export function entryMessage(trade: SignalTrade, lang: Language, fields: readonly string[] = MESSAGE_FIELDS): string {
   const t = TEXT[lang];

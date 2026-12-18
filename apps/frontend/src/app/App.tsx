@@ -30,6 +30,7 @@ import { MiniSettings } from '../pages/mini-settings/MiniSettings';
 import { MiniHome } from '../pages/mini-home/MiniHome';
 import { isMiniApp } from '../shared/telegram/miniApp';
 import { HomePage } from '../pages/home/HomePage';
+import { MiniAppGate } from './MiniAppGate';
 
 const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -47,6 +48,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ConfigProvider theme={ANTD_THEMES[ACTIVE_THEME]} locale={ANTD_LOCALES[language]}>
         <AntApp>
+        <MiniAppGate>
         <BrowserRouter>
           <Routes>
             <Route path="/terms" element={<TermsPage />} />
@@ -72,6 +74,7 @@ export default function App() {
             </Route>
           </Routes>
         </BrowserRouter>
+        </MiniAppGate>
         </AntApp>
       </ConfigProvider>
     </QueryClientProvider>

@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getJson, sendJson } from '../../../shared/api/httpClient';
 
 export type ChannelLanguage = 'uz' | 'ru';
-export type ChannelEvent = 'target' | 'stop' | 'close' | 'weekly' | 'monthly';
-export type MessageField = 'chart' | 'stop' | 'targets' | 'time' | 'disclaimer';
-export type SendKind = 'sample' | 'test' | 'week' | 'month';
+export type ChannelEvent = 'target' | 'stop' | 'close' | 'daily' | 'weekly' | 'monthly';
+export type MessageField = 'chart' | 'explain' | 'stop' | 'targets' | 'time' | 'disclaimer';
+export type SendKind = 'sample' | 'test' | 'day' | 'week' | 'month';
 
 export interface SignalChannel {
   id: string;
@@ -16,6 +16,7 @@ export interface SignalChannel {
   symbols: string[];
   events: ChannelEvent[];
   fields: MessageField[];
+  reportHour: number;
   lastError: string | null;
 }
 
@@ -27,7 +28,7 @@ export interface SignalsState {
   seenChats: { id: string; title: string }[];
 }
 
-export type ChannelInput = Partial<Pick<SignalChannel, 'enabled' | 'language' | 'strategies' | 'symbols' | 'events' | 'fields'>>;
+export type ChannelInput = Partial<Pick<SignalChannel, 'enabled' | 'language' | 'strategies' | 'symbols' | 'events' | 'fields' | 'reportHour'>>;
 
 const KEY = ['admin', 'signals'] as const;
 
@@ -46,5 +47,5 @@ export const useCreateChannel = () => useSignalsMutation((v: ChannelInput & { ch
 export const useUpdateChannel = () => useSignalsMutation(({ id, ...v }: ChannelInput & { id: string }) => sendJson('PATCH', `/api/admin/signals/channels/${id}`, v));
 export const useDeleteChannel = () => useSignalsMutation((id: string) => sendJson('DELETE', `/api/admin/signals/channels/${id}`));
 export const usePreviewSignal = () =>
-  useMutation({ mutationFn: (v: ChannelInput) => sendJson('POST', '/api/admin/signals/preview', v) as Promise<{ text: string; image: string | null }> });
+  useMutation({ mutationFn: (v: ChannelInput) => sendJson('POST', '/api/admin/signals/preview', v) as Promise<{ text: string; images: string[] }> });
 export const useSendToChannel = () => useSignalsMutation(({ id, kind }: { id: string; kind: SendKind }) => sendJson('POST', `/api/admin/signals/channels/${id}/send`, { kind }));

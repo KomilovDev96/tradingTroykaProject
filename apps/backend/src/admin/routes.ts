@@ -13,6 +13,7 @@ import {
 } from '../db/accountRepository';
 import { countOpenTradesByAccount, getAllClosedTrades, listTrades, type TradeDTO } from '../db/tradeRepository';
 import { env } from '../env';
+import { miniAppActive, setMiniAppActive } from '../notify/miniAppSwitch';
 import { createSignalRouter } from '../signals/routes';
 import { computeByDirection, computeSummary } from '../stats/computeStats';
 
@@ -48,9 +49,15 @@ export function createAdminRouter(): Router {
   router.use('/signals', createSignalRouter());
 
   /** What the admin card needs to set up the Mini App; never the token itself. */
-  router.get('/telegram-miniapp', (_req, res) => {
-    res.json({ enabled: env.telegramBotToken !== null, botUsername: env.telegramBotUsername });
-  });
+  router.get('/telegram-miniapp', route(async (_req, res) => {
+    res.json({ enabled: env.telegramBotToken !== null, botUsername: env.telegramBotUsername, active: await miniAppActive() });
+  }));
+
+  router.put('/telegram-miniapp', route(async (req, res) => {
+    if (typeof req.body?.active !== 'boolean') return void res.status(400).json({ error: 'INVALID_REQUEST' });
+    await setMiniAppActive(req.body.active);
+    res.json({ ok: true });
+  }));
 
   router.get('/dashboard', route(async (_req, res) => {
     const [accounts, closed, openByAccount, resetRequests] = await Promise.all([

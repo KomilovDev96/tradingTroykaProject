@@ -5,9 +5,9 @@ import { useT } from '../../shared/i18n';
 import { errorText } from './errorText';
 import { MessagePreview } from './MessagePreview';
 
-const EVENTS: ChannelEvent[] = ['target', 'stop', 'close', 'weekly', 'monthly'];
-const DEFAULT_EVENTS: ChannelEvent[] = ['target', 'close', 'weekly', 'monthly'];
-const FIELDS: MessageField[] = ['chart', 'stop', 'targets', 'time', 'disclaimer'];
+const EVENTS: ChannelEvent[] = ['target', 'stop', 'close', 'daily', 'weekly', 'monthly'];
+const DEFAULT_EVENTS: ChannelEvent[] = ['target', 'close', 'daily', 'weekly', 'monthly'];
+const FIELDS: MessageField[] = ['chart', 'explain', 'stop', 'targets', 'time', 'disclaimer'];
 
 interface Values {
   chatId: string;
@@ -16,6 +16,7 @@ interface Values {
   symbols: string[];
   events: ChannelEvent[];
   fields: MessageField[];
+  reportHour: number;
 }
 
 /** Connect a channel or group, or change what it receives: the settings, with the example post beside them. `channel`: null = a new one. */
@@ -28,8 +29,8 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
   const preview = usePreviewSignal();
   // Read once: the list is refetched in the background and must not overwrite what is being typed.
   const initial: Values = channel
-    ? { chatId: channel.chatId, language: channel.language, strategies: channel.strategies, symbols: channel.symbols, events: channel.events, fields: channel.fields }
-    : { chatId: '', language: 'uz', strategies: [], symbols: [], events: DEFAULT_EVENTS, fields: FIELDS };
+    ? { chatId: channel.chatId, language: channel.language, strategies: channel.strategies, symbols: channel.symbols, events: channel.events, fields: channel.fields, reportHour: channel.reportHour }
+    : { chatId: '', language: 'uz', strategies: [], symbols: [], events: DEFAULT_EVENTS, fields: FIELDS, reportHour: 6 };
 
   const submit = async ({ chatId, ...values }: Values) => {
     try {
@@ -103,6 +104,9 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
         <Form.Item name="events" label={t('signals.events')} extra={t('signals.eventsHint')}>
           <Checkbox.Group className="signal-checks" options={EVENTS.map((id) => ({ value: id, label: t(`signals.event.${id}` as const) }))} />
         </Form.Item>
+        <Form.Item name="reportHour" label={t('signals.reportHour')}>
+          <Select style={{ width: 120 }} options={Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: `${String(hour).padStart(2, '0')}:00` }))} />
+        </Form.Item>
         <Form.Item name="fields" label={t('signals.fields')} extra={t('signals.fieldsHint')}>
           <Checkbox.Group className="signal-checks" options={FIELDS.map((id) => ({ value: id, label: t(`signals.field.${id}` as const) }))} />
         </Form.Item>
@@ -112,7 +116,7 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
           <Button block loading={preview.isPending} onClick={() => void showExample()}>
             {t('signals.preview')}
           </Button>
-          {preview.data ? <MessagePreview text={preview.data.text} image={preview.data.image} /> : <Empty description={t('signals.previewEmpty')} style={{ marginTop: 32 }} />}
+          {preview.data ? <MessagePreview text={preview.data.text} images={preview.data.images} /> : <Empty description={t('signals.previewEmpty')} style={{ marginTop: 32 }} />}
         </Col>
       </Row>
     </Card>

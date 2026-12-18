@@ -1,7 +1,7 @@
-import { Card } from 'antd';
+import { Card, Carousel } from 'antd';
 
 /** The post as Telegram shows it. The server's text uses only <b> and <i>; anything else is shown as it is. */
-export function MessagePreview({ text, image }: { text: string; image: string | null }) {
+export function MessagePreview({ text, images }: { text: string; images: string[] }) {
   let bold = false;
   let italic = false;
   const parts = text.split(/(<\/?[bi]>)/).map((part, i) => {
@@ -18,7 +18,15 @@ export function MessagePreview({ text, image }: { text: string; image: string | 
     );
   });
   return (
-    <Card size="small" style={{ marginTop: 16 }} cover={image ? <img src={image} alt="" style={{ width: '100%' }} /> : undefined}>
+    <Card size="small" style={{ marginTop: 16 }} cover={
+      images.length ? (
+        <Carousel arrows draggable>
+          {images.map((src) => (
+            <img key={src} src={src} alt="" style={{ width: '100%' }} />
+          ))}
+        </Carousel>
+      ) : undefined
+    }>
       <div style={{ whiteSpace: 'pre-wrap' }}>{parts}</div>
     </Card>
   );

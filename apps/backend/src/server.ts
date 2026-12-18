@@ -49,6 +49,8 @@ import { CHART_TIMEFRAMES, chartCandles } from './marketdata/candleCache';
 import { authenticate, clearSessionCookie, readCookie, requireAuth, SESSION_COOKIE, setSessionCookie } from './auth/session';
 import { TERMS_VERSION } from './terms';
 import { handleBotUpdate, webhookSecret } from './notify/miniAppBot';
+import { miniAppActive } from './notify/miniAppSwitch';
+import { findPicture, PICTURE_PATH } from './signals/slideshow';
 import { validateInitData, type TelegramUser } from './auth/telegramInitData';
 import { checkPassword, normalizeLogin, normalizePhone, validateRegistration } from './auth/validation';
 import {
@@ -205,7 +207,15 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
    * sign-up, so this adds no new privilege); Telegram can never create or elevate a SUPERADMIN. Accounts that
    * already exist are connected through /api/auth/telegram/link instead of being guessed by name or phone.
    */
+  app.get('/api/auth/telegram/status', route(async (_req, res) => {
+    res.json({ active: await miniAppActive() });
+  }));
+
   app.post('/api/auth/telegram', route(async (req, res) => {
+    if (!(await miniAppActive())) {
+      res.status(403).json({ error: 'MINIAPP_OFF' });
+      return;
+    }
     if (loginLimiter.isBlocked(`tg|${req.ip}`)) {
       res.status(429).json({ error: 'TOO_MANY_ATTEMPTS' });
       return;
@@ -226,6 +236,13 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     setSessionCookie(res, session.token, session.expiresAt);
     res.json({ account });
   }));
+
+  /** The pictures of a slideshow post, for Telegram to fetch. Open: the name is random and lives a few minutes. */
+  app.get(`${PICTURE_PATH}/:name`, (req, res) => {
+    const png = findPicture(String(req.params.name));
+    if (!png) return void res.status(404).end();
+    res.type('png').send(png);
+  });
 
   /** The bot's webhook: Telegram calls it with a secret header; the answer is always 200 so Telegram never retries. */
   app.post('/api/telegram/webhook', route(async (req, res) => {

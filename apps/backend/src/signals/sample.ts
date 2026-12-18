@@ -1,5 +1,6 @@
 import { fetchCandles } from '../marketdata/derivClient';
 import { entryMessage, type Language, type SignalTrade } from './messages';
+import { explainPng } from './explainChart';
 import { signalChart } from './signalChart';
 
 /** A made-up signal at the current price, so the admin sees what a channel will get. It is marked as an example. */
@@ -25,5 +26,6 @@ export async function sampleSignal({ symbol, strategy, language, fields }: Sampl
     takeProfit1: entry + risk, takeProfit2: entry + risk * 2, takeProfit3: entry + risk * 3, targetsHit: 0, exitPrice: null, pnlPoints: null, confirmationTime: now,
   };
   const picture = fields.includes('chart') ? await signalChart(symbol, TIMEFRAME, { ...trade, exitTime: null }, language) : null;
-  return { text: `${HEADING[language]}\n\n${entryMessage(trade, language, fields)}`, picture };
+  const why = picture && fields.includes('explain') ? explainPng(trade, language) : null;
+  return { why, text: `${HEADING[language]}\n\n${entryMessage(trade, language, fields)}`, picture };
 }

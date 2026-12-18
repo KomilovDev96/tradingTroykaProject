@@ -1,51 +1,63 @@
 import { inPoints, pairTitle, strategyTitle, type Language } from './messages';
 
-/** Weekly and monthly results of the signals a channel received. Pure: no network, no database. */
-export type ReportKind = 'week' | 'month';
+/** Daily, weekly and monthly results of the signals a channel received. Pure: no network, no database. */
+export type ReportKind = 'day' | 'week' | 'month';
 
 export interface ReportTrade {
   symbol: string;
   strategy: string;
   pnlPoints: number | null;
+  /** Price distance from the entry to the stop the signal was given with: what one R is worth. */
+  risk?: number | null;
 }
 
 /** Tashkent has no daylight saving: local time is always UTC+5. */
 const OFFSET = 5 * 3600_000;
 const DAY = 86_400_000;
-/** Reports go out from 09:00 local time on the first day after the period. */
-const SEND_HOUR = 9;
+/** The local hour reports go out at, unless the channel chose another. */
+export const REPORT_HOUR = 6;
 
 const dayMonth = (localMs: number) => {
   const d = new Date(localMs);
   return `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 
-/** The last finished calendar week (Monday to Sunday) or month before `now`, in Tashkent time. */
-export function lastPeriod(kind: ReportKind, now: number) {
+/** The first Monday-to-Friday day of the month starting at `monthStart`: the market is open. */
+function firstWeekday(monthStart: number) {
+  const weekday = new Date(monthStart).getUTCDay();
+  return monthStart + (weekday === 6 ? 2 : weekday === 0 ? 1 : 0) * DAY;
+}
+
+/**
+ * The last finished period before `now`, in Tashkent time: yesterday, the seven days before the last Saturday, or
+ * the last calendar month. It is due from `hour` on the day after it; for a month, on the first weekday after it.
+ */
+export function lastPeriod(kind: ReportKind, now: number, hour = REPORT_HOUR) {
   const local = new Date(now + OFFSET);
   const midnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
-  const end = kind === 'week' ? midnight - ((local.getUTCDay() + 6) % 7) * DAY : Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1);
-  const start = kind === 'week' ? end - 7 * DAY : Date.UTC(new Date(end - DAY).getUTCFullYear(), new Date(end - DAY).getUTCMonth(), 1);
+  const end =
+    kind === 'day' ? midnight : kind === 'week' ? midnight - ((local.getUTCDay() + 1) % 7) * DAY : Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1);
+  const last = new Date(end - DAY);
+  const start = kind === 'day' ? end - DAY : kind === 'week' ? end - 7 * DAY : Date.UTC(last.getUTCFullYear(), last.getUTCMonth(), 1);
   return {
     key: new Date(start).toISOString().slice(0, 10),
     from: start - OFFSET,
     to: end - OFFSET,
-    label: `${dayMonth(start)} – ${dayMonth(end - DAY)}`,
-    /** Not before 09:00 of the day the period ended. */
-    due: now + OFFSET >= end + SEND_HOUR * 3600_000,
+    label: kind === 'day' ? dayMonth(start) : `${dayMonth(start)} – ${dayMonth(end - DAY)}`,
+    due: now + OFFSET >= (kind === 'month' ? firstWeekday(end) : end) + hour * 3600_000,
   };
 }
 
 const TEXT = {
-  uz: { week: 'Haftalik hisobot', month: 'Oylik hisobot', trades: 'bitim', points: 'punkt', total: 'Jami', win: 'foydali', disclaimer: 'Virtual bitimlar. Ötgan natija kelajakni kafolatlamaydi.' },
-  ru: { week: 'Итоги недели', month: 'Итоги месяца', trades: 'сделок', points: 'пт', total: 'Всего', win: 'прибыльных', disclaimer: 'Виртуальные сделки. Прошлый результат не гарантирует будущий.' },
+  uz: { day: 'Kunlik hisobot', profit: 'Foydali', loss: 'Zararli (stop)', week: 'Haftalik hisobot', month: 'Oylik hisobot', trades: 'bitim', points: 'punkt', total: 'Jami', win: 'foydali', disclaimer: 'Virtual bitimlar. Ötgan natija kelajakni kafolatlamaydi.' },
+  ru: { day: 'Итоги дня', profit: 'С прибылью', loss: 'С убытком (стопы)', week: 'Итоги недели', month: 'Итоги месяца', trades: 'сделок', points: 'пт', total: 'Всего', win: 'прибыльных', disclaimer: 'Виртуальные сделки. Прошлый результат не гарантирует будущий.' },
 } as const;
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(2)}`;
 
 /**
- * Grouped by strategy, then by pair. Points are never added across pairs (a BTC point is not a gold point);
- * the total counts trades only. null = nothing was closed in the period.
+ * Strategies are ranked by the result in R (profit measured in the signal's own risk), the only unit that can be
+ * added across pairs: a BTC point is not a gold point. Under each one, points per pair. The total counts trades. null = nothing was closed in the period.
  */
 export function reportMessage(kind: ReportKind, label: string, trades: readonly ReportTrade[], lang: Language): string | null {
   if (trades.length === 0) return null;
@@ -59,13 +71,18 @@ export function reportMessage(kind: ReportKind, label: string, trades: readonly 
   const wins = (list: readonly ReportTrade[]) => list.filter((x) => (x.pnlPoints ?? 0) > 0).length;
   const losses = (list: readonly ReportTrade[]) => list.filter((x) => (x.pnlPoints ?? 0) < 0).length;
   const lines = [`📊 <b>${t[kind]}</b> · ${label}`];
-  for (const [strategy, pairs] of groups) {
-    lines.push('', `▫️ <b>${strategyTitle(strategy, lang)}</b>`);
+  const inR = (x: ReportTrade) => (x.risk ? (x.pnlPoints ?? 0) / x.risk : 0);
+  const ranked = [...groups]
+    .map(([strategy, pairs]) => ({ strategy, pairs, score: [...pairs.values()].flat().reduce((sum, x) => sum + inR(x), 0) }))
+    .sort((a, b) => b.score - a.score);
+  for (const [place, { strategy, pairs, score }] of ranked.entries()) {
+    lines.push('', `${['🥇', '🥈', '🥉'][place] ?? `${place + 1}.`} <b>${strategyTitle(strategy, lang)}</b> · ${signed(score)}R`);
     for (const [symbol, list] of pairs) {
       const net = inPoints(symbol, list.reduce((sum, x) => sum + (x.pnlPoints ?? 0), 0));
       lines.push(`${net > 0 ? '🟢' : net < 0 ? '🔴' : '⚪'} ${pairTitle(symbol)}: ${list.length} ${t.trades} · ✅ ${wins(list)} ❌ ${losses(list)} · <b>${signed(net)} ${t.points}</b>`);
     }
   }
-  lines.push('', `<b>${t.total}: ${trades.length} ${t.trades} · ${Math.round((wins(trades) / trades.length) * 100)}% ${t.win}</b>`, '', `<i>${t.disclaimer}</i>`);
+  lines.push('', `✅ ${t.profit}: ${wins(trades)}`, `❌ ${t.loss}: ${losses(trades)}`);
+  lines.push(`<b>${t.total}: ${trades.length} ${t.trades} · ${Math.round((wins(trades) / trades.length) * 100)}% ${t.win}</b>`, '', `<i>${t.disclaimer}</i>`);
   return lines.join('\n');
 }

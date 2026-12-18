@@ -1,6 +1,6 @@
 import { CopyOutlined } from '@ant-design/icons';
-import { App, Alert, Button, Card, Input, Space, Typography } from 'antd';
-import { useTelegramMiniAppInfo } from '../../entities/admin/api/admin';
+import { App, Alert, Button, Card, Input, Space, Switch, Typography } from 'antd';
+import { useSetMiniAppActive, useTelegramMiniAppInfo } from '../../entities/admin/api/admin';
 import { useT } from '../../shared/i18n';
 
 function CopyRow({ label, value }: { label: string; value: string }) {
@@ -31,11 +31,21 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 export function TelegramMiniAppCard() {
   const t = useT();
   const { data } = useTelegramMiniAppInfo();
+  const setActive = useSetMiniAppActive();
+  const { message } = App.useApp();
   const miniAppUrl = window.location.origin;
 
   return (
     <Card title={t('tgapp.title')}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <Space>
+          <Switch
+            checked={data?.active}
+            loading={!data || setActive.isPending}
+            onChange={(active) => setActive.mutate(active, { onError: () => message.error(t('tgapp.switchFailed')) })}
+          />
+          <Typography.Text strong>{data?.active === false ? t('tgapp.off') : t('tgapp.on')}</Typography.Text>
+        </Space>
         <Typography.Text>{t('tgapp.intro')}</Typography.Text>
         {data && !data.enabled && <Alert type="warning" showIcon message={t('tgapp.disabled')} />}
         <CopyRow label={t('tgapp.urlLabel')} value={miniAppUrl} />

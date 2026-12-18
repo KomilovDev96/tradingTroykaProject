@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { env } from '../env';
 import { rememberChat } from '../signals/bot';
+import { miniAppActive } from './miniAppSwitch';
 
 /**
  * The Mini App bot: answers any message with a button that opens the app. Telegram pushes updates to a webhook
@@ -51,6 +52,10 @@ export async function handleBotUpdate(update: Update): Promise<void> {
   if (!message || message.chat.type !== 'private') return;
   const lang = message.from?.language_code?.startsWith('ru') ? 'ru' : 'uz';
   const { text, button } = TEXTS[lang];
+  if (!(await miniAppActive())) {
+    await api('sendMessage', { chat_id: message.chat.id, text: lang === 'ru' ? 'Приложение временно выключено.' : 'Ilova vaqtincha öçirilgan.' });
+    return;
+  }
   await api('sendMessage', {
     chat_id: message.chat.id,
     text,
