@@ -68,6 +68,7 @@ export function UsersTable({
 
   return (
     <Card
+      style={{ minHeight: 'calc(100dvh - 190px)' }}
       title={`${t('admin.users')} (${filtered.length})`}
       extra={
         <Button type="primary" onClick={onCreate}>
