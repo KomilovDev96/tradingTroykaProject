@@ -30,6 +30,9 @@ export interface Headline {
   source: string;
   /** ms epoch UTC. */
   time: number;
+  /** The article and its picture (https only), when the feed gives them. */
+  link?: string | null;
+  image?: string | null;
 }
 
 /** `gold` marks what the briefing and the digest may use. */
@@ -52,6 +55,22 @@ const decode = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/** The picture of an RSS item: media:content / media:thumbnail / an image enclosure / the first <img> of the description. */
+function itemImage(item: string): string | null {
+  const candidates = [
+    item.match(/<media:content[^>]*?\burl=["']([^"']+)["']/i)?.[1],
+    item.match(/<media:thumbnail[^>]*?\burl=["']([^"']+)["']/i)?.[1],
+    item.match(/<enclosure[^>]*?\btype=["']image\/[^"']*["'][^>]*?\burl=["']([^"']+)["']/i)?.[1],
+    item.match(/<enclosure[^>]*?\burl=["']([^"']+)["'][^>]*?\btype=["']image\//i)?.[1],
+    item.match(/<img[^>]*?\bsrc=["']([^"']+)["']/i)?.[1],
+  ];
+  for (const c of candidates) {
+    const url = c?.replace(/&amp;/g, '&').trim();
+    if (url && /^https:\/\//i.test(url) && !/\.(gif|svg)(\?|$)/i.test(url)) return url;
+  }
+  return null;
+}
+
 function parseRss(xml: string, source: Source): Stored[] {
   const out: Stored[] = [];
   for (const item of xml.match(/<item[\s>][\s\S]*?<\/item>/g) ?? []) {
@@ -63,7 +82,9 @@ function parseRss(xml: string, source: Source): Stored[] {
     if (source.filter && !gold && !OTHER_PAIRS.test(title)) continue;
     // Google News appends " - Publisher": keep the real publisher as the source.
     const m = source.name === 'Google News' ? title.match(/^(.*) - ([^-]+)$/) : null;
-    out.push({ title: m ? m[1] : title, source: m ? `${m[2].trim()}` : source.name, time, gold });
+    const rawLink = decode(item.match(/<link[^>]*>([\s\S]*?)<\/link>/)?.[1] ?? '');
+    const link = /^https:\/\//i.test(rawLink) ? rawLink : null;
+    out.push({ title: m ? m[1] : title, source: m ? `${m[2].trim()}` : source.name, time, gold, link, image: itemImage(item) });
   }
   return out;
 }
@@ -106,7 +127,7 @@ export function startNews(): void {
 
 export const newsStatus = () => ({ headlines: headlines.length, lastOk, lastError });
 
-const plain = ({ title, source, time }: Stored): Headline => ({ title, source, time });
+const plain = ({ title, source, time, link, image }: Stored): Headline => ({ title, source, time, link: link ?? null, image: image ?? null });
 
 /** Gold and macro headlines, newest first. */
 export function getHeadlines(now: number, hours: number, limit: number): Headline[] {

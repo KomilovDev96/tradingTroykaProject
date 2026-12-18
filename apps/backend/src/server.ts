@@ -556,6 +556,19 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     res.json(briefingPayload());
   }));
 
+  // Home page carousel: the strong and medium headlines of the last day, for every signed-in user (read-only, no personal data).
+  app.get('/api/news/feed', route(async (_req, res) => {
+    const now = Date.now();
+    const items = getPageHeadlines(now, 200)
+      .filter((h) => now - h.time <= 24 * 3_600_000)
+      .map((h) => ({ ...h, ...classifyHeadline(h.title) }))
+      .filter((h) => h.level === 'high' || h.level === 'medium')
+      // The strong ones first, then by time; pictures are a plus, not a requirement.
+      .sort((a, b) => Number(b.level === 'high') - Number(a.level === 'high') || b.time - a.time)
+      .slice(0, 12);
+    res.json({ items });
+  }));
+
   // --- News page and Telegram (super admin only) ---
   app.get('/api/news', requireSuperAdmin, (_req, res) => {
     const now = Date.now();

@@ -1883,4 +1883,7 @@ export const uzLatn: Dictionary = {
   "how.bg.none3": "Burilish shakli yöq: bolg'a, yutish yoki yulduz.",
   "how.bg.none4": "Maqsadgaça yutuq riskdan kam yoki narx allaqaçon stopdan nari.",
   "how.bg.none5": "Muhim yangilik çiqmoqda yoki öçiq pozitsiya bör.",
+  "home.news": "Bozor yangiliklari",
+  "home.newsPrev": "Oldingi yangilik",
+  "home.newsNext": "Keyingi yangilik",
 };

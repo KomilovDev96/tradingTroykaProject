@@ -18,6 +18,7 @@ import { FIBO_QM_VARIANT_IDS } from '../../entities/strategy/model/types';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { PageTitle } from '../../shared/ui/PageTitle';
 import { StartGuide } from '../../widgets/start-guide/StartGuide';
+import { NewsCarousel } from '../../widgets/news-carousel/NewsCarousel';
 import { BannerCarousel, BannerSkeleton, DefaultBanner } from '../../widgets/home-banner/BannerCarousel';
 
 interface Tile {
@@ -54,6 +55,8 @@ export function HomePage() {
       <PageTitle>{t('nav.home')}</PageTitle>
       {/* Loading: same-size skeleton. Done with no active banners (or the request failed): the built-in default banner. */}
       {banners.isPending ? <BannerSkeleton /> : banners.data && banners.data.length > 0 ? <BannerCarousel slides={banners.data} /> : <DefaultBanner />}
+
+      <NewsCarousel />
 
       <StartGuide />
 

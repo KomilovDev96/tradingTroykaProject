@@ -1881,6 +1881,9 @@ export const ru = {
   "how.bg.none3": "Нет разворотного рисунка: молот, поглощение или звезда.",
   "how.bg.none4": "Выигрыш до цели меньше риска или цена уже за стопом.",
   "how.bg.none5": "Выходит важная новость или уже есть открытая позиция.",
+  "home.news": "Новости рынка",
+  "home.newsPrev": "Предыдущая новость",
+  "home.newsNext": "Следующая новость",
 } as const;
 
 export type TranslationKey = keyof typeof ru;

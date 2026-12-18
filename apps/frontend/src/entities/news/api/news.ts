@@ -15,6 +15,22 @@ export function useNews() {
   return useQuery({ queryKey: ['news'], queryFn: () => getJson<NewsState>('/api/news'), refetchInterval: 30000 });
 }
 
+export interface NewsFeedItem {
+  title: string;
+  source: string;
+  time: number;
+  link: string | null;
+  image: string | null;
+  category: NewsCategory;
+  level: NewsLevel;
+  pairs: string[];
+}
+
+/** Strong and medium headlines of the last day for the home page carousel. */
+export function useNewsFeed() {
+  return useQuery({ queryKey: ['news-feed'], queryFn: () => getJson<{ items: NewsFeedItem[] }>('/api/news/feed').then((r) => r.items), refetchInterval: 5 * 60_000, staleTime: 60_000 });
+}
+
 export interface TelegramOptions {
   briefing: boolean;
   events: boolean;
