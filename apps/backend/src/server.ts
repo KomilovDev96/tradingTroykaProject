@@ -123,6 +123,8 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
   );
   // Banner images travel as data URLs (≤ ~600 KB), above express's 100 KB default; only this path gets the bigger limit.
   app.use('/api/banners', express.json({ limit: '1mb' }));
+  // A hand-written Telegram post may carry a picture of up to 5 MB (base64 in the JSON).
+  app.use('/api/admin/signals/posts', express.json({ limit: '8mb' }));
   app.use(express.json());
 
   app.get('/api/health', (_req, res) => {

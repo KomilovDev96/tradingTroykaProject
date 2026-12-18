@@ -2,6 +2,7 @@ import type { SignalChannel } from '@prisma/client';
 import { prisma } from '../db/prisma';
 import { signalToken } from './bot';
 import { CHANNEL_LOGIN } from './constants';
+import { publishManualPosts } from './manualPosts';
 import { entryMessage, followUps, type Language, type SignalTrade } from './messages';
 import { lastPeriod, reportMessage, type ReportKind } from './report';
 import { explainPng } from './explainChart';
@@ -124,8 +125,10 @@ async function publishChannel(channel: SignalChannel, token: string, accountId: 
 
 export async function publishSignals(): Promise<void> {
   const channels = await prisma.signalChannel.findMany({ where: { enabled: true } });
-  if (channels.length === 0) return;
   const { token } = await signalToken();
+  // Hand-written posts do not depend on the signals being switched on.
+  if (token) await publishManualPosts(token);
+  if (channels.length === 0) return;
   const account = await prisma.account.findUnique({ where: { login: CHANNEL_LOGIN }, select: { id: true } });
   if (!token || !account) return;
   for (const channel of channels) {

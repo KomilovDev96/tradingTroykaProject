@@ -342,6 +342,23 @@ model SignalChannel {
   monthlySent String?
   createdAt   DateTime     @default(now())
   posts       SignalPost[]
+  manualPosts ChannelPost[]
+}
+
+/// A post the super admin wrote by hand, sent at `sendAt`.
+model ChannelPost {
+  id        String        @id @default(cuid())
+  channelId String
+  channel   SignalChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  text      String
+  image     Bytes?
+  sendAt    DateTime
+  sentAt    DateTime?
+  /// Telegram's refusal; such a post is not retried.
+  error     String?
+  createdAt DateTime      @default(now())
+
+  @@index([sentAt, sendAt])
 }
 
 /// What has already been said in a channel about one signal, so nothing is sent twice.

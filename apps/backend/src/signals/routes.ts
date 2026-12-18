@@ -6,6 +6,7 @@ import { INSTRUMENTS } from '../instruments/catalog';
 import { callBot, listSeenChats, saveSignalToken, sendPhoto, signalToken } from './bot';
 import { syncChannelSwitches } from './channelAccount';
 import { chatRef } from './chatRef';
+import { parsePost } from './postInput';
 import { buildReport } from './publisher';
 import { signalChart } from './signalChart';
 import { sendPost } from './slideshow';
@@ -72,6 +73,30 @@ export function createSignalRouter(): Router {
       }
     }
     await saveSignalToken(token);
+    res.json({ ok: true });
+  }));
+
+  router.get('/posts', route(async (_req, res) => {
+    const posts = await prisma.channelPost.findMany({
+      orderBy: { sendAt: 'desc' },
+      take: 50,
+      select: { id: true, channelId: true, text: true, sendAt: true, sentAt: true, error: true },
+    });
+    const pictured = new Set((await prisma.channelPost.findMany({ where: { id: { in: posts.map((p) => p.id) }, image: { not: null } }, select: { id: true } })).map((p) => p.id));
+    res.json({ posts: posts.map((p) => ({ ...p, hasImage: pictured.has(p.id) })) });
+  }));
+
+  router.post('/posts', route(async (req, res) => {
+    const input = parsePost(req.body ?? {});
+    if (typeof input === 'string') return void res.status(400).json({ error: input });
+    if (!(await prisma.signalChannel.findUnique({ where: { id: input.channelId } }))) return void res.status(404).json({ error: 'NOT_FOUND' });
+    const { id } = await prisma.channelPost.create({ data: input, select: { id: true } });
+    res.status(201).json({ id });
+  }));
+
+  router.delete('/posts/:id', route(async (req, res) => {
+    const { count } = await prisma.channelPost.deleteMany({ where: { id: String(req.params.id) } });
+    if (count === 0) return void res.status(404).json({ error: 'NOT_FOUND' });
     res.json({ ok: true });
   }));
 
