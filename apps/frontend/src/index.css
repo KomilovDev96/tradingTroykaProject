@@ -1324,7 +1324,8 @@ html, body {
 .af__body { display: flex; flex-direction: column; gap: 12px; }
 .af__label { font-size: 12px; color: var(--label); margin-bottom: 6px; letter-spacing: 0.02em; }
 .af__grid { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
-.af__group--strategies { flex: 1 1 240px; }
+.af__group--strategies { flex: 1 1 100%; }
+.chip--plain { padding: 0 12px; height: 32px; gap: 7px; }
 .af__group--period { flex: 0 0 auto; max-width: 100%; }
 .af__group--range { flex: 1 1 280px; }
 .af__group { min-width: 0; position: relative; }

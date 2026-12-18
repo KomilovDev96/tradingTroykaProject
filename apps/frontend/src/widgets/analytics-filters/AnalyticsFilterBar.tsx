@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Avatar, Badge, Button, DatePicker, Drawer, Grid, Segmented, Select, Tag } from 'antd';
+import { Avatar, Badge, Button, DatePicker, Drawer, Grid, Segmented } from 'antd';
 import dayjs from 'dayjs';
 import { CloseOutlined, FilterOutlined } from '@ant-design/icons';
 import { DATE_PRESETS, DAY_FMT, type AnalyticsFilters, type DatePreset } from '../../features/analytics-filters/model/useAnalyticsFilters';
-import { strategyColor, strategyHex, strategyNameKey } from '../../entities/strategy/model/types';
+import { strategyHex, strategyNameKey } from '../../entities/strategy/model/types';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { formatTime } from '../../shared/lib/time';
 
@@ -53,31 +53,20 @@ function Controls({ f, phone }: { f: AnalyticsFilters; phone: boolean }) {
       <div className="af__grid">
         <div className="af__group af__group--strategies">
           <div className="af__label">{t('af.strategies')}</div>
-          <Select
-            mode="multiple"
-            allowClear
-            showSearch={false}
-            size={phone ? 'large' : 'middle'}
-            maxTagCount="responsive"
-            style={{ width: '100%' }}
-            getPopupContainer={(node) => node.parentElement ?? document.body}
-            listHeight={420}
-            placeholder={t('af.allStrategies')}
-            value={f.selected}
-            onChange={(ids: string[]) => f.setStrategies(ids)}
-            options={f.strategyChoices.map((s) => ({ value: s.id, label: t(strategyNameKey(s.id)) }))}
-            optionRender={(o) => (
-              <span className="af__opt">
-                <i className="af__dot" style={{ background: strategyHex(String(o.value)) }} />
-                {o.label}
-              </span>
-            )}
-            tagRender={({ value, label, closable, onClose }) => (
-              <Tag color={strategyColor(String(value))} closable={closable} onClose={onClose} onMouseDown={(e) => e.preventDefault()} style={{ marginInlineEnd: 4 }}>
-                {label}
-              </Tag>
-            )}
-          />
+          <div className="chip-row chip-row--wrap" role="group" aria-label={t('af.strategies')}>
+            <button type="button" className={`chip chip--plain${f.selected.length === 0 ? ' chip--on' : ''}`} aria-pressed={f.selected.length === 0} onClick={() => f.setStrategies([])}>
+              {t('af.allStrategies')}
+            </button>
+            {f.strategyChoices.map((s) => {
+              const on = f.selected.includes(s.id);
+              return (
+                <button key={s.id} type="button" className={`chip chip--plain${on ? ' chip--on' : ''}`} aria-pressed={on} onClick={() => f.setStrategies(on ? f.selected.filter((x) => x !== s.id) : [...f.selected, s.id])}>
+                  <i className="af__dot" style={{ background: strategyHex(s.id) }} />
+                  {t(strategyNameKey(s.id))}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="af__group af__group--period">
