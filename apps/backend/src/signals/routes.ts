@@ -163,10 +163,10 @@ export function createSignalRouter(): Router {
     const input = parseChannel(req.body ?? {});
     if (!input?.strategies || !input.symbols) return void res.status(400).json({ error: 'INVALID_REQUEST' });
     try {
-      const { text, picture, why } = await sampleSignal({
+      const { text, picture, why, scheme } = await sampleSignal({
         symbol: input.symbols[0]!, strategy: input.strategies[0]!, language: (input.language ?? 'uz') as Language, fields: input.fields ?? MESSAGE_FIELDS,
       });
-      res.json({ text, images: [picture, why].flatMap((png) => (png ? [`data:image/png;base64,${png.toString('base64')}`] : [])) });
+      res.json({ text, images: [picture, why, scheme].flatMap((png) => (png ? [`data:image/png;base64,${png.toString('base64')}`] : [])) });
     } catch (err) {
       res.status(502).json({ error: 'PREVIEW_FAILED', detail: err instanceof Error ? err.message : String(err) });
     }
@@ -182,8 +182,8 @@ export function createSignalRouter(): Router {
     if (!token) return void fail(res, new Error('Токен бота не задан'));
     if (kind === 'sample') {
       try {
-        const { text, picture, why } = await sampleSignal({ symbol: channel.symbols[0]!, strategy: channel.strategies[0]!, language: channel.language as Language, fields: channel.fields });
-        await sendPost(token, { chat_id: channel.chatId, text, pictures: [picture, why] });
+        const { text, picture, why, scheme } = await sampleSignal({ symbol: channel.symbols[0]!, strategy: channel.strategies[0]!, language: channel.language as Language, fields: channel.fields });
+        await sendPost(token, { chat_id: channel.chatId, text, pictures: [picture, why, scheme] });
       } catch (err) {
         return void fail(res, err);
       }

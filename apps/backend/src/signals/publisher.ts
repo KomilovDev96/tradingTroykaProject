@@ -7,6 +7,7 @@ import { entryMessage, followUps, type Language, type SignalTrade } from './mess
 import { lastPeriod, reportMessage, type ReportKind } from './report';
 import { reportXlsx } from './reportXlsx';
 import { explainPng } from './explainChart';
+import { schemePng } from './entryScheme';
 import { signalChart } from './signalChart';
 import { sendPost } from './slideshow';
 
@@ -145,7 +146,8 @@ async function publishChannel(channel: SignalChannel, token: string, accountId: 
       : null;
     // The second slide goes with the first: without the chart there is no picture at all.
     const why = picture && channel.fields.includes('explain') ? explainPng(given, lang) : null;
-    const messageId = await send(token, channel.chatId, entryMessage(given, lang, channel.fields), undefined, picture, why);
+    const scheme = picture && channel.fields.includes('explain') ? schemePng(given, lang) : null;
+    const messageId = await send(token, channel.chatId, entryMessage(given, lang, channel.fields), undefined, picture, why, scheme);
     await prisma.signalPost.create({ data: { channelId: channel.id, signalId: row.signalId, messageId, lastStop: given.stopLoss, lastTargets: 0 } });
   }
 
