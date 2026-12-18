@@ -81,9 +81,9 @@ export function HtEntriesTab() {
             <Space wrap>
               <span>{t('strat.e.entry')} {priceText(trade.entryPrice)}</span>
               <span>{t('strat.e.stop')} {priceText(trade.stopLoss)}</span>
-              <span>TP1 {priceText(trade.takeProfit1)}</span>
-              <span>TP2 {priceText(trade.takeProfit2)}</span>
-              <span>TP3 {priceText(trade.takeProfit3)}</span>
+              <span>TP1 {trade.takeProfit1 === null ? '—' : priceText(trade.takeProfit1)}</span>
+              <span>TP2 {trade.takeProfit2 === null ? '—' : priceText(trade.takeProfit2)}</span>
+              <span>TP3 {trade.takeProfit3 === null ? '—' : priceText(trade.takeProfit3)}</span>
             </Space>
             <Typography.Text type="secondary">{trade.stage === 0 ? t('ht.stageNone') : trade.stage === 1 ? t('ht.stage1') : t('ht.stage2')}</Typography.Text>
             {pnl !== null && (

@@ -5,6 +5,7 @@ import { BkAnalysisTab, BkEntriesTab } from './bkTabs';
 import { TrfAnalysisTab, TrfEntriesTab } from './trfTabs';
 import { ZtAnalysisTab, ZtEntriesTab } from './ztTabs';
 import { HtAnalysisTab, HtEntriesTab } from './htTabs';
+import { BgAnalysisTab, BgEntriesTab } from './bgTabs';
 import { SrAnalysisTab, SrEntriesTab } from './srTabs';
 import { KbAnalysisTab, KbEntriesTab } from './kbTabs';
 import { BiasSnrAnalysisTab, BiasSnrEntriesTab, SnrAnalysisTab, SnrEntriesTab } from './snrTabs';
@@ -32,5 +33,6 @@ export const TABS: Record<StrategyId, { analysis: () => React.JSX.Element; entri
   TR_FIBO: { analysis: TrfAnalysisTab, entries: TrfEntriesTab },
   ZONA_TROYKA: { analysis: ZtAnalysisTab, entries: ZtEntriesTab },
   HOURLY_TROIKA: { analysis: HtAnalysisTab, entries: HtEntriesTab },
+  BRAT_30: { analysis: BgAnalysisTab, entries: BgEntriesTab },
   BIAS_SNR: { analysis: BiasSnrAnalysisTab, entries: BiasSnrEntriesTab },
 };

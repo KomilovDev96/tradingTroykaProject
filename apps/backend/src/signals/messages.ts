@@ -49,6 +49,7 @@ const STRATEGY: Record<string, Record<Language, string>> = {
   TR_FIBO: { uz: 'TR Trend Fibo', ru: 'TR Trend Fibo' },
   ZONA_TROYKA: { uz: 'Zona + Troyka', ru: 'Зона + Тройка' },
   HOURLY_TROIKA: { uz: 'Soatlik troyka', ru: 'Часовая тройка' },
+  BRAT_30: { uz: 'Brat-30min', ru: 'Brat-30min' },
   AI: { uz: 'AI-strategiya', ru: 'ИИ-стратегия' },
   AI_LONG: { uz: 'AI uzoq muddat', ru: 'ИИ долгосрок' },
 };

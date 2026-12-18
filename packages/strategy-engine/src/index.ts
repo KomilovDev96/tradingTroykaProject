@@ -14,3 +14,4 @@ export * from './fibSeq';
 export * from './trFibo';
 export * from './trfStrategy';
 export * from './zonaTroyka';
+export * from './bratGrid';
