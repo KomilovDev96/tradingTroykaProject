@@ -39,7 +39,7 @@ export function AdminPage() {
           {adminTitle(t, current)}
           {current.id === 'users' && ` (${users.length})`}
         </Typography.Title>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <div className="admin-body">
           {current.id === 'overview' && (
             <>
               <AdminOverviewCards overview={data?.overview} loading={isLoading} />

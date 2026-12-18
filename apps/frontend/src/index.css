@@ -154,6 +154,13 @@ h1.ant-typography, h2.ant-typography, h3.ant-typography, h4.ant-typography,
   box-sizing: border-box;
 }
 
+/* Every page fills the height of the window: the last block stretches to the bottom. */
+.ant-layout-content { display: flex; flex-direction: column; }
+.ant-layout-content > .page { flex: 1 0 auto; display: flex; flex-direction: column; }
+.page > .ant-card:last-child { flex: 1 0 auto; }
+.admin-body { flex: 1 0 auto; display: flex; flex-direction: column; gap: 24px; }
+.admin-body > .ant-card:last-child { flex: 1 0 auto; }
+
 .page.ant-space {
   display: flex;
 }
