@@ -7,6 +7,7 @@ import { ChipPicker } from './ChipPicker';
 import { errorText } from './errorText';
 import { MessagePreview } from './MessagePreview';
 import { ReportsGrid } from './ReportsGrid';
+import { Section } from './Section';
 
 const DEFAULT_EVENTS: ChannelEvent[] = ['target', 'close', 'daily', 'weekly', 'monthly'];
 const FOLLOW: ChannelEvent[] = ['target', 'stop', 'close'];
@@ -20,22 +21,6 @@ interface Values {
   events: ChannelEvent[];
   fields: MessageField[];
   reportHour: number;
-}
-
-/** A numbered block of the form: what it is for, then the controls. */
-function Section({ n, title, hint, children }: { n: number; title: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <section className="cf__section">
-      <header>
-        <span className="cf__n">{n}</span>
-        <div>
-          <h3>{title}</h3>
-          {hint && <p>{hint}</p>}
-        </div>
-      </header>
-      <div className="cf__body">{children}</div>
-    </section>
-  );
 }
 
 /** The follow-up events of a signal as chips; the report events in the same value pass through untouched. */

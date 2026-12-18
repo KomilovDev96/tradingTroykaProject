@@ -1,7 +1,8 @@
 import { CopyOutlined } from '@ant-design/icons';
-import { App, Alert, Button, Card, Input, Space, Switch, Typography } from 'antd';
+import { App, Alert, Button, Input, Space, Switch } from 'antd';
 import { useSetMiniAppActive, useTelegramMiniAppInfo } from '../../entities/admin/api/admin';
 import { useT } from '../../shared/i18n';
+import { Section } from '../signal-channels/Section';
 
 function CopyRow({ label, value }: { label: string; value: string }) {
   const t = useT();
@@ -15,11 +16,11 @@ function CopyRow({ label, value }: { label: string; value: string }) {
     }
   };
   return (
-    <div>
-      <Typography.Text type="secondary">{label}</Typography.Text>
-      <Space.Compact style={{ width: '100%', marginTop: 4 }}>
-        <Input readOnly value={value} onFocus={(e) => e.target.select()} />
-        <Button icon={<CopyOutlined />} onClick={copy}>
+    <div className="copyrow">
+      <div className="cf__label">{label}</div>
+      <Space.Compact style={{ width: '100%' }}>
+        <Input size="large" readOnly value={value} onFocus={(e) => e.target.select()} />
+        <Button size="large" icon={<CopyOutlined />} onClick={copy}>
           {t('tgapp.copy')}
         </Button>
       </Space.Compact>
@@ -34,33 +35,44 @@ export function TelegramMiniAppCard() {
   const setActive = useSetMiniAppActive();
   const { message } = App.useApp();
   const miniAppUrl = window.location.origin;
+  const on = data?.active !== false;
 
   return (
-    <Card title={t('tgapp.title')}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <Space>
+    <div className="cf__form">
+      <div className={`hero hero--${data ? (on ? 'ok' : 'none') : 'none'}`}>
+        <span className="hero__icon">TG</span>
+        <div className="hero__text">
+          <strong>{t('tgapp.title')}</strong>
+          <span>{t('tgapp.intro')}</span>
+        </div>
+        <span className="hero__switch">
+          <span className="hero__pill">{on ? t('tgapp.on') : t('tgapp.off')}</span>
           <Switch
             checked={data?.active}
             loading={!data || setActive.isPending}
             onChange={(active) => setActive.mutate(active, { onError: () => message.error(t('tgapp.switchFailed')) })}
           />
-          <Typography.Text strong>{data?.active === false ? t('tgapp.off') : t('tgapp.on')}</Typography.Text>
-        </Space>
-        <Typography.Text>{t('tgapp.intro')}</Typography.Text>
-        {data && !data.enabled && <Alert type="warning" showIcon message={t('tgapp.disabled')} />}
-        <CopyRow label={t('tgapp.urlLabel')} value={miniAppUrl} />
-        {data?.botUsername && <CopyRow label={t('tgapp.botLinkLabel')} value={`https://t.me/${data.botUsername}?startapp`} />}
-        <div>
-          <Typography.Text strong>{t('tgapp.stepsTitle')}</Typography.Text>
-          <ol style={{ margin: '8px 0 0', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <li>{t('tgapp.step1')}</li>
-            <li>{t('tgapp.step2')}</li>
-            <li>{t('tgapp.step3')}</li>
-            <li>{t('tgapp.step4')}</li>
-          </ol>
-        </div>
-        <Typography.Text type="secondary">{t('tgapp.note')}</Typography.Text>
+        </span>
       </div>
-    </Card>
+      {data && !data.enabled && <Alert type="warning" showIcon title={t('tgapp.disabled')} />}
+
+      <Section n={1} title={t('tgapp.secLinks')}>
+        <div className="copyrows">
+          <CopyRow label={t('tgapp.urlLabel')} value={miniAppUrl} />
+          {data?.botUsername && <CopyRow label={t('tgapp.botLinkLabel')} value={`https://t.me/${data.botUsername}?startapp`} />}
+        </div>
+      </Section>
+
+      <Section n={2} title={t('tgapp.stepsTitle')} hint={t('tgapp.note')}>
+        <ol className="steps">
+          {(['tgapp.step1', 'tgapp.step2', 'tgapp.step3', 'tgapp.step4'] as const).map((key, i) => (
+            <li key={key}>
+              <span className="steps__n">{i + 1}</span>
+              <span>{t(key)}</span>
+            </li>
+          ))}
+        </ol>
+      </Section>
+    </div>
   );
 }

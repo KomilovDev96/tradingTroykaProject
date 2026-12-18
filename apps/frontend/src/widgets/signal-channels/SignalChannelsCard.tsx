@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { SendOutlined } from '@ant-design/icons';
 import { Alert, App, Button, Card, Empty, Input, Popconfirm, Select, Space, Spin, Typography } from 'antd';
 import { useDeleteChannel, useSaveSignalToken, useSendToChannel, useSignalsQuery, useUpdateChannel, type SignalChannel } from '../../entities/signals/api/signals';
 import { useT } from '../../shared/i18n';
 import { ChannelCard } from './ChannelCard';
 import { ChannelForm } from './ChannelForm';
 import { REPORT_EVENTS, ReportsGrid } from './ReportsGrid';
+import { Section } from './Section';
 import { errorText } from './errorText';
 
 /** Super admin: the bot that posts signals and reports (`part` = 'bot'), or the channels and groups it posts to. */
@@ -58,44 +60,50 @@ export function SignalChannelsCard({ part }: { part: 'bot' | 'channels' }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       {part === 'bot' && (
-      <Card title={t('signals.botTitle')}>
-        <Alert
-          showIcon
-          type={bot.username ? 'success' : 'warning'}
-          title={bot.username ? t('signals.botReady', { username: bot.username }) : bot.configured ? t('signals.botBroken') : t('signals.botMissing')}
-          description={bot.own ? t('signals.botOwn', { token: bot.tokenMask ?? '' }) : bot.configured ? t('signals.botServer') : undefined}
-          style={{ marginBottom: 16 }}
-        />
-        <Typography.Paragraph type="secondary">{t('signals.botHint')}</Typography.Paragraph>
-        <Space.Compact style={{ width: '100%', maxWidth: 520 }}>
-          <Input.Password value={token} onChange={(e) => setToken(e.target.value)} placeholder={t('signals.tokenPlaceholder')} autoComplete="new-password" />
-          <Button type="primary" disabled={!token.trim()} loading={saveToken.isPending} onClick={() => void save(token.trim())}>
-            {t('signals.save')}
-          </Button>
-        </Space.Compact>
-        {bot.own && (
-          <Popconfirm title={t('signals.tokenRemoveConfirm')} okText={t('signals.tokenRemove')} cancelText={t('signals.cancel')} onConfirm={() => void save('')}>
-            <Button type="link" style={{ paddingInline: 0, display: 'block' }}>
-              {t('signals.tokenRemove')}
-            </Button>
-          </Popconfirm>
-        )}
-      </Card>
-      )}
+        <div className="cf__form">
+          <div className={`hero hero--${bot.username ? 'ok' : bot.configured ? 'bad' : 'none'}`}>
+            <span className="hero__icon">
+              <SendOutlined />
+            </span>
+            <div className="hero__text">
+              <strong>{bot.username ? `@${bot.username}` : t('signals.botTitle')}</strong>
+              <span>{bot.own ? t('signals.botOwn', { token: bot.tokenMask ?? '' }) : bot.configured ? t('signals.botServer') : t('signals.botMissing')}</span>
+            </div>
+            <span className="hero__pill">{bot.username ? t('signals.botStatusOk') : bot.configured ? t('signals.botStatusBad') : t('signals.botStatusNone')}</span>
+          </div>
+          {bot.configured && !bot.username && <Alert showIcon type="error" title={t('signals.botBroken')} />}
 
-      {part === 'bot' && (
-      <Card title={t('signals.reportsAllTitle')}>
-        <Typography.Paragraph type="secondary">{t('signals.reportsAllHint')} {t('signals.reportsAllHint2')}</Typography.Paragraph>
-        <Space wrap size="large" align="center">
-          <ReportsGrid value={reports} onChange={setReports} />
-          <Select style={{ width: 110 }} value={reportHour} onChange={setReportHour} options={Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: `${String(hour).padStart(2, '0')}:00` }))} />
-          <Popconfirm title={t('signals.reportsAllConfirm')} okText={t('signals.reportsAllApply')} cancelText={t('signals.cancel')} onConfirm={() => void applyReports()}>
-            <Button type="primary" loading={update.isPending}>
-              {t('signals.reportsAllApply')}
-            </Button>
-          </Popconfirm>
-        </Space>
-      </Card>
+          <Section n={1} title={t('signals.secToken')} hint={t('signals.botHint')}>
+            <Space.Compact style={{ width: '100%', maxWidth: 560 }}>
+              <Input.Password size="large" value={token} onChange={(e) => setToken(e.target.value)} placeholder={t('signals.tokenPlaceholder')} autoComplete="new-password" />
+              <Button type="primary" size="large" disabled={!token.trim()} loading={saveToken.isPending} onClick={() => void save(token.trim())}>
+                {t('signals.save')}
+              </Button>
+            </Space.Compact>
+            {bot.own && (
+              <Popconfirm title={t('signals.tokenRemoveConfirm')} okText={t('signals.tokenRemove')} cancelText={t('signals.cancel')} onConfirm={() => void save('')}>
+                <Button type="link" style={{ paddingInline: 0, display: 'block', marginTop: 8 }}>
+                  {t('signals.tokenRemove')}
+                </Button>
+              </Popconfirm>
+            )}
+          </Section>
+
+          <Section n={2} title={t('signals.reportsAllTitle')} hint={`${t('signals.reportsAllHint')} ${t('signals.reportsAllHint2')}`}>
+            <ReportsGrid value={reports} onChange={setReports} />
+            <div className="cf__hourrow">
+              <div className="cf__label" style={{ margin: 0 }}>
+                {t('signals.reportHour')}
+              </div>
+              <Select style={{ width: 110 }} value={reportHour} onChange={setReportHour} options={Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: `${String(hour).padStart(2, '0')}:00` }))} />
+              <Popconfirm title={t('signals.reportsAllConfirm')} okText={t('signals.reportsAllApply')} cancelText={t('signals.cancel')} onConfirm={() => void applyReports()}>
+                <Button type="primary" loading={update.isPending}>
+                  {t('signals.reportsAllApply')}
+                </Button>
+              </Popconfirm>
+            </div>
+          </Section>
+        </div>
       )}
 
       {part === 'channels' && (
