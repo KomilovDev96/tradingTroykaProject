@@ -2214,3 +2214,38 @@ html, body {
 .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; position: relative; }
 .steps li { display: flex; gap: 14px; align-items: flex-start; line-height: 1.5; }
 .steps__n { flex: 0 0 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: var(--accent); border: 1px solid var(--pill-border); background: var(--pill-bg); }
+
+/* ---- Telegram: posts, history, preview chat ---- */
+.dropzone { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px; border: 1.5px dashed var(--pill-border); border-radius: 14px; cursor: pointer; color: var(--label); background: rgba(var(--accent-rgb), 0.04); transition: background 0.15s; text-align: center; }
+.dropzone:hover { background: var(--pill-bg); }
+.dropzone .anticon { font-size: 26px; color: var(--accent); }
+.dropzone strong { color: var(--silver); }
+.dropzone span:last-of-type { font-size: 12px; }
+.postimg { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.postimg img { max-width: 100%; max-height: 260px; border-radius: 12px; border: 1px solid var(--subtle-border); }
+.feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.feed__item { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--subtle-border-2); border-inline-start: 3px solid var(--subtle-border); background: rgba(217, 222, 230, 0.03); display: flex; flex-direction: column; gap: 6px; }
+.feed__item--ok { border-inline-start-color: var(--pos); }
+.feed__item--bad { border-inline-start-color: var(--neg); }
+.feed__item--wait { border-inline-start-color: #e0a62b; }
+.feed__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.feed__chan { color: var(--label); }
+.feed__img { color: var(--label); font-size: 12px; padding: 0 8px; border: 1px solid var(--subtle-border); border-radius: 999px; }
+.feed__text { margin: 0; white-space: pre-wrap; color: var(--silver); font-size: 13.5px; line-height: 1.5; }
+.feed__pill { padding: 1px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.feed__pill--ok { color: var(--pos); background: rgba(61, 220, 151, 0.12); }
+.feed__pill--bad { color: var(--neg); background: rgba(255, 93, 108, 0.12); }
+.feed__pill--wait { color: #e0a62b; background: rgba(224, 166, 43, 0.12); }
+.hist__bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.hist__total { color: var(--label); font-size: 13px; }
+.tg-head { display: flex; align-items: center; gap: 10px; padding: 0 2px 12px; }
+.tg-head > div { display: flex; flex-direction: column; min-width: 0; }
+.tg-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-head span:not(.chan__avatar) { font-size: 12px; color: var(--label); }
+.tg-head__av { flex: 0 0 38px !important; height: 38px !important; border-radius: 50% !important; font-size: 13px !important; }
+.tg-chat { padding: 14px; border-radius: 16px; margin-bottom: 12px; min-height: 160px; background: radial-gradient(80% 60% at 20% 0%, rgba(var(--blue-rgb), 0.12), transparent 70%), rgba(5, 11, 26, 0.7); border: 1px solid var(--subtle-border-2); }
+.tg-chat .ant-card { background: #16233b; border-color: transparent; border-radius: 14px 14px 14px 4px; overflow: hidden; margin-top: 0 !important; }
+.tg-bubble { max-width: 100%; background: #16233b; border-radius: 14px 14px 14px 4px; overflow: hidden; }
+.tg-bubble img { display: block; width: 100%; }
+.tg-bubble p { margin: 0; padding: 10px 12px; white-space: pre-wrap; font-size: 14px; line-height: 1.45; }
+.tg-empty { display: grid; place-items: center; min-height: 130px; color: var(--label); font-size: 13px; text-align: center; }

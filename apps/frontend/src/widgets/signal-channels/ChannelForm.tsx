@@ -1,5 +1,5 @@
-import { ArrowLeftOutlined } from '@ant-design/icons';
-import { App, Button, Empty, Form, Input, Segmented, Select, Tag } from 'antd';
+import { ArrowLeftOutlined, BellOutlined, FileTextOutlined, GlobalOutlined, LineChartOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { App, Button, Form, Input, Segmented, Select, Tag } from 'antd';
 import { useCreateChannel, usePreviewSignal, useUpdateChannel, type ChannelEvent, type ChannelLanguage, type MessageField, type SignalChannel, type SignalsState } from '../../entities/signals/api/signals';
 import { strategyHex, strategyNameKey } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
@@ -44,6 +44,8 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
   const update = useUpdateChannel();
   const preview = usePreviewSignal();
   const events = Form.useWatch('events', form);
+  const pickedStrategies = Form.useWatch('strategies', form) ?? [];
+  const pickedSymbols = Form.useWatch('symbols', form) ?? [];
   // Read once: the list is refetched in the background and must not overwrite what is being typed.
   const initial: Values = channel
     ? { chatId: channel.chatId, language: channel.language, strategies: channel.strategies, symbols: channel.symbols, events: channel.events, fields: channel.fields, reportHour: channel.reportHour }
@@ -80,12 +82,22 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
         <Button type="text" icon={<ArrowLeftOutlined />} onClick={onClose}>
           {t('signals.back')}
         </Button>
-        <h2>{channel ? channel.title : t('signals.add')}</h2>
+      </div>
+
+      <div className="hero hero--ok" style={{ marginBottom: 20 }}>
+        <span className="hero__icon">{channel ? channel.title.trim().slice(0, 2).toUpperCase() : <PlusOutlined />}</span>
+        <div className="hero__text">
+          <strong>{channel ? channel.title : t('signals.add')}</strong>
+          <span>{channel ? channel.chatId : t('signals.chatHint')}</span>
+        </div>
+        <span className="hero__pill">
+          {t('signals.strategies')}: {pickedStrategies.length} · {t('signals.pairs')}: {pickedSymbols.length}
+        </span>
       </div>
 
       <div className="cf__layout">
         <Form form={form} initialValues={initial} layout="vertical" onFinish={(v) => void submit(v)} requiredMark={false} className="cf__form">
-          <Section n={1} title={t('signals.secChannel')} hint={channel ? undefined : t('signals.chatHint')}>
+          <Section icon={<GlobalOutlined />} title={t('signals.secChannel')} hint={channel ? undefined : t('signals.chatHint')}>
             {!channel && (
               <>
                 <Form.Item name="chatId" rules={[{ required: true, message: t('signals.required') }]}>
@@ -113,7 +125,7 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
             </Form.Item>
           </Section>
 
-          <Section n={2} title={t('signals.secWhat')}>
+          <Section icon={<LineChartOutlined />} title={t('signals.secWhat')}>
             <div className="cf__label">{t('signals.strategies')}</div>
             <Form.Item name="strategies" rules={required}>
               <ChipPicker bulk options={state.strategies.map((id) => ({ value: id, label: t(strategyNameKey(id)), color: strategyHex(id) }))} />
@@ -126,13 +138,13 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
             </Form.Item>
           </Section>
 
-          <Section n={3} title={t('signals.secSignals')} hint={t('signals.followHint')}>
+          <Section icon={<ThunderboltOutlined />} title={t('signals.secSignals')} hint={t('signals.followHint')}>
             <Form.Item name="events" style={{ marginBottom: 0 }}>
               <FollowPicker />
             </Form.Item>
           </Section>
 
-          <Section n={4} title={t('signals.secReports')} hint={t('signals.reportsAllHint2')}>
+          <Section icon={<BellOutlined />} title={t('signals.secReports')} hint={t('signals.reportsAllHint2')}>
             <ReportsGrid value={events} onChange={(next) => form.setFieldValue('events', next)} />
             <div className="cf__hourrow">
               <div className="cf__label" style={{ margin: 0 }}>
@@ -147,7 +159,7 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
             </div>
           </Section>
 
-          <Section n={5} title={t('signals.secPost')} hint={t('signals.fieldsHint')}>
+          <Section icon={<FileTextOutlined />} title={t('signals.secPost')} hint={t('signals.fieldsHint')}>
             <Form.Item name="fields" style={{ marginBottom: 0 }}>
               <ChipPicker<MessageField> options={FIELDS.map((id) => ({ value: id, label: t(`signals.field.${id}` as const) }))} />
             </Form.Item>
@@ -163,13 +175,19 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
 
         <aside className="cf__preview">
           <div className="cf__phone">
-            <div className="cf__phonehead">
-              <span>{t('signals.previewTitle')}</span>
+            <div className="tg-head">
+              <span className="chan__avatar tg-head__av">{(channel?.title ?? 'TG').trim().slice(0, 2).toUpperCase()}</span>
+              <div>
+                <strong>{channel?.title ?? t('signals.add')}</strong>
+                <span>{t('signals.previewTitle')}</span>
+              </div>
             </div>
-            <Button block loading={preview.isPending} onClick={() => void showExample()}>
+            <div className="tg-chat">
+              {preview.data ? <MessagePreview text={preview.data.text} images={preview.data.images} /> : <div className="tg-empty">{t('signals.previewEmpty')}</div>}
+            </div>
+            <Button block type="primary" ghost loading={preview.isPending} onClick={() => void showExample()}>
               {t('signals.preview')}
             </Button>
-            {preview.data ? <MessagePreview text={preview.data.text} images={preview.data.images} /> : <Empty description={t('signals.previewEmpty')} style={{ marginTop: 32 }} />}
           </div>
         </aside>
       </div>
