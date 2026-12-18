@@ -60,6 +60,8 @@ function Controls({ f, phone }: { f: AnalyticsFilters; phone: boolean }) {
             size={phone ? 'large' : 'middle'}
             maxTagCount="responsive"
             style={{ width: '100%' }}
+            getPopupContainer={(node) => node.parentElement ?? document.body}
+            listHeight={420}
             placeholder={t('af.allStrategies')}
             value={f.selected}
             onChange={(ids: string[]) => f.setStrategies(ids)}

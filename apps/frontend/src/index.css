@@ -1327,7 +1327,7 @@ html, body {
 .af__group--strategies { flex: 1 1 240px; }
 .af__group--period { flex: 0 0 auto; max-width: 100%; }
 .af__group--range { flex: 1 1 280px; }
-.af__group { min-width: 0; }
+.af__group { min-width: 0; position: relative; }
 .af__opt { display: inline-flex; align-items: center; gap: 8px; }
 .af__dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .af__bottom { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }

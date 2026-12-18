@@ -5,6 +5,7 @@ import { useMeQuery } from '../../../entities/session/api/session';
 import { useAuthorBook } from '../../../entities/author/api/authors';
 import { useMarketStore } from '../../../entities/market/model/store';
 import { CATALOG, type CatalogStrategy } from '../../../entities/strategy/model/catalog';
+import { FIBO_QM_VARIANT_IDS, type StrategyId } from '../../../entities/strategy/model/types';
 import '../../../shared/lib/time'; // registers dayjs utc/timezone plugins
 
 export type DatePreset = 'today' | '7d' | '30d' | '90d' | 'all' | 'custom';
@@ -44,7 +45,11 @@ export function useAnalyticsFilters() {
   const isAdmin = useMeQuery().data?.role === 'SUPERADMIN';
   const { authors, authorOf } = useAuthorBook();
 
-  const visible = useMemo(() => CATALOG.filter((s) => isAdmin || !s.adminOnly), [isAdmin]);
+  // Fibo QM is one card, but each timeframe has its own trades — the filter lists them all.
+  const visible = useMemo(() => {
+    const base = CATALOG.filter((s) => isAdmin || !s.adminOnly);
+    return base.flatMap((s) => (s.id === 'FIBO_QM' ? FIBO_QM_VARIANT_IDS.map((id) => ({ ...s, id: id as StrategyId })) : [s]));
+  }, [isAdmin]);
   const authorOfId = useCallback((s: CatalogStrategy) => authorOf(s.id)?.id, [authorOf]);
 
   // Only authors that actually have a strategy this user can see.
