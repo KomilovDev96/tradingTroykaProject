@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { chatRef } from './chatRef';
 import { entryMessage, followUps, type SignalTrade } from './messages';
 import { lastPeriod, reportMessage } from './report';
 
@@ -46,4 +47,7 @@ assert.equal(reportMessage('week', week.label, [], 'ru'), null);
 const bare = entryMessage(trade, 'ru', ['chart']);
 assert.match(bare, /XAU\/USD · Fibo QM[\s\S]*Вход: <b>3710\.82/);
 assert.doesNotMatch(bare, /Стоп|TP1|Время|Виртуальная/);
+for (const typed of ['vantora', '@vantora', 'https://t.me/vantora', 't.me/vantora/15']) assert.equal(chatRef(typed), '@vantora');
+assert.equal(chatRef(' -1001234567890 '), '-1001234567890');
+assert.throws(() => chatRef('https://t.me/+AbCdEf'), /ссылке/);
 console.log('signal messages ok');

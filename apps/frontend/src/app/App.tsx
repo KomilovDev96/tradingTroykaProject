@@ -67,7 +67,7 @@ export default function App() {
               <Route path="/settings" element={isMiniApp() ? <MiniSettings /> : <SettingsPage />} />
               <Route path="/ai" element={<Navigate to="/strategies/AI?tab=panel" replace />} />
               <Route path="/ai-long" element={<Navigate to="/strategies/AI_LONG?tab=panel" replace />} />
-              <Route path="/admin" element={<RequireAuth superAdmin><AdminPage /></RequireAuth>} />
+              <Route path="/admin/*" element={<RequireAuth superAdmin><AdminPage /></RequireAuth>} />
               <Route path="/news" element={<RequireAuth superAdmin><NewsPage /></RequireAuth>} />
             </Route>
           </Routes>

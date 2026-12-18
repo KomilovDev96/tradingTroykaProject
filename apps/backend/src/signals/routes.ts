@@ -5,6 +5,7 @@ import { STRATEGY_IDS } from '../db/strategyActivationRepository';
 import { INSTRUMENTS } from '../instruments/catalog';
 import { callBot, listSeenChats, saveSignalToken, sendPhoto, signalToken } from './bot';
 import { syncChannelSwitches } from './channelAccount';
+import { chatRef } from './chatRef';
 import { buildReport } from './publisher';
 import { signalChart } from './signalChart';
 import { MESSAGE_FIELDS, type Language } from './messages';
@@ -76,13 +77,16 @@ export function createSignalRouter(): Router {
     if (!token) return void fail(res, new Error('Токен бота не задан'));
     let found: { id: number; title?: string; type: string };
     try {
-      found = await callBot(token, 'getChat', { chat_id: chat });
+      found = await callBot(token, 'getChat', { chat_id: chatRef(chat) });
       if (found.type === 'private') throw new Error('Это личный чат, нужен канал или группа');
       const me = await callBot<{ id: number }>(token, 'getMe');
       const member = await callBot<{ status: string }>(token, 'getChatMember', { chat_id: found.id, user_id: me.id });
       if (found.type === 'channel' && member.status !== 'administrator') throw new Error('Добавьте бота в канал администратором');
       if (member.status === 'left' || member.status === 'kicked') throw new Error('Бот не состоит в этой группе');
     } catch (err) {
+      if (err instanceof Error && err.message.includes('chat not found')) {
+        return void fail(res, new Error('Канал не найден. Сначала добавьте этого бота в канал администратором, затем укажите @имя открытого канала или числовой ID (-100…)'));
+      }
       return void fail(res, err);
     }
     const chatId = String(found.id);

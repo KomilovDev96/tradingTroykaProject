@@ -3,11 +3,11 @@ import { Alert, App, Button, Card, Empty, Input, Popconfirm, Space, Spin, Switch
 import { useDeleteChannel, useSaveSignalToken, useSendToChannel, useSignalsQuery, useUpdateChannel, type SendKind, type SignalChannel } from '../../entities/signals/api/signals';
 import { strategyNameKey } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
-import { ChannelDrawer } from './ChannelDrawer';
+import { ChannelForm } from './ChannelForm';
 import { errorText } from './errorText';
 
-/** Super admin: the bot that posts signals and reports, and the channels and groups it posts to. */
-export function SignalChannelsCard() {
+/** Super admin: the bot that posts signals and reports (`part` = 'bot'), or the channels and groups it posts to. */
+export function SignalChannelsCard({ part }: { part: 'bot' | 'channels' }) {
   const t = useT();
   const { message } = App.useApp();
   const { data, isLoading } = useSignalsQuery();
@@ -43,10 +43,14 @@ export function SignalChannelsCard() {
 
   if (isLoading || !data) return <Spin />;
   const { bot, channels, instruments } = data;
+  if (part === 'channels' && editing) {
+    return <ChannelForm key={editing === 'new' ? 'new' : editing.id} channel={editing === 'new' ? null : editing} state={data} onClose={() => setEditing(null)} />;
+  }
   const pairName = (id: string) => instruments.find((i) => i.id === id)?.name ?? id;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+      {part === 'bot' && (
       <Card title={t('signals.botTitle')}>
         <Alert
           showIcon
@@ -70,7 +74,9 @@ export function SignalChannelsCard() {
           </Popconfirm>
         )}
       </Card>
+      )}
 
+      {part === 'channels' && (
       <Card
         title={t('signals.channelsTitle')}
         extra={
@@ -128,7 +134,7 @@ export function SignalChannelsCard() {
           </ul>
         )}
       </Card>
-      <ChannelDrawer channel={editing} state={data} onClose={() => setEditing(null)} />
+      )}
     </div>
   );
 }

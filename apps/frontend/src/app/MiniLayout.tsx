@@ -5,6 +5,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useMeQuery } from '../entities/session/api/session';
 import { useMarketSocket } from '../features/market-data/model/useMarketSocket';
 import { useT } from '../shared/i18n';
+import { ADMIN_SECTIONS, adminTitle } from '../pages/admin/sections';
 import { telegramBackButton, telegramTap } from '../shared/telegram/miniApp';
 import { useValidPair } from '../widgets/pair-switch/PairSwitch';
 
@@ -49,7 +50,7 @@ export function MiniLayout() {
   const moreLinks = [
     { to: '/analytics', label: t('nav.analytics'), icon: <BarChartOutlined /> },
     { to: '/settings', label: t('nav.settings'), icon: <SettingOutlined /> },
-    ...(isSuper ? [{ to: '/news', label: t('nav.news'), icon: <FileTextOutlined /> }, { to: '/admin', label: t('nav.admin'), icon: <ToolOutlined /> }] : []),
+    ...(isSuper ? [{ to: '/news', label: t('nav.news'), icon: <FileTextOutlined /> }, ...ADMIN_SECTIONS.map((x) => ({ to: x.path, label: `${t('nav.admin')}: ${adminTitle(t, x)}`, icon: <ToolOutlined /> }))] : []),
   ];
   const moreActive = moreLinks.some((x) => path.startsWith(x.to));
 

@@ -8,6 +8,7 @@ import { useT } from '../shared/i18n';
 import { isMiniApp } from '../shared/telegram/miniApp';
 import { MiniLayout } from './MiniLayout';
 import { ConsentGate } from './ConsentGate';
+import { ADMIN_SECTIONS, adminTitle } from '../pages/admin/sections';
 import { useValidPair } from '../widgets/pair-switch/PairSwitch';
 
 const SIDEBAR_WIDTH = 230;
@@ -44,7 +45,7 @@ function SiteLayout() {
     ? [
         { type: 'group' as const, label: t('nav.groupMain'), children: mainItems },
         { type: 'group' as const, label: t('nav.groupAi'), children: [item('/news', t('nav.news'))] },
-        { type: 'group' as const, label: t('nav.groupManage'), children: [item('/admin', t('nav.admin'))] },
+        { type: 'group' as const, label: t('nav.groupManage'), children: ADMIN_SECTIONS.map((x) => item(x.path, adminTitle(t, x))) },
       ]
     : mainItems;
   // The live trading panels are opened from a strategy page, so the "Strategies" item stays highlighted there.

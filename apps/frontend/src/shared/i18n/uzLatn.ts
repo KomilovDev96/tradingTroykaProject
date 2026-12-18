@@ -643,6 +643,7 @@ export const uzLatn: Dictionary = {
   'signals.field.disclaimer': "«Moliyaviy maslahat emas» yozuvi",
   'signals.preview': "Namunani ko‘rish",
   'signals.send.sample': "Namuna signal",
+  'signals.previewEmpty': "Xabarni ko‘rish uchun «Namunani ko‘rish»ni bosing",
   'signals.send.test': "Tekşiriş",
   'signals.send.week': "Haftalik yuboriş",
   'signals.send.month': "Oylik yuboriş",

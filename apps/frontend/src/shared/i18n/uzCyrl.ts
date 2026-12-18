@@ -643,6 +643,7 @@ export const uzCyrl: Dictionary = {
   'signals.field.disclaimer': "«Молиявий маслаҳат эмас» ёзуви",
   'signals.preview': "Намунани кўриш",
   'signals.send.sample': "Намуна сигнал",
+  'signals.previewEmpty': "Хабарни кўриш учун «Намунани кўриш»ни босинг",
   'signals.send.test': "Текшириш",
   'signals.send.week': "Ҳафталик юбориш",
   'signals.send.month': "Ойлик юбориш",

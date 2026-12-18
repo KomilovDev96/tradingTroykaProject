@@ -641,6 +641,7 @@ export const ru = {
   'signals.field.disclaimer': "Пометка «не финсовет»",
   'signals.preview': "Показать пример",
   'signals.send.sample': "Пример сигнала",
+  'signals.previewEmpty': "Нажмите «Показать пример», чтобы увидеть сообщение",
   'signals.send.test': "Проверить",
   'signals.send.week': "Отчёт за неделю",
   'signals.send.month': "Отчёт за месяц",
