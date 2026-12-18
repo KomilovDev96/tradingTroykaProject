@@ -1,12 +1,15 @@
-import { App, Button, Checkbox, Card, Col, Empty, Form, Row, Input, Segmented, Select, Space, Tag } from 'antd';
+import { ArrowLeftOutlined } from '@ant-design/icons';
+import { App, Button, Empty, Form, Input, Segmented, Select, Tag } from 'antd';
 import { useCreateChannel, usePreviewSignal, useUpdateChannel, type ChannelEvent, type ChannelLanguage, type MessageField, type SignalChannel, type SignalsState } from '../../entities/signals/api/signals';
-import { strategyNameKey } from '../../entities/strategy/model/types';
+import { strategyHex, strategyNameKey } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
+import { ChipPicker } from './ChipPicker';
 import { errorText } from './errorText';
 import { MessagePreview } from './MessagePreview';
-import { EventsControl } from './ReportsGrid';
+import { ReportsGrid } from './ReportsGrid';
 
 const DEFAULT_EVENTS: ChannelEvent[] = ['target', 'close', 'daily', 'weekly', 'monthly'];
+const FOLLOW: ChannelEvent[] = ['target', 'stop', 'close'];
 const FIELDS: MessageField[] = ['chart', 'explain', 'stop', 'targets', 'time', 'disclaimer'];
 
 interface Values {
@@ -19,6 +22,34 @@ interface Values {
   reportHour: number;
 }
 
+/** A numbered block of the form: what it is for, then the controls. */
+function Section({ n, title, hint, children }: { n: number; title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="cf__section">
+      <header>
+        <span className="cf__n">{n}</span>
+        <div>
+          <h3>{title}</h3>
+          {hint && <p>{hint}</p>}
+        </div>
+      </header>
+      <div className="cf__body">{children}</div>
+    </section>
+  );
+}
+
+/** The follow-up events of a signal as chips; the report events in the same value pass through untouched. */
+function FollowPicker({ value = [], onChange }: { value?: ChannelEvent[]; onChange?: (next: ChannelEvent[]) => void }) {
+  const t = useT();
+  return (
+    <ChipPicker<ChannelEvent>
+      value={value.filter((e) => FOLLOW.includes(e))}
+      onChange={(picked) => onChange?.([...value.filter((e) => !FOLLOW.includes(e)), ...picked])}
+      options={FOLLOW.map((id) => ({ value: id, label: t(`signals.event.${id}` as const) }))}
+    />
+  );
+}
+
 /** Connect a channel or group, or change what it receives: the settings, with the example post beside them. `channel`: null = a new one. */
 export function ChannelForm({ channel, state, onClose }: { channel: SignalChannel | null; state: SignalsState; onClose: () => void }) {
   const t = useT();
@@ -27,6 +58,7 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
   const create = useCreateChannel();
   const update = useUpdateChannel();
   const preview = usePreviewSignal();
+  const events = Form.useWatch('events', form);
   // Read once: the list is refetched in the background and must not overwrite what is being typed.
   const initial: Values = channel
     ? { chatId: channel.chatId, language: channel.language, strategies: channel.strategies, symbols: channel.symbols, events: channel.events, fields: channel.fields, reportHour: channel.reportHour }
@@ -55,73 +87,107 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
 
   const known = new Set(state.channels.map((c) => c.chatId));
   const seen = state.seenChats.filter((c) => !known.has(c.id));
+  const required = [{ required: true, type: 'array' as const, min: 1, message: t('signals.required') }];
 
   return (
-    <Card
-      title={channel ? channel.title : t('signals.add')}
-      extra={
-        <Space>
-          <Button onClick={onClose}>{t('signals.cancel')}</Button>
-          <Button type="primary" loading={create.isPending || update.isPending} onClick={() => form.submit()}>
-            {channel ? t('signals.save') : t('signals.connect')}
-          </Button>
-        </Space>
-      }
-    >
-      <Row gutter={[32, 24]}>
-        <Col xs={24} lg={13}>
-      <Form form={form} initialValues={initial} layout="vertical" onFinish={(v) => void submit(v)} requiredMark={false}>
-        {!channel && (
-          <>
-            <Form.Item name="chatId" label={t('signals.chat')} extra={t('signals.chatHint')} rules={[{ required: true, message: t('signals.required') }]}>
-              <Input placeholder="@kanal_nomi" maxLength={64} />
-            </Form.Item>
-            {seen.length > 0 && (
-              <Space wrap style={{ marginTop: -8, marginBottom: 16 }}>
-                {seen.map((c) => (
-                  <Tag.CheckableTag key={c.id} checked={false} onChange={() => form.setFieldsValue({ chatId: c.id })}>
-                    + {c.title}
-                  </Tag.CheckableTag>
-                ))}
-              </Space>
-            )}
-          </>
-        )}
-        <Form.Item name="language" label={t('signals.language')}>
-          <Segmented
-            options={[
-              { value: 'uz', label: 'Özbekça' },
-              { value: 'ru', label: 'Русский' },
-            ]}
-          />
-        </Form.Item>
-        <Form.Item name="strategies" label={t('signals.strategies')} rules={[{ required: true, type: 'array', min: 1, message: t('signals.required') }]}>
-          <Checkbox.Group className="signal-checks" options={(state.strategies).map((id) => ({ value: id, label: t(strategyNameKey(id)) }))} />
-        </Form.Item>
-        <Form.Item name="symbols" label={t('signals.pairs')} extra={t('signals.pairsHint')} rules={[{ required: true, type: 'array', min: 1, message: t('signals.required') }]}>
-          <Select mode="multiple" options={(state.instruments).map((i) => ({ value: i.id, label: i.name }))} />
-        </Form.Item>
-        <Form.Item name="events" label={t('signals.events')}>
-          <EventsControl />
-        </Form.Item>
-        <Button size="small" style={{ marginBottom: 16 }} onClick={() => form.setFieldsValue({ events: DEFAULT_EVENTS, reportHour: 6 })}>
-          {t('signals.reportsDefault')}
+    <div className="cf">
+      <div className="cf__top">
+        <Button type="text" icon={<ArrowLeftOutlined />} onClick={onClose}>
+          {t('signals.back')}
         </Button>
-        <Form.Item name="reportHour" label={t('signals.reportHour')}>
-          <Select style={{ width: 120 }} options={Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: `${String(hour).padStart(2, '0')}:00` }))} />
-        </Form.Item>
-        <Form.Item name="fields" label={t('signals.fields')} extra={t('signals.fieldsHint')}>
-          <Checkbox.Group className="signal-checks" options={FIELDS.map((id) => ({ value: id, label: t(`signals.field.${id}` as const) }))} />
-        </Form.Item>
-      </Form>
-        </Col>
-        <Col xs={24} lg={11}>
-          <Button block loading={preview.isPending} onClick={() => void showExample()}>
-            {t('signals.preview')}
-          </Button>
-          {preview.data ? <MessagePreview text={preview.data.text} images={preview.data.images} /> : <Empty description={t('signals.previewEmpty')} style={{ marginTop: 32 }} />}
-        </Col>
-      </Row>
-    </Card>
+        <h2>{channel ? channel.title : t('signals.add')}</h2>
+      </div>
+
+      <div className="cf__layout">
+        <Form form={form} initialValues={initial} layout="vertical" onFinish={(v) => void submit(v)} requiredMark={false} className="cf__form">
+          <Section n={1} title={t('signals.secChannel')} hint={channel ? undefined : t('signals.chatHint')}>
+            {!channel && (
+              <>
+                <Form.Item name="chatId" rules={[{ required: true, message: t('signals.required') }]}>
+                  <Input size="large" placeholder="@kanal_nomi" maxLength={64} />
+                </Form.Item>
+                {seen.length > 0 && (
+                  <div className="cf__seen">
+                    {seen.map((c) => (
+                      <Tag.CheckableTag key={c.id} checked={false} onChange={() => form.setFieldsValue({ chatId: c.id })}>
+                        + {c.title}
+                      </Tag.CheckableTag>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+            <div className="cf__label">{t('signals.language')}</div>
+            <Form.Item name="language" style={{ marginBottom: 0 }}>
+              <Segmented
+                options={[
+                  { value: 'uz', label: 'Özbekça' },
+                  { value: 'ru', label: 'Русский' },
+                ]}
+              />
+            </Form.Item>
+          </Section>
+
+          <Section n={2} title={t('signals.secWhat')}>
+            <div className="cf__label">{t('signals.strategies')}</div>
+            <Form.Item name="strategies" rules={required}>
+              <ChipPicker bulk options={state.strategies.map((id) => ({ value: id, label: t(strategyNameKey(id)), color: strategyHex(id) }))} />
+            </Form.Item>
+            <div className="cf__label">
+              {t('signals.pairs')} <span>{t('signals.pairsHint')}</span>
+            </div>
+            <Form.Item name="symbols" rules={required} style={{ marginBottom: 0 }}>
+              <ChipPicker bulk options={state.instruments.map((i) => ({ value: i.id, label: i.name }))} />
+            </Form.Item>
+          </Section>
+
+          <Section n={3} title={t('signals.secSignals')} hint={t('signals.followHint')}>
+            <Form.Item name="events" style={{ marginBottom: 0 }}>
+              <FollowPicker />
+            </Form.Item>
+          </Section>
+
+          <Section n={4} title={t('signals.secReports')} hint={t('signals.reportsAllHint2')}>
+            <ReportsGrid value={events} onChange={(next) => form.setFieldValue('events', next)} />
+            <div className="cf__hourrow">
+              <div className="cf__label" style={{ margin: 0 }}>
+                {t('signals.reportHour')}
+              </div>
+              <Form.Item name="reportHour" noStyle>
+                <Select style={{ width: 110 }} options={Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: `${String(hour).padStart(2, '0')}:00` }))} />
+              </Form.Item>
+              <Button size="small" onClick={() => form.setFieldsValue({ events: [...(events ?? []).filter((e) => FOLLOW.includes(e)), 'daily', 'weekly', 'monthly'], reportHour: 6 })}>
+                {t('signals.reportsDefault')}
+              </Button>
+            </div>
+          </Section>
+
+          <Section n={5} title={t('signals.secPost')} hint={t('signals.fieldsHint')}>
+            <Form.Item name="fields" style={{ marginBottom: 0 }}>
+              <ChipPicker<MessageField> options={FIELDS.map((id) => ({ value: id, label: t(`signals.field.${id}` as const) }))} />
+            </Form.Item>
+          </Section>
+
+          <div className="cf__bar">
+            <Button onClick={onClose}>{t('signals.cancel')}</Button>
+            <Button type="primary" size="large" loading={create.isPending || update.isPending} onClick={() => form.submit()}>
+              {channel ? t('signals.save') : t('signals.connect')}
+            </Button>
+          </div>
+        </Form>
+
+        <aside className="cf__preview">
+          <div className="cf__phone">
+            <div className="cf__phonehead">
+              <span>{t('signals.previewTitle')}</span>
+            </div>
+            <Button block loading={preview.isPending} onClick={() => void showExample()}>
+              {t('signals.preview')}
+            </Button>
+            {preview.data ? <MessagePreview text={preview.data.text} images={preview.data.images} /> : <Empty description={t('signals.previewEmpty')} style={{ marginTop: 32 }} />}
+          </div>
+        </aside>
+      </div>
+    </div>
   );
 }

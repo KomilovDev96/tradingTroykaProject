@@ -1,4 +1,4 @@
-import { Checkbox, Typography } from 'antd';
+import { Checkbox } from 'antd';
 import type { ChannelEvent } from '../../entities/signals/api/signals';
 import { useT } from '../../shared/i18n';
 
@@ -36,28 +36,4 @@ export function ReportsGrid({ value = [], onChange }: { value?: ChannelEvent[]; 
   );
 }
 
-const SIGNAL_EVENTS = ['target', 'stop', 'close'] as const;
 export const REPORT_EVENTS: ChannelEvent[] = ['daily', 'weekly', 'monthly', 'dailyXlsx', 'weeklyXlsx', 'monthlyXlsx'];
-
-/** All the extra events of a channel: what follows an entry, and the reports. One form value. */
-export function EventsControl({ value = [], onChange }: { value?: ChannelEvent[]; onChange?: (next: ChannelEvent[]) => void }) {
-  const t = useT();
-  const follow = value.filter((e) => (SIGNAL_EVENTS as readonly string[]).includes(e));
-  return (
-    <div className="events-control">
-      <Checkbox.Group
-        className="signal-checks"
-        value={follow}
-        options={SIGNAL_EVENTS.map((id) => ({ value: id, label: t(`signals.event.${id}` as const) }))}
-        onChange={(picked) => onChange?.([...value.filter((e) => !(SIGNAL_EVENTS as readonly string[]).includes(e)), ...(picked as ChannelEvent[])])}
-      />
-      <Typography.Text strong style={{ display: 'block', margin: '16px 0 4px' }}>
-        {t('signals.reportsTitle')}
-      </Typography.Text>
-      <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
-        {t('signals.reportsAllHint2')}
-      </Typography.Paragraph>
-      <ReportsGrid value={value} onChange={onChange} />
-    </div>
-  );
-}
