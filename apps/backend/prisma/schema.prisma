@@ -331,6 +331,8 @@ model SignalChannel {
   symbols     String[]
   /// Besides the entry: 'stop', 'target', 'close', and the 'weekly' / 'monthly' reports.
   events      String[]
+  /// Parts of the entry post: 'chart', 'stop', 'targets', 'time', 'disclaimer'.
+  fields      String[] @default(["chart", "stop", "targets", "time", "disclaimer"])
   lastError   String?
   /// Period keys already dealt with, so a report goes out once.
   weeklySent  String?

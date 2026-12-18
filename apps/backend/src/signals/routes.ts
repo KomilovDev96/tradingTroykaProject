@@ -7,7 +7,8 @@ import { callBot, listSeenChats, saveSignalToken, sendPhoto, signalToken } from 
 import { syncChannelSwitches } from './channelAccount';
 import { buildReport } from './publisher';
 import { signalChart } from './signalChart';
-import type { Language } from './messages';
+import { MESSAGE_FIELDS, type Language } from './messages';
+import { sampleSignal } from './sample';
 
 type Handler = (req: Request, res: Response) => Promise<unknown>;
 const route = (handler: Handler) => (req: Request, res: Response, next: NextFunction) => {
@@ -19,16 +20,16 @@ const only = (value: unknown, allowed: readonly string[]) => (Array.isArray(valu
 
 /** The fields present in the body, cleaned; null = something is not acceptable. */
 function parseChannel(body: Record<string, unknown>) {
-  const out: { enabled?: boolean; language?: string; strategies?: string[]; symbols?: string[]; events?: string[] } = {};
+  const out: { enabled?: boolean; language?: string; strategies?: string[]; symbols?: string[]; events?: string[]; fields?: string[] } = {};
   if (typeof body.enabled === 'boolean') out.enabled = body.enabled;
   if (body.language !== undefined) {
     if (body.language !== 'uz' && body.language !== 'ru') return null;
     out.language = body.language;
   }
-  for (const [key, allowed] of [['strategies', STRATEGY_IDS], ['symbols', INSTRUMENTS.map((x) => x.id)], ['events', EVENTS]] as const) {
+  for (const [key, allowed] of [['strategies', STRATEGY_IDS], ['symbols', INSTRUMENTS.map((x) => x.id)], ['events', EVENTS], ['fields', MESSAGE_FIELDS]] as const) {
     if (body[key] === undefined) continue;
     const list = only(body[key], allowed);
-    if (!list || (key !== 'events' && list.length === 0)) return null;
+    if (!list || ((key === 'strategies' || key === 'symbols') && list.length === 0)) return null;
     out[key] = list;
   }
   return out;
@@ -87,7 +88,7 @@ export function createSignalRouter(): Router {
     const chatId = String(found.id);
     if (await prisma.signalChannel.findUnique({ where: { chatId } })) return void res.status(409).json({ error: 'CHANNEL_EXISTS' });
     const channel = await prisma.signalChannel.create({
-      data: { chatId, title: found.title ?? chat, language: input.language ?? 'uz', strategies: input.strategies, symbols: input.symbols, events: input.events ?? ['target', 'close', 'weekly', 'monthly'] },
+      data: { chatId, title: found.title ?? chat, language: input.language ?? 'uz', strategies: input.strategies, symbols: input.symbols, events: input.events ?? ['target', 'close', 'weekly', 'monthly'], fields: input.fields ?? [...MESSAGE_FIELDS] },
     });
     await syncChannelSwitches();
     res.status(201).json(channel);
@@ -109,14 +110,38 @@ export function createSignalRouter(): Router {
     res.json({ ok: true });
   }));
 
-  /** `kind` = 'test' (a hello), 'week' or 'month' (the report of the last finished period, sent now). */
+  /** What the entry post would look like with these settings. Nothing is sent. */
+  router.post('/preview', route(async (req, res) => {
+    const input = parseChannel(req.body ?? {});
+    if (!input?.strategies || !input.symbols) return void res.status(400).json({ error: 'INVALID_REQUEST' });
+    try {
+      const { text, picture } = await sampleSignal({
+        symbol: input.symbols[0]!, strategy: input.strategies[0]!, language: (input.language ?? 'uz') as Language, fields: input.fields ?? MESSAGE_FIELDS,
+      });
+      res.json({ text, image: picture ? `data:image/png;base64,${picture.toString('base64')}` : null });
+    } catch (err) {
+      res.status(502).json({ error: 'PREVIEW_FAILED', detail: err instanceof Error ? err.message : String(err) });
+    }
+  }));
+
+  /** `kind` = 'sample' (an example signal), 'test' (a hello), 'week' or 'month' (the report of the last finished period, sent now). */
   router.post('/channels/:id/send', route(async (req, res) => {
     const channel = await prisma.signalChannel.findUnique({ where: { id: String(req.params.id) } });
     if (!channel) return void res.status(404).json({ error: 'NOT_FOUND' });
     const kind = req.body?.kind;
-    if (kind !== 'test' && kind !== 'week' && kind !== 'month') return void res.status(400).json({ error: 'INVALID_REQUEST' });
+    if (kind !== 'sample' && kind !== 'test' && kind !== 'week' && kind !== 'month') return void res.status(400).json({ error: 'INVALID_REQUEST' });
     const { token } = await signalToken();
     if (!token) return void fail(res, new Error('Токен бота не задан'));
+    if (kind === 'sample') {
+      try {
+        const { text, picture } = await sampleSignal({ symbol: channel.symbols[0]!, strategy: channel.strategies[0]!, language: channel.language as Language, fields: channel.fields });
+        if (picture) await sendPhoto(token, { chat_id: channel.chatId, caption: text, parse_mode: 'HTML' }, picture);
+        else await callBot(token, 'sendMessage', { chat_id: channel.chatId, text, parse_mode: 'HTML' });
+      } catch (err) {
+        return void fail(res, err);
+      }
+      return void res.json({ ok: true });
+    }
     const text =
       kind === 'test'
         ? channel.language === 'ru' ? '✅ Проверка связи: сюда будут приходить сигналы VantoraFX.' : '✅ Aloqa tekşiruvi: bu yerga VantoraFX signallari keladi.'

@@ -63,7 +63,10 @@ const price = (trade: SignalTrade, value: number) => value.toFixed(findInstrumen
 const header = (trade: SignalTrade, lang: Language) => `${pairTitle(trade.symbol)} · ${strategyTitle(trade.strategy, lang)}`;
 const clock = (ms: number) => new Intl.DateTimeFormat('ru-RU', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(ms);
 
-export function entryMessage(trade: SignalTrade, lang: Language): string {
+/** The parts of the entry post a channel can switch off. Pair, direction, strategy and entry price are always there. */
+export const MESSAGE_FIELDS = ['chart', 'stop', 'targets', 'time', 'disclaimer'] as const;
+
+export function entryMessage(trade: SignalTrade, lang: Language, fields: readonly string[] = MESSAGE_FIELDS): string {
   const t = TEXT[lang];
   const targets = [trade.takeProfit1, trade.takeProfit2, trade.takeProfit3]
     // Fibo QM stores its second target twice.
@@ -73,11 +76,10 @@ export function entryMessage(trade: SignalTrade, lang: Language): string {
     `${trade.direction === 'BUY' ? '🟢' : '🔴'} <b>${trade.direction === 'BUY' ? t.buy : t.sell}</b> · ${header(trade, lang)}`,
     '',
     `${t.entry}: <b>${price(trade, trade.entryPrice)}</b>`,
-    `${t.stop}: <b>${price(trade, trade.stopLoss)}</b>`,
-    ...targets,
-    `${t.time}: ${clock(trade.confirmationTime)} (UTC+5)`,
-    '',
-    `<i>${t.disclaimer}</i>`,
+    ...(fields.includes('stop') ? [`${t.stop}: <b>${price(trade, trade.stopLoss)}</b>`] : []),
+    ...(fields.includes('targets') ? targets : []),
+    ...(fields.includes('time') ? [`${t.time}: ${clock(trade.confirmationTime)} (UTC+5)`] : []),
+    ...(fields.includes('disclaimer') ? ['', `<i>${t.disclaimer}</i>`] : []),
   ].join('\n');
 }
 

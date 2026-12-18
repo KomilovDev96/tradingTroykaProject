@@ -3,7 +3,8 @@ import { getJson, sendJson } from '../../../shared/api/httpClient';
 
 export type ChannelLanguage = 'uz' | 'ru';
 export type ChannelEvent = 'target' | 'stop' | 'close' | 'weekly' | 'monthly';
-export type SendKind = 'test' | 'week' | 'month';
+export type MessageField = 'chart' | 'stop' | 'targets' | 'time' | 'disclaimer';
+export type SendKind = 'sample' | 'test' | 'week' | 'month';
 
 export interface SignalChannel {
   id: string;
@@ -14,6 +15,7 @@ export interface SignalChannel {
   strategies: string[];
   symbols: string[];
   events: ChannelEvent[];
+  fields: MessageField[];
   lastError: string | null;
 }
 
@@ -25,7 +27,7 @@ export interface SignalsState {
   seenChats: { id: string; title: string }[];
 }
 
-export type ChannelInput = Partial<Pick<SignalChannel, 'enabled' | 'language' | 'strategies' | 'symbols' | 'events'>>;
+export type ChannelInput = Partial<Pick<SignalChannel, 'enabled' | 'language' | 'strategies' | 'symbols' | 'events' | 'fields'>>;
 
 const KEY = ['admin', 'signals'] as const;
 
@@ -43,4 +45,6 @@ export const useSaveSignalToken = () => useSignalsMutation((token: string) => se
 export const useCreateChannel = () => useSignalsMutation((v: ChannelInput & { chatId: string }) => sendJson('POST', '/api/admin/signals/channels', v));
 export const useUpdateChannel = () => useSignalsMutation(({ id, ...v }: ChannelInput & { id: string }) => sendJson('PATCH', `/api/admin/signals/channels/${id}`, v));
 export const useDeleteChannel = () => useSignalsMutation((id: string) => sendJson('DELETE', `/api/admin/signals/channels/${id}`));
+export const usePreviewSignal = () =>
+  useMutation({ mutationFn: (v: ChannelInput) => sendJson('POST', '/api/admin/signals/preview', v) as Promise<{ text: string; image: string | null }> });
 export const useSendToChannel = () => useSignalsMutation(({ id, kind }: { id: string; kind: SendKind }) => sendJson('POST', `/api/admin/signals/channels/${id}/send`, { kind }));

@@ -90,8 +90,10 @@ async function publishChannel(channel: SignalChannel, token: string, accountId: 
     const given = { ...trade, stopLoss: row.initialStopLoss?.toNumber() ?? trade.stopLoss };
     const lang = channel.language as Language;
     // The entry picture is the moment of the entry, even if the trade has moved on since.
-    const picture = await signalChart(row.symbol, row.timeframe, { ...given, status: 'OPEN', exitPrice: null, exitTime: null, pnlPoints: null }, lang);
-    const messageId = await send(token, channel.chatId, entryMessage(given, lang), undefined, picture);
+    const picture = channel.fields.includes('chart')
+      ? await signalChart(row.symbol, row.timeframe, { ...given, status: 'OPEN', exitPrice: null, exitTime: null, pnlPoints: null }, lang)
+      : null;
+    const messageId = await send(token, channel.chatId, entryMessage(given, lang, channel.fields), undefined, picture);
     await prisma.signalPost.create({ data: { channelId: channel.id, signalId: row.signalId, messageId, lastStop: given.stopLoss, lastTargets: 0 } });
   }
 
@@ -108,7 +110,7 @@ async function publishChannel(channel: SignalChannel, token: string, accountId: 
     for (const [i, text] of texts.entries()) {
       // The last message of a finished trade is its close: it gets the picture of the whole trade.
       const picture =
-        next.closed && i === texts.length - 1 && channel.events.includes('close')
+        next.closed && i === texts.length - 1 && channel.events.includes('close') && channel.fields.includes('chart')
           ? await signalChart(row.symbol, row.timeframe, { ...toSignal(row), exitTime: row.exitTime?.getTime() ?? null }, channel.language as Language)
           : null;
       await send(token, channel.chatId, text, post.messageId, picture);

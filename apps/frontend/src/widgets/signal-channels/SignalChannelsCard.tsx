@@ -111,6 +111,7 @@ export function SignalChannelsCard() {
                 {c.lastError && <Alert type="error" showIcon title={c.lastError} />}
                 <Space wrap>
                   {sendButton(c, 'test')}
+                  {sendButton(c, 'sample')}
                   {sendButton(c, 'week')}
                   {sendButton(c, 'month')}
                   <Button size="small" onClick={() => setEditing(c)}>

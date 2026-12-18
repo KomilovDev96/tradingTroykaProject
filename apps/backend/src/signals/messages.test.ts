@@ -42,4 +42,8 @@ const report = reportMessage('week', week.label, [
 assert.match(report, /XAU\/USD: 2 сделок · ✅ 1 ❌ 1 · <b>\+6\.00 пт/);
 assert.match(report, /Всего: 3 сделок · 33% прибыльных/);
 assert.equal(reportMessage('week', week.label, [], 'ru'), null);
+// Switched-off parts are left out; pair, strategy and entry always stay.
+const bare = entryMessage(trade, 'ru', ['chart']);
+assert.match(bare, /XAU\/USD · Fibo QM[\s\S]*Вход: <b>3710\.82/);
+assert.doesNotMatch(bare, /Стоп|TP1|Время|Виртуальная/);
 console.log('signal messages ok');
