@@ -1,10 +1,11 @@
 import type { SignalChannel } from '@prisma/client';
 import { prisma } from '../db/prisma';
-import { signalToken } from './bot';
+import { sendDocument, signalToken } from './bot';
 import { CHANNEL_LOGIN } from './constants';
 import { publishManualPosts } from './manualPosts';
 import { entryMessage, followUps, type Language, type SignalTrade } from './messages';
 import { lastPeriod, reportMessage, type ReportKind } from './report';
+import { reportXlsx } from './reportXlsx';
 import { explainPng } from './explainChart';
 import { signalChart } from './signalChart';
 import { sendPost } from './slideshow';
@@ -46,25 +47,74 @@ async function send(token: string, chatId: string, text: string, replyTo?: numbe
   return messageId;
 }
 
-/** The report of the last finished week or month, or null when the channel had no closed signal in it. */
-export async function buildReport(channel: SignalChannel, kind: ReportKind, now = Date.now()) {
+/** The closed signals of the last finished period for what the channel receives. */
+async function periodRows(channel: SignalChannel, kind: ReportKind, now: number) {
   const account = await prisma.account.findUnique({ where: { login: CHANNEL_LOGIN }, select: { id: true } });
   const period = lastPeriod(kind, now, channel.reportHour);
-  if (!account) return { period, text: null };
+  if (!account) return { period, rows: [] as TradeRow[] };
   const rows = await prisma.trade.findMany({
     where: { accountId: account.id, strategy: { in: channel.strategies }, symbol: { in: channel.symbols }, status: { not: 'OPEN' }, exitTime: { gte: new Date(period.from), lt: new Date(period.to) } },
     orderBy: { exitTime: 'asc' },
   });
-  return { period, text: reportMessage(kind, period.label, rows.map((row) => ({ ...toSignal(row), risk: row.initialStopLoss ? Math.abs(row.entryPrice.toNumber() - row.initialStopLoss.toNumber()) : null })), channel.language as Language) };
+  return { period, rows };
+}
+const withRisk = (row: TradeRow) => ({ ...toSignal(row), risk: row.initialStopLoss ? Math.abs(row.entryPrice.toNumber() - row.initialStopLoss.toNumber()) : null });
+
+/** The report of the last finished day, week or month, or null when the channel had no closed signal in it. */
+export async function buildReport(channel: SignalChannel, kind: ReportKind, now = Date.now()) {
+  const { period, rows } = await periodRows(channel, kind, now);
+  return { period, text: reportMessage(kind, period.label, rows.map(withRisk), channel.language as Language) };
+}
+
+const FILE_PREFIX = { uz: { day: 'kunlik', week: 'haftalik', month: 'oylik' }, ru: { day: 'den', week: 'nedelya', month: 'mesyac' } } as const;
+
+/** The same report as an Excel file, or null when there was nothing to report. */
+export async function buildReportFile(channel: SignalChannel, kind: ReportKind, now = Date.now()) {
+  const { period, rows } = await periodRows(channel, kind, now);
+  if (rows.length === 0) return null;
+  const lang = channel.language as Language;
+  const data = await reportXlsx(
+    kind,
+    period.label,
+    rows.map((row) => ({
+      ...withRisk(row),
+      direction: row.direction,
+      entryPrice: row.entryPrice.toNumber(),
+      stopLoss: row.initialStopLoss?.toNumber() ?? row.stopLoss.toNumber(),
+      takeProfit1: num(row.takeProfit1),
+      exitPrice: num(row.exitPrice),
+      result: row.result,
+      targetsHit: row.targetsHit,
+      openedAt: row.confirmationTime.getTime(),
+      closedAt: row.exitTime ? row.exitTime.getTime() : null,
+    })),
+    lang,
+  );
+  return { data, filename: `vantorafx-${FILE_PREFIX[lang][kind]}-${period.key}.xlsx`, label: period.label };
+}
+
+/** Sends the Excel report to a channel. Returns false when there was nothing to report. */
+export async function sendReportFile(channel: SignalChannel, token: string, kind: ReportKind): Promise<boolean> {
+  const file = await buildReportFile(channel, kind);
+  if (!file) return false;
+  const title = { uz: { day: 'Kunlik hisobot', week: 'Haftalik hisobot', month: 'Oylik hisobot' }, ru: { day: 'Итоги дня', week: 'Итоги недели', month: 'Итоги месяца' } }[channel.language as Language][kind];
+  await sendDocument(token, { chat_id: channel.chatId, caption: `📎 ${title} (Excel) · ${file.label}` }, file.data, file.filename);
+  await new Promise((r) => setTimeout(r, SEND_GAP_MS));
+  return true;
 }
 
 async function publishReports(channel: SignalChannel, token: string) {
   for (const [kind, event, field] of [['day', 'daily', 'dailySent'], ['week', 'weekly', 'weeklySent'], ['month', 'monthly', 'monthlySent']] as const) {
-    if (!channel.events.includes(event)) continue;
+    const text = channel.events.includes(event);
+    const excel = channel.events.includes(`${event}Xlsx`);
+    if (!text && !excel) continue;
     const period = lastPeriod(kind, Date.now(), channel.reportHour);
     if (!period.due || channel[field] === period.key) continue;
-    const { text } = await buildReport(channel, kind);
-    if (text) await send(token, channel.chatId, text);
+    if (text) {
+      const report = await buildReport(channel, kind);
+      if (report.text) await send(token, channel.chatId, report.text);
+    }
+    if (excel) await sendReportFile(channel, token, kind);
     await prisma.signalChannel.update({ where: { id: channel.id }, data: { [field]: period.key } });
   }
 }

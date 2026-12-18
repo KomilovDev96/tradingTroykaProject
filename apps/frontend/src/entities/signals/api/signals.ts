@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getJson, sendJson } from '../../../shared/api/httpClient';
 
 export type ChannelLanguage = 'uz' | 'ru';
-export type ChannelEvent = 'target' | 'stop' | 'close' | 'daily' | 'weekly' | 'monthly';
+export type ChannelEvent = 'target' | 'stop' | 'close' | 'daily' | 'weekly' | 'monthly' | 'dailyXlsx' | 'weeklyXlsx' | 'monthlyXlsx';
 export type MessageField = 'chart' | 'explain' | 'stop' | 'targets' | 'time' | 'disclaimer';
-export type SendKind = 'sample' | 'test' | 'day' | 'week' | 'month';
+export type SendKind = 'sample' | 'test' | 'day' | 'week' | 'month' | 'dayXlsx' | 'weekXlsx' | 'monthXlsx';
 
 export interface SignalChannel {
   id: string;

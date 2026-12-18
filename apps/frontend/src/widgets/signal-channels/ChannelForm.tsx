@@ -4,8 +4,8 @@ import { strategyNameKey } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { errorText } from './errorText';
 import { MessagePreview } from './MessagePreview';
+import { EventsControl } from './ReportsGrid';
 
-const EVENTS: ChannelEvent[] = ['target', 'stop', 'close', 'daily', 'weekly', 'monthly'];
 const DEFAULT_EVENTS: ChannelEvent[] = ['target', 'close', 'daily', 'weekly', 'monthly'];
 const FIELDS: MessageField[] = ['chart', 'explain', 'stop', 'targets', 'time', 'disclaimer'];
 
@@ -101,8 +101,8 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
         <Form.Item name="symbols" label={t('signals.pairs')} extra={t('signals.pairsHint')} rules={[{ required: true, type: 'array', min: 1, message: t('signals.required') }]}>
           <Select mode="multiple" options={(state.instruments).map((i) => ({ value: i.id, label: i.name }))} />
         </Form.Item>
-        <Form.Item name="events" label={t('signals.events')} extra={t('signals.eventsHint')}>
-          <Checkbox.Group className="signal-checks" options={EVENTS.map((id) => ({ value: id, label: t(`signals.event.${id}` as const) }))} />
+        <Form.Item name="events" label={t('signals.events')}>
+          <EventsControl />
         </Form.Item>
         <Button size="small" style={{ marginBottom: 16 }} onClick={() => form.setFieldsValue({ events: DEFAULT_EVENTS, reportHour: 6 })}>
           {t('signals.reportsDefault')}

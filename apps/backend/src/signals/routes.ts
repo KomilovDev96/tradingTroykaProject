@@ -7,7 +7,7 @@ import { callBot, listSeenChats, saveSignalToken, sendPhoto, signalToken } from 
 import { syncChannelSwitches } from './channelAccount';
 import { chatRef } from './chatRef';
 import { parsePost } from './postInput';
-import { buildReport } from './publisher';
+import { buildReport, sendReportFile } from './publisher';
 import { signalChart } from './signalChart';
 import { sendPost } from './slideshow';
 import { MESSAGE_FIELDS, type Language } from './messages';
@@ -18,7 +18,7 @@ const route = (handler: Handler) => (req: Request, res: Response, next: NextFunc
   handler(req, res).catch(next);
 };
 
-const EVENTS = ['stop', 'target', 'close', 'daily', 'weekly', 'monthly'];
+const EVENTS = ['stop', 'target', 'close', 'daily', 'weekly', 'monthly', 'dailyXlsx', 'weeklyXlsx', 'monthlyXlsx'];
 const only = (value: unknown, allowed: readonly string[]) => (Array.isArray(value) ? [...new Set(value.filter((x): x is string => allowed.includes(x as string)))] : null);
 
 /** The fields present in the body, cleaned; null = something is not acceptable. */
@@ -177,7 +177,7 @@ export function createSignalRouter(): Router {
     const channel = await prisma.signalChannel.findUnique({ where: { id: String(req.params.id) } });
     if (!channel) return void res.status(404).json({ error: 'NOT_FOUND' });
     const kind = req.body?.kind;
-    if (kind !== 'sample' && kind !== 'test' && kind !== 'day' && kind !== 'week' && kind !== 'month') return void res.status(400).json({ error: 'INVALID_REQUEST' });
+    if (kind !== 'sample' && kind !== 'test' && kind !== 'day' && kind !== 'week' && kind !== 'month' && kind !== 'dayXlsx' && kind !== 'weekXlsx' && kind !== 'monthXlsx') return void res.status(400).json({ error: 'INVALID_REQUEST' });
     const { token } = await signalToken();
     if (!token) return void fail(res, new Error('Токен бота не задан'));
     if (kind === 'sample') {
@@ -189,10 +189,18 @@ export function createSignalRouter(): Router {
       }
       return void res.json({ ok: true });
     }
+    if (kind === 'dayXlsx' || kind === 'weekXlsx' || kind === 'monthXlsx') {
+      try {
+        if (!(await sendReportFile(channel, token, kind.slice(0, -4) as 'day' | 'week' | 'month'))) return void res.status(409).json({ error: 'NOTHING_TO_REPORT' });
+      } catch (err) {
+        return void fail(res, err);
+      }
+      return void res.json({ ok: true });
+    }
     const text =
       kind === 'test'
         ? channel.language === 'ru' ? '✅ Проверка связи: сюда будут приходить сигналы VantoraFX.' : '✅ Aloqa tekşiruvi: bu yerga VantoraFX signallari keladi.'
-        : (await buildReport(channel, kind)).text;
+        : (await buildReport(channel, kind as 'day' | 'week' | 'month')).text;
     if (!text) return void res.status(409).json({ error: 'NOTHING_TO_REPORT' });
     try {
       // The test also shows that pictures get through: the market right now, without any signal on it.

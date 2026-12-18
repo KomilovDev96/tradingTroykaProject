@@ -43,6 +43,14 @@ export function sendPhoto<T>(token: string, fields: Record<string, unknown>, png
   return logged('sendPhoto', fields, request<T>(token, 'sendPhoto', { body: form }));
 }
 
+/** A file (the Excel report) with a short caption. */
+export function sendDocument<T>(token: string, fields: Record<string, unknown>, file: Buffer, filename: string): Promise<T> {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) form.set(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
+  form.set('document', new Blob([new Uint8Array(file)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), filename);
+  return request<T>(token, 'sendDocument', { body: form });
+}
+
 async function request<T>(token: string, method: string, init: RequestInit): Promise<T> {
   let res: Response;
   try {

@@ -1,10 +1,16 @@
 import { useState } from 'react';
-import { Alert, App, Button, Card, Checkbox, Empty, Input, Popconfirm, Select, Space, Spin, Switch, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Empty, Input, Popconfirm, Select, Space, Spin, Switch, Tag, Typography } from 'antd';
 import { useDeleteChannel, useSaveSignalToken, useSendToChannel, useSignalsQuery, useUpdateChannel, type SendKind, type SignalChannel } from '../../entities/signals/api/signals';
 import { strategyNameKey } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { ChannelForm } from './ChannelForm';
+import { REPORT_EVENTS, ReportsGrid } from './ReportsGrid';
 import { errorText } from './errorText';
+
+const SEND_LABEL = {
+  sample: 'signals.send.sample', test: 'signals.send.test', day: 'signals.send.day', week: 'signals.send.week', month: 'signals.send.month',
+  dayXlsx: 'signals.sendXlsxDay', weekXlsx: 'signals.sendXlsxWeek', monthXlsx: 'signals.sendXlsxMonth',
+} as const;
 
 /** Super admin: the bot that posts signals and reports (`part` = 'bot'), or the channels and groups it posts to. */
 export function SignalChannelsCard({ part }: { part: 'bot' | 'channels' }) {
@@ -17,7 +23,7 @@ export function SignalChannelsCard({ part }: { part: 'bot' | 'channels' }) {
   const saveToken = useSaveSignalToken();
   const [editing, setEditing] = useState<SignalChannel | 'new' | null>(null);
   const [token, setToken] = useState('');
-  const [reports, setReports] = useState<string[]>(['daily', 'weekly', 'monthly']);
+  const [reports, setReports] = useState<SignalChannel['events']>(['daily', 'weekly', 'monthly']);
   const [reportHour, setReportHour] = useState(6);
 
   const run = async (p: Promise<unknown>, done?: string) => {
@@ -39,7 +45,7 @@ export function SignalChannelsCard({ part }: { part: 'bot' | 'channels' }) {
     const ok = await run(
       Promise.all(
         list.map((c) =>
-          update.mutateAsync({ id: c.id, reportHour, events: [...c.events.filter((e) => !['daily', 'weekly', 'monthly'].includes(e)), ...reports] as SignalChannel['events'] }),
+          update.mutateAsync({ id: c.id, reportHour, events: [...c.events.filter((e) => !REPORT_EVENTS.includes(e)), ...reports] }),
         ),
       ),
       t('signals.reportsAllDone', { n: list.length }),
@@ -52,7 +58,7 @@ export function SignalChannelsCard({ part }: { part: 'bot' | 'channels' }) {
       loading={send.isPending && send.variables?.id === c.id && send.variables.kind === kind}
       onClick={() => void run(send.mutateAsync({ id: c.id, kind }), t('signals.sent'))}
     >
-      {t(`signals.send.${kind}` as const)}
+      {t(SEND_LABEL[kind])}
     </Button>
   );
 
@@ -93,13 +99,9 @@ export function SignalChannelsCard({ part }: { part: 'bot' | 'channels' }) {
 
       {part === 'bot' && (
       <Card title={t('signals.reportsAllTitle')}>
-        <Typography.Paragraph type="secondary">{t('signals.reportsAllHint')}</Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{t('signals.reportsAllHint')} {t('signals.reportsAllHint2')}</Typography.Paragraph>
         <Space wrap size="large" align="center">
-          <Checkbox.Group
-            value={reports}
-            onChange={(v) => setReports(v as string[])}
-            options={(['daily', 'weekly', 'monthly'] as const).map((id) => ({ value: id, label: t(`signals.event.${id}` as const) }))}
-          />
+          <ReportsGrid value={reports} onChange={setReports} />
           <Select style={{ width: 110 }} value={reportHour} onChange={setReportHour} options={Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: `${String(hour).padStart(2, '0')}:00` }))} />
           <Popconfirm title={t('signals.reportsAllConfirm')} okText={t('signals.reportsAllApply')} cancelText={t('signals.cancel')} onConfirm={() => void applyReports()}>
             <Button type="primary" loading={update.isPending}>
@@ -155,6 +157,9 @@ export function SignalChannelsCard({ part }: { part: 'bot' | 'channels' }) {
                   {sendButton(c, 'day')}
                   {sendButton(c, 'week')}
                   {sendButton(c, 'month')}
+                  {sendButton(c, 'dayXlsx')}
+                  {sendButton(c, 'weekXlsx')}
+                  {sendButton(c, 'monthXlsx')}
                   <Button size="small" onClick={() => setEditing(c)}>
                     {t('signals.edit')}
                   </Button>
