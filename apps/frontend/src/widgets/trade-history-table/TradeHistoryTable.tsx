@@ -1,6 +1,6 @@
 import { TradeDetail } from '../trade-detail/TradeDetail';
 import { useState } from 'react';
-import { Button, Card, DatePicker, Empty, Grid, Select, Space, Table } from 'antd';
+import { Button, Card, DatePicker, Empty, Grid, Select, Table } from 'antd';
 import { useTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO, TradeFilters } from '../../entities/trade/model/types';
 import { AI, AI_LONG, FIBO_QM, LONG_TERM, SCALPING, SR_ZONE, TREND_FIBO, KUNLIK_BIAS, SNR_KVAZIMODO, BIAS_SNR, MONTH_MID, BANK_SWEEP, TR_FIBO, ZONA_TROYKA, HOURLY_TROIKA, ZONA_SHAM } from '../../entities/strategy/model/types';
