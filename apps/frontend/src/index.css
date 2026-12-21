@@ -318,7 +318,9 @@ h1.ant-typography, h2.ant-typography, h3.ant-typography, h4.ant-typography,
 }
 
 /* ---- the clients' menu across the top ---- */
-.topbar { display: flex; align-items: center; gap: 16px; padding-inline: 20px !important; }
+.topbar { display: flex; align-items: center; gap: 16px; padding-inline: max(20px, calc((100% - var(--container)) / 2 + 24px)) !important; }
+.site-container { width: 100%; max-width: var(--container); margin-inline: auto; }
+:root { --container: 1280px; }
 .topbar__menu { flex: 1; min-width: 0; background: transparent !important; border-bottom: none !important; }
 .topbar__account { color: var(--sider-text) !important; }
 .topbar__account span:not(.anticon) { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

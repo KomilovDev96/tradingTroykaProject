@@ -106,7 +106,7 @@ function SiteLayout() {
             </Button>
           </Dropdown>
         </AntLayout.Header>
-        <AntLayout.Content>
+        <AntLayout.Content className="site-container">
           <Outlet />
         </AntLayout.Content>
       </AntLayout>
