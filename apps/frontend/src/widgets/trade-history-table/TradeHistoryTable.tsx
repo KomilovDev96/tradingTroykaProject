@@ -23,7 +23,9 @@ export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProp
   const t = useT();
   const columns = useTradeHistoryColumns();
   const isSuperAdmin = useMeQuery().data?.role === 'SUPERADMIN';
-  const isPhone = !Grid.useBreakpoint().sm;
+  const screens = Grid.useBreakpoint();
+  // Clients see cards instead of a sideways-scrolling table up to tablet width.
+  const isPhone = isSuperAdmin ? !screens.sm : !screens.lg;
 
   const { data: trades = [], isLoading } = useTradesQuery(filters);
 
@@ -36,7 +38,7 @@ export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProp
         </Button>
       }
     >
-      {!fixedFilters && <Space wrap style={{ marginBottom: 16 }}>
+      {!fixedFilters && <div className="trade-filters">
         <DatePicker.RangePicker
           placeholder={[t('trades.dateFrom'), t('trades.dateTo')]}
           onChange={(range) =>
@@ -50,7 +52,6 @@ export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProp
         <Select
           allowClear
           placeholder={t('trades.colStrategy')}
-          style={{ width: 200 }}
           options={[
             { value: SCALPING, label: t('strategyName.scalping') },
             { value: LONG_TERM, label: t('strategyName.longTerm') },
@@ -77,7 +78,6 @@ export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProp
         <Select
           allowClear
           placeholder={t('trades.colDirection')}
-          style={{ width: 140 }}
           options={[
             { value: 'BUY', label: 'BUY' },
             { value: 'SELL', label: 'SELL' },
@@ -87,7 +87,6 @@ export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProp
         <Select
           allowClear
           placeholder={t('trades.colResult')}
-          style={{ width: 180 }}
           options={[
             { value: 'PROFIT', label: t('result.PROFIT') },
             { value: 'STOP_LOSS', label: t('result.STOP_LOSS') },
@@ -98,7 +97,6 @@ export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProp
         <Select
           allowClear
           placeholder={t('trades.colStatus')}
-          style={{ width: 160 }}
           options={[
             { value: 'OPEN', label: t('status.OPEN') },
             { value: 'CLOSED', label: t('status.CLOSED') },
@@ -106,7 +104,7 @@ export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProp
           ]}
           onChange={(v) => setFilters((f) => ({ ...f, status: v }))}
         />
-      </Space>}
+      </div>}
 
       <Table<TradeDTO>
         className="table-stack"

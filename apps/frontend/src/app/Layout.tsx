@@ -145,7 +145,7 @@ function SiteLayout() {
         {menu}
         {account}
       </Drawer>
-      <AntLayout.Content>
+      <AntLayout.Content className={isSuper ? undefined : 'site-container'}>
         <Outlet />
       </AntLayout.Content>
     </AntLayout>

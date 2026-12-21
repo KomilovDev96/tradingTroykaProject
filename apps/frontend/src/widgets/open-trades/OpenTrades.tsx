@@ -7,6 +7,7 @@ import { AI_LONG, isFiboQm, LONG_TERM, strategyNameKey, type StrategyId } from '
 import { useMarketStore } from '../../entities/market/model/store';
 import { ClosePositionButton } from '../../features/close-position/ui/ClosePositionButton';
 import { useT } from '../../shared/i18n';
+import { useMeQuery } from '../../entities/session/api/session';
 import { instrumentName, pointsText, priceText } from '../../shared/lib/instrument';
 import { stackColumns } from '../../shared/lib/stackColumns';
 import { TradeDetail } from '../trade-detail/TradeDetail';
@@ -28,7 +29,9 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
   const [now, setNow] = useState(() => Date.now());
   const t = useT();
   const [opened, setOpened] = useState<TradeDTO | null>(null);
-  const isPhone = !Grid.useBreakpoint().sm;
+  const screens = Grid.useBreakpoint();
+  // Clients see cards instead of a sideways-scrolling table up to tablet width.
+  const isPhone = useMeQuery().data?.role === 'SUPERADMIN' ? !screens.sm : !screens.lg;
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
