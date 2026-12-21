@@ -1,0 +1,29 @@
+.pnl-cal__nav { display: flex; align-items: center; gap: 6px; }
+.pnl-cal__nav .ant-picker { width: 110px; }
+.pnl-cal__total { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.pnl-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.pnl-cal__head { text-align: center; font-size: 12px; font-weight: 600; color: var(--label); }
+.pnl-cal__day { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; min-height: 74px; padding: 6px 2px; border-radius: 10px; border: 1px solid var(--subtle-border-2); background: transparent; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.pnl-cal__day:disabled { cursor: default; opacity: 0.55; }
+.pnl-cal__day--red { background: color-mix(in srgb, var(--neg) 24%, transparent); border-color: var(--neg); }
+.pnl-cal__day--green { background: color-mix(in srgb, var(--pos) 18%, transparent); border-color: color-mix(in srgb, var(--pos) 60%, transparent); }
+.pnl-cal__day--even { border-color: var(--subtle-border); }
+.pnl-cal__day.is-picked { outline: 2px solid var(--blue); outline-offset: 1px; }
+.pnl-cal__date { align-self: flex-start; padding-inline-start: 6px; font-size: 12px; color: var(--label); }
+.pnl-cal__net { font-size: 16px; font-variant-numeric: tabular-nums; }
+.pnl-cal__day--red .pnl-cal__net, .pnl-cal__minus { color: var(--neg); }
+.pnl-cal__day--green .pnl-cal__net, .pnl-cal__plus { color: var(--pos); }
+.pnl-cal__parts { font-size: 11.5px; white-space: nowrap; }
+.pnl-cal__parts i { font-style: normal; }
+.pnl-cal__hint { margin-top: 12px; font-size: 13px; color: var(--label); }
+.pnl-cal__detail { margin-top: 14px; }
+.pnl-cal__detail ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.pnl-cal__detail li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--subtle-border-2); }
+.pnl-cal__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .pnl-cal { gap: 3px; }
+  .pnl-cal__day { min-height: 54px; border-radius: 7px; }
+  .pnl-cal__date { padding-inline-start: 3px; font-size: 11px; }
+  .pnl-cal__net { font-size: 12px; }
+  .pnl-cal__parts { display: none; }
+}

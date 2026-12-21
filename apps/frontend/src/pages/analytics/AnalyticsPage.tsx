@@ -15,6 +15,7 @@ import { KpiRow } from '../../widgets/stats-cards/KpiRow';
 import { SummaryStatCards } from '../../widgets/stats-cards/SummaryStatCards';
 import { ByDirectionStatsCard, DayOfWeekTable, StopLossStatsCard } from '../../widgets/stats-cards/BreakdownStats';
 import { PnlChart, type PnlSeries } from '../../widgets/pnl-chart/PnlChart';
+import { PnlCalendar } from '../../widgets/pnl-calendar/PnlCalendar';
 import { PairSwitch } from '../../widgets/pair-switch/PairSwitch';
 import { TradeFeed } from '../../widgets/trade-feed/TradeFeed';
 import { AnalyticsFilterBar } from '../../widgets/analytics-filters/AnalyticsFilterBar';
@@ -59,6 +60,7 @@ export function AnalyticsPage() {
 
       <div className={`af-content${busy ? ' af-content--busy' : ''}`} aria-busy={busy}>
         <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+          {isSuperAdmin && <PnlCalendar symbol={symbol} strategies={apiStrategies} timezone={timezone} />}
           {empty ? (
             <Card className="af-empty">
               <Empty
