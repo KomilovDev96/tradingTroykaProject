@@ -48,7 +48,9 @@ import { AttemptLimiter } from './auth/rateLimit';
 import { CHART_TIMEFRAMES, chartCandles } from './marketdata/candleCache';
 import { authenticate, clearSessionCookie, readCookie, requireAuth, SESSION_COOKIE, setSessionCookie } from './auth/session';
 import { TERMS_VERSION } from './terms';
-import { handleBotUpdate, webhookSecret } from './notify/miniAppBot';
+import { botUsername, handleBotUpdate, webhookSecret } from './notify/miniAppBot';
+import { startBotLogin, takeBotLogin } from './access/botLogin';
+import { forgetMembership, gateStatus, landingChannel, mayUseApp, requireSubscription } from './access/gate';
 import { miniAppActive } from './notify/miniAppSwitch';
 import { findPicture, PICTURE_PATH } from './signals/slideshow';
 import { closingForChannels } from './signals/mirrorClose';
@@ -240,6 +242,56 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     res.json({ account });
   }));
 
+  const botLoginLimiter = new AttemptLimiter(30, 15 * 60 * 1000);
+
+  /** Sign-in through the bot, step 1: a one-time request. For a signed-in account it connects Telegram instead. */
+  app.post('/api/auth/bot/start', route(async (req, res) => {
+    if (botLoginLimiter.isBlocked(req.ip ?? '')) return void res.status(429).json({ error: 'TOO_MANY_ATTEMPTS' });
+    const username = await botUsername();
+    if (!username) return void res.status(503).json({ error: 'TELEGRAM_DISABLED' });
+    botLoginLimiter.recordFailure(req.ip ?? ''); // counts every request
+    const me = await authenticate(req);
+    const login = startBotLogin(me?.id ?? null);
+    if (!login) return void res.status(429).json({ error: 'TOO_MANY_ATTEMPTS' });
+    res.json({ url: `https://t.me/${username}?start=login_${login.code}`, pollToken: login.pollToken, digits: login.digits });
+  }));
+
+  /** Step 2: the browser asks until the person has pressed «confirm» in the bot. */
+  app.post('/api/auth/bot/poll', route(async (req, res) => {
+    const found = takeBotLogin(typeof req.body?.pollToken === 'string' ? req.body.pollToken : '');
+    if (typeof found === 'string') return void res.json({ status: found });
+    const person = found.person!;
+    if (found.accountId) {
+      // Connecting: only the very account that asked, still signed in.
+      const me = await authenticate(req);
+      if (!me || me.id !== found.accountId) return void res.json({ status: 'expired' });
+      const taken = await findAccountByTelegramId(person.telegramId);
+      if ((taken && taken.id !== me.id) || (!taken && (await linkTelegram(me.id, person.telegramId, person.username)) === 'TELEGRAM_TAKEN')) {
+        return void res.json({ status: 'taken' });
+      }
+      forgetMembership(person.telegramId);
+      return void res.json({ status: 'ok', account: me });
+    }
+    const account = (await findAccountByTelegramId(person.telegramId)) ?? (await createTelegramAccount({ telegramId: person.telegramId, telegramUsername: person.username, name: person.name }));
+    const session = await createSession(account.id);
+    await touchLastLogin(account.id);
+    setSessionCookie(res, session.token, session.expiresAt);
+    res.json({ status: 'ok', account });
+  }));
+
+  /** What a client still has to do before the app opens. `POST` asks Telegram anew («I have subscribed»). */
+  app.get('/api/auth/gate', requireAuth, route(async (_req, res) => {
+    res.json(await gateStatus(accountOf(res)));
+  }));
+  app.post('/api/auth/gate/check', requireAuth, route(async (_req, res) => {
+    res.json(await gateStatus(accountOf(res), true));
+  }));
+
+  /** For the front page: the channel to subscribe to and whether it is required. Open to everyone. */
+  app.get('/api/auth/landing', route(async (_req, res) => {
+    res.json(await landingChannel());
+  }));
+
   /** The pictures of a slideshow post, for Telegram to fetch. Open: the name is random and lives a few minutes. */
   app.get(`${PICTURE_PATH}/:name`, (req, res) => {
     const png = findPicture(String(req.params.name));
@@ -312,6 +364,7 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
 
   // Everything below needs a signed-in account.
   app.use('/api', requireAuth);
+  app.use('/api', requireSubscription);
   app.use('/api/admin', createAdminRouter());
 
   const accountOf = (res: Response) => res.locals.account as AccountDTO;
@@ -954,7 +1007,7 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     // Live market data is for signed-in accounts only: the browser sends the session cookie on the upgrade.
     verifyClient: (info, done) => {
       authenticate(info.req)
-        .then((account) => done(account !== null, 401, 'Unauthorized'))
+        .then(async (account) => done(account !== null && (await mayUseApp(account)), 401, 'Unauthorized'))
         .catch(() => done(false, 500, 'Internal server error'));
     },
   });

@@ -2,6 +2,8 @@ import { Spin } from 'antd';
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { homePathFor, useMeQuery } from '../entities/session/api/session';
+import { LandingPage } from '../pages/landing/LandingPage';
+import { isMiniApp } from '../shared/telegram/miniApp';
 
 /**
  * - default: any signed-in account
@@ -23,6 +25,8 @@ export function RequireAuth({ children, guestOnly = false, superAdmin = false, c
 
   const account = me.data ?? null;
   if (guestOnly) return account ? <Navigate to={homePathFor(account)} replace /> : <>{children}</>;
+  // A visitor at the front door is shown what this is; anywhere deeper asks to sign in.
+  if (!account && location.pathname === '/' && !isMiniApp()) return <LandingPage />;
   if (!account) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   if (superAdmin && account.role !== 'SUPERADMIN') return <Navigate to="/" replace />;
   if (cheatSheet && account.role !== 'SUPERADMIN' && !account.cheatSheet) return <Navigate to="/" replace />;

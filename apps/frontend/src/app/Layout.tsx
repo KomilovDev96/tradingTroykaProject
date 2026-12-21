@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Layout as AntLayout, Button, Drawer, Grid, Menu, Typography } from 'antd';
+import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
+import { Layout as AntLayout, Button, Drawer, Dropdown, Grid, Menu, Typography } from 'antd';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLogout, useMeQuery } from '../entities/session/api/session';
 import { useMarketSocket } from '../features/market-data/model/useMarketSocket';
@@ -8,6 +9,7 @@ import { useT } from '../shared/i18n';
 import { isMiniApp } from '../shared/telegram/miniApp';
 import { MiniLayout } from './MiniLayout';
 import { ConsentGate } from './ConsentGate';
+import { SubscriptionGate } from './SubscriptionGate';
 import { ADMIN_SECTIONS, adminTitle } from '../pages/admin/sections';
 import { useValidPair } from '../widgets/pair-switch/PairSwitch';
 
@@ -15,7 +17,11 @@ const SIDEBAR_WIDTH = 230;
 
 /** Inside Telegram the app is a Mini App with its own shell; everywhere else it is the site. */
 export function Layout() {
-  return <ConsentGate>{isMiniApp() ? <MiniLayout /> : <SiteLayout />}</ConsentGate>;
+  return (
+    <ConsentGate>
+      <SubscriptionGate>{isMiniApp() ? <MiniLayout /> : <SiteLayout />}</SubscriptionGate>
+    </ConsentGate>
+  );
 }
 
 function SiteLayout() {
@@ -58,7 +64,7 @@ function SiteLayout() {
     logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) });
   };
 
-  // The sidebar is permanent on wide screens; the burger exists only on small ones.
+  // On wide screens clients have the menu across the top, the super admin (many more sections) a sidebar; the burger exists only on small ones.
   const wide = Boolean(screens.lg);
   const isPhone = !screens.sm;
 
@@ -84,6 +90,26 @@ function SiteLayout() {
   );
 
   const menu = <Menu theme="dark" mode="inline" selectedKeys={[selected]} items={navItems} onClick={() => setMenuOpen(false)} style={{ borderInlineEnd: 'none', flex: 1, overflowY: 'auto' }} />;
+
+  if (wide && !isSuper) {
+    return (
+      <AntLayout style={{ minHeight: '100vh' }}>
+        <AntLayout.Header className="topbar">
+          {logo}
+          <Menu theme="dark" mode="horizontal" selectedKeys={[selected]} items={mainItems} className="topbar__menu" />
+          <LanguageSelect />
+          <Dropdown trigger={['click']} menu={{ items: [{ key: 'logout', icon: <LogoutOutlined />, label: t('auth.logout'), onClick: handleLogout }] }}>
+            <Button type="text" icon={<UserOutlined />} loading={logout.isPending} className="topbar__account">
+              <span>{me.data?.name}</span>
+            </Button>
+          </Dropdown>
+        </AntLayout.Header>
+        <AntLayout.Content>
+          <Outlet />
+        </AntLayout.Content>
+      </AntLayout>
+    );
+  }
 
   if (wide) {
     return (

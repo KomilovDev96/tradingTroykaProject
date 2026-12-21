@@ -1,4 +1,4 @@
-import { Alert, Button, Form, Input, Typography } from 'antd';
+import { Alert, Button, Divider, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { homePathFor, useForgotPassword, useLogin } from '../../entities/session/api/session';
@@ -6,6 +6,7 @@ import { ApiError } from '../../shared/api/httpClient';
 import { SUPPORT_TELEGRAM_URL } from '../../shared/config/support';
 import { translateError, useT } from '../../shared/i18n';
 import { AuthCard } from '../../widgets/auth-card/AuthCard';
+import { TelegramLogin } from '../../widgets/auth-card/TelegramLogin';
 
 function ForgotPassword() {
   const t = useT();
@@ -59,6 +60,8 @@ export function LoginPage() {
 
   return (
     <AuthCard title={t('auth.loginTitle')}>
+      <TelegramLogin />
+      <Divider plain>{t('tglogin.or')}</Divider>
       <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
         <Form.Item name="login" label={t('auth.login')} rules={[{ required: true, message: t('auth.loginRequired') }]}>
           <Input autoComplete="username" autoCapitalize="none" />

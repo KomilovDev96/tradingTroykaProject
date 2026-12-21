@@ -312,9 +312,15 @@ h1.ant-typography, h2.ant-typography, h3.ant-typography, h4.ant-typography,
   border-radius: 10px;
   transition: background-color 0.2s ease, color 0.2s ease, padding 0.2s ease;
 }
-.ant-menu-dark .ant-menu-item:hover {
+.ant-menu-dark.ant-menu-inline .ant-menu-item:hover {
   padding-inline-start: 28px;
 }
+
+/* ---- the clients' menu across the top ---- */
+.topbar { display: flex; align-items: center; gap: 16px; padding-inline: 20px !important; }
+.topbar__menu { flex: 1; min-width: 0; background: transparent !important; border-bottom: none !important; }
+.topbar__account { color: var(--sider-text) !important; }
+.topbar__account span:not(.anticon) { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Theme switch: clear selected state. */
 .ant-segmented .ant-segmented-item-selected {
@@ -2252,3 +2258,36 @@ html, body {
 .tg-bubble img { display: block; width: 100%; }
 .tg-bubble p { margin: 0; padding: 10px 12px; white-space: pre-wrap; font-size: 14px; line-height: 1.45; }
 .tg-empty { display: grid; place-items: center; min-height: 130px; color: var(--label); font-size: 13px; text-align: center; }
+
+/* ---- access by subscription and sign-in through the bot ---- */
+.gate__step { margin-bottom: 16px; }
+.gate__step h2 { font-size: 15px; margin: 0 0 8px; }
+.tglogin { text-align: center; }
+.tglogin p { margin: 0 0 8px; }
+.tglogin__digits { font-size: 34px; font-weight: 800; letter-spacing: 0.3em; color: var(--accent); margin: 4px 0 12px; }
+.tglogin__wait { margin-top: 8px !important; opacity: 0.6; font-size: 13px; }
+
+/* ---- the front page for visitors ---- */
+.landing { min-height: 100vh; max-width: 1120px; margin: 0 auto; padding: 0 20px 32px; display: flex; flex-direction: column; gap: 56px; }
+.landing h2 { font-size: 26px; margin: 0 0 18px; text-align: center; }
+.landing__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 0 0; }
+.landing__barend { display: inline-flex; align-items: center; gap: 10px; }
+.landing__hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: center; }
+.landing__hero h1 { font-size: 40px; line-height: 1.15; margin: 0 0 14px; }
+.landing__hero p { font-size: 17px; opacity: 0.75; margin: 0 0 22px; }
+.landing__art { position: relative; height: 420px; border-radius: 24px; overflow: hidden; border: 1px solid var(--border-strong); }
+.landing__art .auth-art { display: block; height: 100%; min-height: 0; }
+.landing__art .auth-art__copy { display: none; }
+.landing__actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.landing section > .landing__actions { justify-content: center; margin-top: 22px; }
+.landing__cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.landing__cards li { padding: 20px; border-radius: 16px; background: var(--card); border: 1px solid var(--border-strong); }
+.landing__cards h3 { margin: 12px 0 6px; font-size: 16px; }
+.landing__cards p { margin: 0; opacity: 0.72; }
+.landing__cards--steps p { margin-top: 12px; }
+.landing__icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; font-weight: 800; color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+.landing__list { list-style: none; margin: 0 auto; padding: 0; max-width: 640px; display: flex; flex-direction: column; gap: 8px; }
+.landing__list li { padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); }
+.landing__list li::before { content: '✓'; color: var(--accent); font-weight: 800; margin-right: 10px; }
+.landing__foot { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; text-align: center; font-size: 13px; opacity: 0.65; border-top: 1px solid var(--border); padding-top: 18px; }
+@media (max-width: 820px) { .landing__hero { grid-template-columns: 1fr; } .landing__hero h1 { font-size: 30px; } .landing__art { height: 260px; } .landing { gap: 40px; } }

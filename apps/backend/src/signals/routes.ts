@@ -5,6 +5,7 @@ import { STRATEGY_IDS } from '../db/strategyActivationRepository';
 import { INSTRUMENTS } from '../instruments/catalog';
 import { callBot, listSeenChats, saveSignalToken, sendPhoto, signalToken } from './bot';
 import { syncChannelSwitches } from './channelAccount';
+import { channelLink } from './channelLink';
 import { chatRef } from './chatRef';
 import { parsePost } from './postInput';
 import { buildReport, sendReportFile } from './publisher';
@@ -158,29 +159,16 @@ export function createSignalRouter(): Router {
     res.json({ ok: true });
   }));
 
-  /**
-   * The link to join: the public @name, else the chat's own invite link, else a new one the bot makes (it needs the
-   * right to invite). Kept on the channel, so asking again does not pile up links in Telegram.
-   */
   router.post('/channels/:id/link', route(async (req, res) => {
     const channel = await prisma.signalChannel.findUnique({ where: { id: String(req.params.id) } });
     if (!channel) return void res.status(404).json({ error: 'NOT_FOUND' });
     const { token } = await signalToken();
     if (!token) return void fail(res, new Error('Токен бота не задан'));
-    let link: string;
     try {
-      const chat = await callBot<{ username?: string; invite_link?: string }>(token, 'getChat', { chat_id: channel.chatId });
-      link = chat.username
-        ? `https://t.me/${chat.username}`
-        : chat.invite_link ?? (await callBot<{ invite_link: string }>(token, 'createChatInviteLink', { chat_id: channel.chatId, name: 'VantoraFX' })).invite_link;
+      res.json({ link: await channelLink(token, channel) });
     } catch (err) {
-      if (err instanceof Error && /not enough rights/i.test(err.message)) {
-        return void fail(res, new Error('Дайте боту в канале право «Добавление участников» (пригласительные ссылки)'));
-      }
       return void fail(res, err);
     }
-    await prisma.signalChannel.update({ where: { id: channel.id }, data: { inviteLink: link } });
-    res.json({ link });
   }));
 
   /** What the entry post would look like with these settings. Nothing is sent. */

@@ -13,6 +13,8 @@ import {
 } from '../db/accountRepository';
 import { countOpenTradesByAccount, getAllClosedTrades, listTrades, type TradeDTO } from '../db/tradeRepository';
 import { env } from '../env';
+import { gateConfig, saveGate } from '../access/gate';
+import { prisma } from '../db/prisma';
 import { miniAppActive, setMiniAppActive } from '../notify/miniAppSwitch';
 import { createSignalRouter } from '../signals/routes';
 import { computeByDirection, computeSummary } from '../stats/computeStats';
@@ -47,6 +49,26 @@ export function createAdminRouter(): Router {
   const router = Router();
   router.use(requireSuperAdmin);
   router.use('/signals', createSignalRouter());
+
+  /** «Access by subscription»: the switch, the channel and what can be chosen. */
+  router.get('/gate', route(async (_req, res) => {
+    res.json({
+      ...(await gateConfig()),
+      botConfigured: env.telegramBotToken !== null,
+      channels: await prisma.signalChannel.findMany({ select: { id: true, title: true, inviteLink: true }, orderBy: { createdAt: 'asc' } }),
+    });
+  }));
+
+  router.put('/gate', route(async (req, res) => {
+    const { on, channelId } = req.body ?? {};
+    if (typeof on !== 'boolean' || (channelId !== null && typeof channelId !== 'string')) return void res.status(400).json({ error: 'INVALID_REQUEST' });
+    try {
+      await saveGate({ on, channelId });
+    } catch (err) {
+      return void res.status(400).json({ error: 'TELEGRAM_FAILED', detail: err instanceof Error ? err.message : String(err) });
+    }
+    res.json({ ok: true });
+  }));
 
   /** What the admin card needs to set up the Mini App; never the token itself. */
   router.get('/telegram-miniapp', route(async (_req, res) => {

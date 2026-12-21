@@ -1,10 +1,11 @@
-import { Alert, Button, Checkbox, Form, Input } from 'antd';
+import { Alert, Button, Checkbox, Divider, Form, Input } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
 import { useRegister } from '../../entities/session/api/session';
 import { ApiError } from '../../shared/api/httpClient';
 import { translateError, useT } from '../../shared/i18n';
 import { checkPhoneInput, formatPhone } from '../../shared/lib/phone';
 import { AuthCard } from '../../widgets/auth-card/AuthCard';
+import { TelegramLogin } from '../../widgets/auth-card/TelegramLogin';
 
 /** Same rules as the backend (src/auth/validation.ts), checked here first for instant feedback. */
 const LATIN_NAME = /^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/;
@@ -29,6 +30,8 @@ export function RegisterPage() {
 
   return (
     <AuthCard title={t('auth.registerTitle')}>
+      <TelegramLogin />
+      <Divider plain>{t('tglogin.or')}</Divider>
       <Form layout="vertical" onFinish={onFinish} requiredMark={false} initialValues={{ phone: '+998 ' }}>
         <Form.Item
           name="name"

@@ -1,6 +1,7 @@
 import { Tabs } from 'antd';
 import { useSearchParams } from 'react-router-dom';
 import { useT } from '../../shared/i18n';
+import { SubscriptionGateCard } from '../admin/SubscriptionGateCard';
 import { TelegramMiniAppCard } from '../admin/TelegramMiniAppCard';
 import { HistoryCard } from './HistoryCard';
 import { PostsCard } from './PostsCard';
@@ -20,6 +21,7 @@ export function TelegramSettings() {
         { key: 'history', label: t('history.title'), children: <HistoryCard /> },
         { key: 'bot', label: t('signals.botTitle'), children: <SignalChannelsCard part="bot" /> },
         { key: 'miniapp', label: 'Mini App', children: <TelegramMiniAppCard /> },
+        { key: 'gate', label: t('gateAdmin.tab'), children: <SubscriptionGateCard /> },
       ]}
     />
   );

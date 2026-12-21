@@ -51,7 +51,9 @@ export const ANTD_THEMES: Record<ThemeName, ThemeConfig> = {
         darkItemSelectedBg: 'rgba(40, 230, 165, 0.14)',
         darkItemSelectedColor: '#28E6A5',
         darkItemColor: 'rgba(217, 222, 230, 0.78)',
-        darkItemHoverBg: 'rgba(255, 255, 255, 0.05)',
+        darkItemHoverBg: 'rgba(255, 255, 255, 0.07)',
+        // Without it antd takes colorTextLightSolid, which is dark here (text of the green buttons): invisible.
+        darkItemHoverColor: '#FFFFFF',
       },
       Card: { borderRadiusLG: 20 },
       Button: { colorPrimary: '#28E6A5', colorPrimaryHover: '#5CF2C0', colorPrimaryActive: '#1DBF87', defaultHoverBorderColor: '#28E6A5', defaultHoverColor: '#5CF2C0', primaryShadow: '0 2px 14px rgba(40, 230, 165, 0.25)', fontWeight: 600 },

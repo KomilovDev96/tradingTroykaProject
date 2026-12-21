@@ -4,6 +4,7 @@ import { IndicatorsPage } from '../pages/indicators/IndicatorsPage';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp, ConfigProvider } from 'antd';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { GATE_QUERY_KEY } from '../entities/session/api/gate';
 import { ME_QUERY_KEY } from '../entities/session/api/session';
 import { ApiError } from '../shared/api/httpClient';
 import { ANTD_LOCALES, useLanguageStore } from '../shared/i18n';
@@ -37,6 +38,8 @@ const queryClient: QueryClient = new QueryClient({
     // Session expired or revoked mid-visit: any 401 sends the user back to the login page.
     onError: (err) => {
       if (err instanceof ApiError && err.status === 401) queryClient.setQueryData(ME_QUERY_KEY, null);
+      // The subscription ran out mid-visit: the gate asks again and takes over the screen.
+      if (err instanceof ApiError && err.code === 'SUBSCRIPTION_REQUIRED') void queryClient.invalidateQueries({ queryKey: GATE_QUERY_KEY });
     },
   }),
 });
