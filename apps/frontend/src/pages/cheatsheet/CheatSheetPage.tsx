@@ -7,7 +7,7 @@ import { PatternGuide } from '../strategies/PatternGuide';
 export function CheatSheetPage() {
   const t = useT();
   return (
-    <div className="how">
+    <div className="how how--wide">
       <Typography.Title level={3} style={{ marginTop: 0 }}>
         {t('cs.title')}
       </Typography.Title>

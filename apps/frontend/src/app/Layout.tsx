@@ -6,6 +6,7 @@ import { useLogout, useMeQuery } from '../entities/session/api/session';
 import { useMarketSocket } from '../features/market-data/model/useMarketSocket';
 import { LanguageSelect } from '../features/switch-language/ui/LanguageSelect';
 import { useT } from '../shared/i18n';
+import { useThemeStore } from '../shared/theme';
 import { isMiniApp } from '../shared/telegram/miniApp';
 import { MiniLayout } from './MiniLayout';
 import { ConsentGate } from './ConsentGate';
@@ -36,6 +37,7 @@ function SiteLayout() {
   useValidPair();
 
   const isSuper = me.data?.role === 'SUPERADMIN';
+  const menuTheme = useThemeStore((s) => (s.name === 'light' ? 'light' : 'dark'));
   const item = (path: string, label: string) => ({ key: path, label: <Link to={path}>{label}</Link> });
   const mainItems = [
     item('/', t('nav.home')),
@@ -78,7 +80,7 @@ function SiteLayout() {
   );
 
   const account = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 16, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 16, borderTop: '1px solid var(--border)' }}>
       <Typography.Text style={{ color: 'var(--sider-text)' }} ellipsis>
         {me.data?.name}
       </Typography.Text>
@@ -89,14 +91,14 @@ function SiteLayout() {
     </div>
   );
 
-  const menu = <Menu theme="dark" mode="inline" selectedKeys={[selected]} items={navItems} onClick={() => setMenuOpen(false)} style={{ borderInlineEnd: 'none', flex: 1, overflowY: 'auto' }} />;
+  const menu = <Menu theme={menuTheme} mode="inline" selectedKeys={[selected]} items={navItems} onClick={() => setMenuOpen(false)} style={{ borderInlineEnd: 'none', flex: 1, overflowY: 'auto' }} />;
 
   if (wide && !isSuper) {
     return (
       <AntLayout style={{ minHeight: '100vh' }}>
         <AntLayout.Header className="topbar">
           {logo}
-          <Menu theme="dark" mode="horizontal" selectedKeys={[selected]} items={mainItems} className="topbar__menu" />
+          <Menu theme={menuTheme} mode="horizontal" selectedKeys={[selected]} items={mainItems} className="topbar__menu" />
           <LanguageSelect />
           <Dropdown trigger={['click']} menu={{ items: [{ key: 'logout', icon: <LogoutOutlined />, label: t('auth.logout'), onClick: handleLogout }] }}>
             <Button type="text" icon={<UserOutlined />} loading={logout.isPending} className="topbar__account">
@@ -114,7 +116,7 @@ function SiteLayout() {
   if (wide) {
     return (
       <AntLayout style={{ minHeight: '100vh' }}>
-        <AntLayout.Sider width={SIDEBAR_WIDTH} theme="dark" style={{ borderInlineEnd: '1px solid var(--border)', position: 'fixed', insetBlock: 0, insetInlineStart: 0, height: '100vh', zIndex: 10 }}>
+        <AntLayout.Sider width={SIDEBAR_WIDTH} theme={menuTheme} style={{ borderInlineEnd: '1px solid var(--border)', position: 'fixed', insetBlock: 0, insetInlineStart: 0, height: '100vh', zIndex: 10 }}>
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
             <div style={{ padding: '16px 16px 8px' }}>{logo}</div>
             {menu}

@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { useT, type TranslationKey } from '../../shared/i18n';
 
 /** A candle in BUY geometry: prices as heights in a 150-high picture (smaller y = higher price). */
@@ -46,12 +47,14 @@ function Picture({ guide, side }: { guide: Guide; side: 'BUY' | 'SELL' }) {
     { y: stopY, kind: 'stop', label: 'how.d.stop' },
   ];
   const lastX = x0 + (candles.length - 1) * 34 + 7;
+  const gap = 12 - Math.abs(stopY - entryY);
+  const nudge = (kind: 'entry' | 'stop' | 'tp') => (gap <= 0 || kind === 'tp' ? 0 : ((kind === 'stop') === stopY > entryY ? 1 : -1) * (gap / 2));
   return (
     <svg viewBox="0 0 320 150" role="img" aria-label={t('how.d.aria')} className="how-svg" preserveAspectRatio="xMidYMid meet">
       {levels.map((l) => (
         <g key={l.kind} className={`how-level how-level--${l.kind}`}>
           <line x1={6} x2={226} y1={l.y} y2={l.y} />
-          <text x={232} y={l.y + 3.5}>
+          <text x={232} y={l.y + 3.5 + nudge(l.kind)}>
             {t(l.label)}
           </text>
         </g>
@@ -81,31 +84,31 @@ export function PatternGuide() {
     <section className="how-card">
       <h3 className="how-h">{t('pg.title' as TranslationKey)}</h3>
       <p className="how-lead">{t('pg.lead' as TranslationKey)}</p>
-      <div className="how-grid">
+      <div className="pg">
+        {(['BUY', 'SELL'] as const).map((side) => (
+          <h4 key={side} className={`pg__side pg__side--${side.toLowerCase()}`}>
+            {t((side === 'BUY' ? 'pg.buy' : 'pg.sell') as TranslationKey)}
+          </h4>
+        ))}
         {GUIDES.map((g) => (
-          <div key={g.shape} className="how-card">
-            <h4 className="how-h">{t(`zs.pattern.${g.buy}` as TranslationKey)} / {t(`zs.pattern.${g.sell}` as TranslationKey)}</h4>
-            <figure className="how-figure">
-              <Picture guide={g} side="BUY" />
-              <figcaption>
-                <strong>{t('pg.buy' as TranslationKey)}.</strong>
-              </figcaption>
-            </figure>
-            <figure className="how-figure">
-              <Picture guide={g} side="SELL" />
-              <figcaption>
-                <strong>{t('pg.sell' as TranslationKey)}.</strong>
-              </figcaption>
-            </figure>
-            <p>
-              <strong>{t('pg.look' as TranslationKey)}: </strong>
-              {t(`pg.${g.shape}.look` as TranslationKey)}
-            </p>
-            <p>
-              <strong>{t('pg.why' as TranslationKey)}: </strong>
-              {t(`pg.${g.shape}.why` as TranslationKey)}
-            </p>
-          </div>
+          <Fragment key={g.shape}>
+            {(['BUY', 'SELL'] as const).map((side) => (
+              <figure key={side} className={`pg__card pg__card--${side.toLowerCase()}`}>
+                <figcaption>{t(`zs.pattern.${side === 'BUY' ? g.buy : g.sell}` as TranslationKey)}</figcaption>
+                <Picture guide={g} side={side} />
+              </figure>
+            ))}
+            <div className="pg__text">
+              <p>
+                <strong>{t('pg.look' as TranslationKey)}: </strong>
+                {t(`pg.${g.shape}.look` as TranslationKey)}
+              </p>
+              <p>
+                <strong>{t('pg.why' as TranslationKey)}: </strong>
+                {t(`pg.${g.shape}.why` as TranslationKey)}
+              </p>
+            </div>
+          </Fragment>
         ))}
       </div>
       <p className="how-note">{t('pg.note' as TranslationKey)}</p>

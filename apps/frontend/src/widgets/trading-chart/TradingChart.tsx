@@ -18,7 +18,7 @@ import type { Candle } from '../../entities/strategy/model/types';
 import { priceDecimals } from '../../shared/lib/instrument';
 import { useMarketStore } from '../../entities/market/model/store';
 import { formatTime } from '../../shared/lib/time';
-import { ACTIVE_THEME, CHART_PALETTE } from '../../shared/theme';
+import { CHART_PALETTE, useThemeStore } from '../../shared/theme';
 
 export interface ChartLevel {
   price: number | null;
@@ -81,7 +81,7 @@ interface View {
 export function TradingChart(props: TradingChartProps) {
   const screens = Grid.useBreakpoint();
   const timezone = useMarketStore((s) => s.timezone);
-  const paletteRef = useRef(CHART_PALETTE[ACTIVE_THEME]);
+  const paletteRef = useRef(CHART_PALETTE[useThemeStore.getState().name]);
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
