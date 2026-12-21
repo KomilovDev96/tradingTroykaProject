@@ -1,4 +1,4 @@
-import { analyzeSnr, type SnrAnalysis, DEFAULT_KB_CONFIG, kbBias, detectDaySetup, detectFiboQmSetup, detectScalpCandle, detectSrSetup, findZsZones, tfSignal, zsAtr, FIBO_QM_TIMEFRAME_MS as FIBO_QM_TIMEFRAME_MS_30, SR_TIMEFRAME_MS, type Candle, type FiboQmSetup, type KbBias, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
+import { analyzeSnr, BG_TIMEFRAME_MS, BS_SWEEP_MEMORY, BS_TIMEFRAME_MS, TRF_TIMEFRAME_MS, trTrendFibo, type SnrAnalysis, DEFAULT_KB_CONFIG, kbBias, detectDaySetup, detectFiboQmSetup, detectScalpCandle, detectSrSetup, findZsZones, tfSignal, zsAtr, FIBO_QM_TIMEFRAME_MS as FIBO_QM_TIMEFRAME_MS_30, SR_TIMEFRAME_MS, type Candle, type FiboQmSetup, type KbBias, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
 import { prisma } from '../db/prisma';
 import type { TradeDTO } from '../db/tradeRepository';
 import { fetchCandles } from './derivClient';
@@ -15,8 +15,51 @@ export type EntryReasons =
   | { kind: 'ZONES'; candles: Candle[]; zones: ZsZone[]; zone: ZsZone | null; signalTime: number; pattern: string | null; variant: 'DAY' | 'SCALP' | null; seconds: number }
   | { kind: 'BIAS'; candles: Candle[]; bias: KbBias; signalTime: number }
   | { kind: 'SNR'; candles: Candle[]; analysis: SnrAnalysis; signalTime: number; combined: boolean }
+  | ({ kind: 'MARKS' } & Marks)
   | { kind: 'TEXT'; text: string; setup: string | null; confidence: number | null }
   | { kind: 'NONE' };
+
+/** A drawing made of the candles and what the trade row remembers: the signal candle, a sweep, a run, a broken line. */
+export interface Marks {
+  candles: Candle[];
+  seconds: number;
+  signalTime: number;
+  sweepTime: number | null;
+  run: number[];
+  line: { from: { time: number; price: number }; to: { time: number; price: number } } | null;
+}
+
+const MARKS_STRATEGIES: Record<string, number> = { BANK_SWEEP: BS_TIMEFRAME_MS, TR_FIBO: TRF_TIMEFRAME_MS, BRAT_30: BG_TIMEFRAME_MS, ZONA_TROYKA: 300_000 };
+
+async function marksOf(trade: TradeDTO): Promise<EntryReasons> {
+  const { symbol, confirmationTime } = trade;
+  // The hourly Troika of «Zona + Troyka» is told apart by one extra millisecond in its start time.
+  const hourly = trade.strategy === 'ZONA_TROYKA' && trade.movementStartTime % 1000 === 1;
+  const signalTime = trade.movementStartTime - (hourly ? 1 : 0);
+  const seconds = (hourly ? 3_600_000 : MARKS_STRATEGIES[trade.strategy]!) / 1000;
+  const all = (await fetchCandles(symbol, seconds, 500, Math.ceil((confirmationTime + 30 * seconds * 1000) / 1000))).map(only);
+  const at = all.findIndex((c) => c.time === signalTime);
+  if (at < 0) return { kind: 'NONE' };
+
+  let sweepTime: number | null = null;
+  if (trade.strategy === 'BANK_SWEEP') {
+    // The row keeps the extreme of the sweep candle's shadow: it is the signal candle or one of the few before it.
+    const near = all.slice(Math.max(0, at - BS_SWEEP_MEMORY), at + 1).reverse();
+    sweepTime = near.find((c) => Math.abs((trade.direction === 'BUY' ? c.low : c.high) - trade.lowDemand) < 1e-6)?.time ?? null;
+  }
+
+  let line: Marks['line'] = null;
+  if (trade.strategy === 'TR_FIBO' && at > 0) {
+    // The line as it stood just before the breakout candle closed beyond it.
+    const found = trTrendFibo(all.slice(0, at));
+    const broken = trade.direction === 'BUY' ? found.bearLine : found.bullLine;
+    if (broken) line = { from: { time: all[broken.index]!.time, price: broken.price }, to: { time: signalTime, price: broken.price + broken.slope * (at - broken.index) } };
+  }
+
+  const run = trade.strategy === 'ZONA_TROYKA' ? all.slice(at, at + 3).map((c) => c.time) : [];
+  const from = Math.max(0, Math.min(at - 70, line ? all.findIndex((c) => c.time === line!.from.time) - 5 : at));
+  return { kind: 'MARKS', candles: all.slice(from, at + 30), seconds, signalTime, sweepTime, run, line };
+}
 
 /** Closed candles up to (and including the one that closed at) a moment. */
 async function closedBefore(symbol: string, seconds: number, count: number, moment: number): Promise<Candle[]> {
@@ -39,6 +82,8 @@ export async function entryReasons(trade: TradeDTO): Promise<EntryReasons> {
     const from = closed.findIndex((c) => c.time >= Math.min(setup.priorHigh.time, setup.priorLow.time));
     return { kind: 'FIBO_QM', candles: closed.slice(Math.max(0, from - 12), index + 12), setup };
   }
+
+  if (MARKS_STRATEGIES[trade.strategy] !== undefined) return marksOf(trade);
 
   if (trade.strategy === 'SR_ZONE') {
     const closed = await closedBefore(symbol, SR_TIMEFRAME_MS / 1000, 1200, movementStartTime + SR_TIMEFRAME_MS);

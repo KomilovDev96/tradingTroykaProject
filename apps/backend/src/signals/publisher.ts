@@ -4,6 +4,7 @@ import { sendDocument, signalToken } from './bot';
 import { CHANNEL_LOGIN } from './constants';
 import { publishManualPosts } from './manualPosts';
 import { entryMessage, followUps, type Language, type SignalTrade } from './messages';
+import { findInstrument } from '../instruments/catalog';
 import { lastPeriod, reportMessage, type ReportKind } from './report';
 import { reportXlsx } from './reportXlsx';
 import { explainPng } from './explainChart';
@@ -48,10 +49,13 @@ async function send(token: string, chatId: string, text: string, replyTo?: numbe
   return messageId;
 }
 
+/** Whether the channel follows a market that trades on weekends too. */
+const aroundClock = (channel: SignalChannel) => channel.symbols.some((symbol) => findInstrument(symbol)?.alwaysOpen);
+
 /** The closed signals of the last finished period for what the channel receives. */
 async function periodRows(channel: SignalChannel, kind: ReportKind, now: number) {
   const account = await prisma.account.findUnique({ where: { login: CHANNEL_LOGIN }, select: { id: true } });
-  const period = lastPeriod(kind, now, channel.reportHour);
+  const period = lastPeriod(kind, now, channel.reportHour, aroundClock(channel));
   if (!account) return { period, rows: [] as TradeRow[] };
   const rows = await prisma.trade.findMany({
     where: { accountId: account.id, strategy: { in: channel.strategies }, symbol: { in: channel.symbols }, status: { not: 'OPEN' }, exitTime: { gte: new Date(period.from), lt: new Date(period.to) } },
@@ -109,8 +113,9 @@ async function publishReports(channel: SignalChannel, token: string) {
     const text = channel.events.includes(event);
     const excel = channel.events.includes(`${event}Xlsx`);
     if (!text && !excel) continue;
-    const period = lastPeriod(kind, Date.now(), channel.reportHour);
-    if (!period.due || channel[field] === period.key) continue;
+    const period = lastPeriod(kind, Date.now(), channel.reportHour, aroundClock(channel));
+    // Keys are dates: a period already covered (or an earlier one) is never reported again.
+    if (!period.due || (channel[field] ?? '') >= period.key) continue;
     if (text) {
       const report = await buildReport(channel, kind);
       if (report.text) await send(token, channel.chatId, report.text);

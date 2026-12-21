@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { DeleteOutlined, DownOutlined, EditOutlined, FileExcelOutlined, MailOutlined, SendOutlined } from '@ant-design/icons';
-import { Alert, Button, Dropdown, Popconfirm, Switch, type MenuProps } from 'antd';
-import type { ChannelEvent, SendKind, SignalChannel } from '../../entities/signals/api/signals';
+import { Alert, Button, Dropdown, Popconfirm, Switch, Typography, type MenuProps } from 'antd';
+import { useChannelLink, type ChannelEvent, type SendKind, type SignalChannel } from '../../entities/signals/api/signals';
 import { strategyHex, strategyNameKey } from '../../entities/strategy/model/types';
+import { ApiError } from '../../shared/api/httpClient';
 import { useT } from '../../shared/i18n';
 
 const SEND_LABEL = {
@@ -33,6 +34,7 @@ interface Props {
 export function ChannelCard({ channel: c, pairName, sending, onToggle, onEdit, onDelete, onSend }: Props) {
   const t = useT();
   const [all, setAll] = useState(false);
+  const link = useChannelLink();
   const strategies = all ? c.strategies : c.strategies.slice(0, SHOWN);
   const hidden = c.strategies.length - SHOWN;
   const hour = `${String(c.reportHour).padStart(2, '0')}:00`;
@@ -123,6 +125,20 @@ export function ChannelCard({ channel: c, pairName, sending, onToggle, onEdit, o
             ))}
           </ul>
         </section>
+      </div>
+
+      <div className="chan__link">
+        <h4>{t('signals.inviteLink')}</h4>
+        {c.inviteLink ? (
+          <Typography.Link href={c.inviteLink} target="_blank" rel="noreferrer" copyable={{ text: c.inviteLink }}>
+            {c.inviteLink}
+          </Typography.Link>
+        ) : (
+          <Button size="small" loading={link.isPending} onClick={() => link.mutate(c.id)}>
+            {t('signals.getLink')}
+          </Button>
+        )}
+        {link.error && <Alert type="error" showIcon title={link.error instanceof ApiError && link.error.detail ? link.error.detail : link.error.message} />}
       </div>
 
       {c.lastError && <Alert type="error" showIcon title={c.lastError} />}

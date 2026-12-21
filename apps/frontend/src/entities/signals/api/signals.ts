@@ -18,6 +18,7 @@ export interface SignalChannel {
   fields: MessageField[];
   reportHour: number;
   lastError: string | null;
+  inviteLink: string | null;
 }
 
 export interface SignalsState {
@@ -46,6 +47,7 @@ export const useSaveSignalToken = () => useSignalsMutation((token: string) => se
 export const useCreateChannel = () => useSignalsMutation((v: ChannelInput & { chatId: string }) => sendJson('POST', '/api/admin/signals/channels', v));
 export const useUpdateChannel = () => useSignalsMutation(({ id, ...v }: ChannelInput & { id: string }) => sendJson('PATCH', `/api/admin/signals/channels/${id}`, v));
 export const useDeleteChannel = () => useSignalsMutation((id: string) => sendJson('DELETE', `/api/admin/signals/channels/${id}`));
+export const useChannelLink = () => useSignalsMutation((id: string) => sendJson('POST', `/api/admin/signals/channels/${id}/link`, {}));
 export const usePreviewSignal = () =>
   useMutation({ mutationFn: (v: ChannelInput) => sendJson('POST', '/api/admin/signals/preview', v) as Promise<{ text: string; images: string[] }> });
 export const useSendToChannel = () => useSignalsMutation(({ id, kind }: { id: string; kind: SendKind }) => sendJson('POST', `/api/admin/signals/channels/${id}/send`, { kind }));

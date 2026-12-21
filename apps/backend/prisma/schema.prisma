@@ -334,6 +334,8 @@ model SignalChannel {
   /// Parts of the entry post: 'chart', 'explain' (second slide), 'stop', 'targets', 'time', 'disclaimer'.
   fields      String[] @default(["chart", "explain", "stop", "targets", "time", "disclaimer"])
   lastError   String?
+  /// Link people can pass on to join the channel.
+  inviteLink  String?
   /// Period keys already dealt with, so a report goes out once.
   weeklySent  String?
   dailySent   String?

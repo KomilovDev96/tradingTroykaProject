@@ -38,11 +38,20 @@ const week = lastPeriod('week', Date.UTC(2026, 11, 12, 1, 0));
 assert.equal(week.label, '05.12 – 11.12');
 assert.equal(week.due, true);
 assert.equal(lastPeriod('week', Date.UTC(2026, 11, 12, 0, 59)).due, false);
-assert.deepEqual([lastPeriod('day', Date.UTC(2026, 11, 14, 1, 0)).label, lastPeriod('day', Date.UTC(2026, 11, 14, 0, 59)).due], ['13.12', false]);
+assert.deepEqual([lastPeriod('day', Date.UTC(2026, 11, 15, 1, 0)).label, lastPeriod('day', Date.UTC(2026, 11, 15, 0, 59)).due], ['14.12', false]);
 // 1 November 2026 is a Sunday: the report of October waits for Monday.
 assert.equal(lastPeriod('month', Date.UTC(2026, 10, 1, 5, 0)).due, false);
 assert.equal(lastPeriod('month', Date.UTC(2026, 10, 2, 1, 0)).due, true);
 assert.equal(lastPeriod('month', Date.UTC(2026, 11, 14, 4, 0)).label, '01.11 – 30.11');
+
+// Gold sleeps at the weekend: nothing on Saturday (19.12) or Sunday, Friday's report on Monday; bitcoin reports every day.
+assert.equal(lastPeriod('day', Date.UTC(2026, 11, 19, 5, 0)).due, false);
+assert.equal(lastPeriod('day', Date.UTC(2026, 11, 20, 5, 0)).due, false);
+const monday = lastPeriod('day', Date.UTC(2026, 11, 21, 5, 0));
+assert.deepEqual([monday.label, monday.key, monday.due], ['18.12', '2026-12-18', true]);
+assert.equal(monday.to - monday.from, 3 * 86_400_000);
+assert.deepEqual([lastPeriod('day', Date.UTC(2026, 11, 19, 5, 0), 6, true).label, lastPeriod('day', Date.UTC(2026, 11, 19, 5, 0), 6, true).due], ['18.12', true]);
+assert.equal(lastPeriod('day', Date.UTC(2026, 11, 22, 5, 0)).label, '21.12');
 
 // Ranked by R, not by raw points.
 const ranking = reportMessage('day', '13.12', [

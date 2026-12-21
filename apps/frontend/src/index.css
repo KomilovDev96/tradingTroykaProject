@@ -2156,6 +2156,9 @@ html, body {
 .chan__badge { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 13px; color: var(--label); border: 1px dashed var(--subtle-border); opacity: 0.5; }
 .chan__badge.is-on { opacity: 1; border-style: solid; color: var(--accent); background: var(--pill-bg); border-color: var(--pill-border); }
 .chan__badge.is-xlsx { color: #4cc38a; background: rgba(33, 115, 70, 0.22); border-color: rgba(76, 195, 138, 0.5); }
+.chan__link { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.chan__link h4 { margin: 0; }
+.chan__link a { overflow-wrap: anywhere; }
 .chan__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: auto; }
 .chan__actions .ant-btn-primary { margin-left: auto; }
 .chan__delete { color: var(--neg) !important; }

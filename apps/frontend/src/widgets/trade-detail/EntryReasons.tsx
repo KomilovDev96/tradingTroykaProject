@@ -20,6 +20,7 @@ type Why =
   | { kind: 'ZONES'; candles: Candle[]; zones: ZsZone[]; zone: ZsZone | null; signalTime: number; pattern: ZsPattern | null; variant: 'DAY' | 'SCALP' | null; seconds: number }
   | { kind: 'BIAS'; candles: Candle[]; bias: KbBias; signalTime: number }
   | { kind: 'SNR'; candles: Candle[]; analysis: SnrAnalysis; signalTime: number; combined: boolean }
+  | { kind: 'MARKS'; candles: Candle[]; seconds: number; signalTime: number; sweepTime: number | null; run: number[]; line: { from: { time: number; price: number }; to: { time: number; price: number } } | null }
   | { kind: 'TEXT'; text: string; setup: string | null; confidence: number | null }
   | { kind: 'NONE' };
 
@@ -221,6 +222,61 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
       t(buy ? 'why.kb.poiBuy' : 'why.kb.poiSell', { poi: `${price(Math.min(b.poi?.extreme ?? 0, b.poi?.edge ?? 0))} – ${price(Math.max(b.poi?.extreme ?? 0, b.poi?.edge ?? 0))}`, time: time(why.signalTime) }),
       ...(tp !== null && tp !== undefined ? [t('why.zs.rr', { entry: price(trade.entryPrice), stop: price(trade.stopLoss), target: price(tp), rr: (Math.abs(tp - trade.entryPrice) / Math.max(1e-9, Math.abs(trade.entryPrice - trade.stopLoss))).toFixed(1) })] : []),
       ...(trade.exitTime !== null && trade.exitPrice !== null ? [t(hit ? 'why.zs.closedTp' : 'why.zs.closedSl', { price: price(trade.exitPrice), time: time(trade.exitTime) })] : []),
+    ];
+  } else if (why?.kind === 'MARKS') {
+    const targets = [trade.takeProfit1, trade.takeProfit2, trade.takeProfit3].filter((v, i, all): v is number => v !== null && v !== undefined && all.indexOf(v) === i);
+    const stop = trade.initialStopLoss ?? trade.stopLoss;
+    // What the row keeps in highDemand / lowDemand differs by strategy: see the engines' runners.
+    const own: ChartLevel[] =
+      trade.strategy === 'BANK_SWEEP' ? [{ price: trade.highDemand, color: GOLD, title: t('why.m.swing'), lineStyle: 1 }]
+      : trade.strategy === 'TR_FIBO' ? [{ price: trade.highDemand, color: GOLD, title: '0.618', lineStyle: 1 }]
+      : [
+          { price: trade.highDemand, color: GOLD, title: t('why.m.top'), lineStyle: 1 },
+          { price: trade.lowDemand, color: GOLD, title: t('why.m.bottom'), lineStyle: 1 },
+          ...(trade.strategy === 'BRAT_30' ? [{ price: trade.movementStartPrice, color: BLUE, title: t('why.m.grid'), lineStyle: 1 }] : []),
+        ];
+    const levels: ChartLevel[] = [
+      ...own,
+      { price: trade.entryPrice, color: BLUE, title: t('feed.entry'), lineStyle: 0 },
+      { price: stop, color: RED, title: t('feed.stop'), lineStyle: 0 },
+      ...targets.map((target, i) => ({ price: target, color: GREEN, title: targets.length > 1 ? `TP${i + 1}` : 'TP', lineStyle: 0 })),
+    ];
+    const at = why.candles.findIndex((c) => c.time === why.signalTime);
+    const extra = ({ x, y, step }: Projector): ReactNode => {
+      const run = why.run.map((time) => why.candles.findIndex((c) => c.time === time)).filter((i) => i >= 0);
+      const from = why.line ? why.candles.findIndex((c) => c.time === why.line!.from.time) : -1;
+      return (
+        <g>
+          {why.line && from >= 0 && <line x1={x(from)} y1={y(why.line.from.price)} x2={x(at)} y2={y(why.line.to.price)} stroke={GOLD} strokeWidth={2} />}
+          {run.length > 0 && (
+            <rect x={x(run[0]!) - step / 2 - 3} y={y(Math.max(...run.map((i) => why.candles[i]!.high))) - 6} width={step * run.length + 6} height={y(Math.min(...run.map((i) => why.candles[i]!.low))) - y(Math.max(...run.map((i) => why.candles[i]!.high))) + 12} rx={6} fill={GOLD} fillOpacity={0.14} stroke={GOLD} strokeWidth={1.5} />
+          )}
+        </g>
+      );
+    };
+    const sweepMark = why.sweepTime !== null ? [{ time: why.sweepTime, position: (buy ? 'belowBar' : 'aboveBar') as 'belowBar' | 'aboveBar', shape: 'circle' as const, color: GOLD, text: 'SWEEP' }] : [];
+    drawing = (
+      <TradingChart
+        symbol={trade.symbol}
+        candles={why.candles}
+        levels={levels}
+        drawing={extra}
+        height={HEIGHT}
+        markers={[...sweepMark, entryMark]}
+        focus={{ key: 1, from: Math.max(0, at - 60), to: Math.min(why.candles.length, at + 25) }}
+      />
+    );
+    frame = FRAME[why.seconds] ?? null;
+    const first =
+      trade.strategy === 'BANK_SWEEP' ? t(buy ? 'why.m.bsBuy' : 'why.m.bsSell', { level: price(trade.highDemand), extreme: price(trade.lowDemand) })
+      : trade.strategy === 'TR_FIBO' ? t(buy ? 'why.m.trBuy' : 'why.m.trSell', { fib: price(trade.highDemand) })
+      : trade.strategy === 'BRAT_30' ? t('why.m.brat', { low: price(trade.lowDemand), high: price(trade.highDemand), level: price(trade.movementStartPrice) })
+      : t(buy ? 'why.m.ztBuy' : 'why.m.ztSell', { zone: zone({ top: trade.highDemand, bottom: trade.lowDemand }) });
+    steps = [
+      first,
+      t('why.m.candle', { time: time(why.signalTime) }),
+      t('why.run.entry', { entry: price(trade.entryPrice), time: time(trade.confirmationTime) }),
+      t('why.m.risk', { stop: price(stop), targets: targets.map(price).join(' / ') || '—' }),
     ];
   } else if (why?.kind === 'CANDLES') {
     const h1 = why.timeframe === 'H1';

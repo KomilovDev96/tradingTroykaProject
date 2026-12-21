@@ -31,20 +31,27 @@ function firstWeekday(monthStart: number) {
 /**
  * The last finished period before `now`, in Tashkent time: yesterday, the seven days before the last Saturday, or
  * the last calendar month. It is due from `hour` on the day after it; for a month, on the first weekday after it.
+ *
+ * Unless the channel has a market that never closes (`aroundClock`), no daily report goes out on Saturday or Sunday:
+ * Friday's goes out on Monday, together with whatever closed over the weekend.
  */
-export function lastPeriod(kind: ReportKind, now: number, hour = REPORT_HOUR) {
+export function lastPeriod(kind: ReportKind, now: number, hour = REPORT_HOUR, aroundClock = false) {
   const local = new Date(now + OFFSET);
   const midnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
   const end =
     kind === 'day' ? midnight : kind === 'week' ? midnight - ((local.getUTCDay() + 1) % 7) * DAY : Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1);
   const last = new Date(end - DAY);
   const start = kind === 'day' ? end - DAY : kind === 'week' ? end - 7 * DAY : Date.UTC(last.getUTCFullYear(), last.getUTCMonth(), 1);
+  // Saturday, Sunday and Monday mornings all look back at Friday when the market sleeps over the weekend.
+  const weekday = local.getUTCDay();
+  const sinceFriday = kind === 'day' && !aroundClock ? ({ 6: 1, 0: 2, 1: 3 }[weekday] ?? 0) : 0;
+  const first = sinceFriday ? midnight - sinceFriday * DAY : start;
   return {
-    key: new Date(start).toISOString().slice(0, 10),
-    from: start - OFFSET,
+    key: new Date(first).toISOString().slice(0, 10),
+    from: first - OFFSET,
     to: end - OFFSET,
-    label: kind === 'day' ? dayMonth(start) : `${dayMonth(start)} – ${dayMonth(end - DAY)}`,
-    due: now + OFFSET >= (kind === 'month' ? firstWeekday(end) : end) + hour * 3600_000,
+    label: kind === 'day' ? dayMonth(first) : `${dayMonth(start)} – ${dayMonth(end - DAY)}`,
+    due: !(sinceFriday && weekday !== 1) && now + OFFSET >= (kind === 'month' ? firstWeekday(end) : end) + hour * 3600_000,
   };
 }
 
