@@ -1,3 +1,4 @@
+import { CHANNEL_LOGIN } from '../signals/constants';
 import type { Direction, Trade } from '@prisma/client';
 import { prisma } from './prisma';
 
@@ -201,10 +202,12 @@ export async function closeTradeByAi(signalId: string, exitPrice: number, exitTi
 
 /**
  * Section 30/31: closes only this account's position, booked as PROFIT if it closed in the green,
- * otherwise MANUAL_CLOSE. Everyone else keeps theirs.
+ * otherwise MANUAL_CLOSE. Everyone else keeps theirs. The channels' account is always MANUAL_CLOSE, so that the
+ * post does not claim a target was reached.
  */
 export async function closeTradeManually(signalId: string, accountId: string, exitPrice: number, exitTime: number, pnlPoints: number) {
-  const result = pnlPoints > 0 ? 'PROFIT' : 'MANUAL_CLOSE';
+  const owner = await prisma.account.findUnique({ where: { id: accountId }, select: { login: true } });
+  const result = pnlPoints > 0 && owner?.login !== CHANNEL_LOGIN ? 'PROFIT' : 'MANUAL_CLOSE';
   const trade = await prisma.trade.updateMany({
     where: { signalId, accountId, status: 'OPEN' },
     data: { status: 'CLOSED', result, exitPrice, exitTime: new Date(exitTime), pnlPoints },

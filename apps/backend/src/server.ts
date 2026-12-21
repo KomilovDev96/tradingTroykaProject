@@ -51,6 +51,7 @@ import { TERMS_VERSION } from './terms';
 import { handleBotUpdate, webhookSecret } from './notify/miniAppBot';
 import { miniAppActive } from './notify/miniAppSwitch';
 import { findPicture, PICTURE_PATH } from './signals/slideshow';
+import { closingForChannels } from './signals/mirrorClose';
 import { validateInitData, type TelegramUser } from './auth/telegramInitData';
 import { checkPassword, normalizeLogin, normalizePhone, validateRegistration } from './auth/validation';
 import {
@@ -384,7 +385,9 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     }
     const onlySignalId = typeof req.body?.signalId === 'string' ? req.body.signalId : undefined;
     // A single open position can be closed on its own; the multi-position runners take the signal id.
-    const closed = await (target as EngineRunner | LongTermRunner | MonthMidRunner).closePositionFor(accountOf(res).id, price, Date.now(), onlySignalId);
+    const close = (accountId: string, signalId?: string) => (target as EngineRunner | LongTermRunner | MonthMidRunner).closePositionFor(accountId, price, Date.now(), signalId);
+    const me = accountOf(res);
+    const closed = me.role === 'SUPERADMIN' ? await closingForChannels(me.id, close, onlySignalId) : await close(me.id, onlySignalId);
     if (!closed) {
       res.status(409).json({ error: 'NO_POSITION' });
       return;
@@ -714,7 +717,7 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
       res.status(409).json({ error: 'NO_DATA' });
       return;
     }
-    const closed = await aiRunner.closePositionFor(accountOf(res).id, price, Date.now());
+    const closed = await closingForChannels(accountOf(res).id, (accountId) => aiRunner.closePositionFor(accountId, price, Date.now()));
     if (!closed) {
       res.status(409).json({ error: 'NO_POSITION' });
       return;
