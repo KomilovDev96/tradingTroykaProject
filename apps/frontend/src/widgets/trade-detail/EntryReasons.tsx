@@ -270,6 +270,7 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
     const first =
       trade.strategy === 'BANK_SWEEP' ? t(buy ? 'why.m.bsBuy' : 'why.m.bsSell', { level: price(trade.highDemand), extreme: price(trade.lowDemand) })
       : trade.strategy === 'TR_FIBO' ? t(buy ? 'why.m.trBuy' : 'why.m.trSell', { fib: price(trade.highDemand) })
+      : trade.strategy === 'TROYKA_30' ? t('why.m.t30', { low: price(trade.lowDemand), high: price(trade.highDemand), level: price(trade.movementStartPrice) })
       : trade.strategy === 'BRAT_30' ? t('why.m.brat', { low: price(trade.lowDemand), high: price(trade.highDemand), level: price(trade.movementStartPrice) })
       : t(buy ? 'why.m.ztBuy' : 'why.m.ztSell', { zone: zone({ top: trade.highDemand, bottom: trade.lowDemand }) });
     steps = [

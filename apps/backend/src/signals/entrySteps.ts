@@ -346,4 +346,22 @@ export const ENTRY_STEPS: Record<string, Record<Language, readonly string[]>> = 
       "Позиция одна: пока она открыта, новые сигналы пропускаются.",
     ],
   },
+  TROYKA_30: {
+    uz: [
+      "Üç kun oldingi soat 12:00 şamining balandligi (High − Low) ölçov qilib olinadi.",
+      "Soat 08:00 da narx qayd etiladi va töxtab qoladigan tört daraja çiziladi.",
+      "Narx ikkinçi darajaga yetganda signal qidiriladi: pastda BUY, yuqorida SELL.",
+      "BUY darajasi = oxirgi uçta minimum yiğindisi / 2.98, SELL darajasi = oxirgi uçta maksimum yiğindisi / 3.",
+      "Narx şu darajaga kelganda kiriladi.",
+      "Stop 5 pips; har +10 pips da stop bir qadam surib boriladi.",
+    ],
+    ru: [
+      "Мерка — высота (High − Low) свечи 12:00 три дня назад.",
+      "В 08:00 фиксируем цену и строим четыре уровня.",
+      "Сигнал ищем, когда цена дошла до второго уровня: внизу покупка, вверху продажа.",
+      "Уровень BUY = сумма трёх последних минимумов / 2.98, уровень SELL = сумма трёх последних максимумов / 3.",
+      "Входим, когда цена доходит до этого уровня.",
+      "Стоп 5 pips; на каждых +10 pips стоп передвигается на шаг.",
+    ],
+  },
 };

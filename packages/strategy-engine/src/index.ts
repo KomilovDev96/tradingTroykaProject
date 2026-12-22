@@ -15,3 +15,4 @@ export * from './trFibo';
 export * from './trfStrategy';
 export * from './zonaTroyka';
 export * from './bratGrid';
+export * from './troika30';

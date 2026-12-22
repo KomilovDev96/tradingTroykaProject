@@ -43,11 +43,14 @@ export const HOURLY_TROIKA_STRATEGY = 'HOURLY_TROIKA';
 /** «Brat-30min»: a range grid rebuilt every 30 minutes, candle reversals at its levels (15m entries, H1 step); author the Troika team. */
 export const BRAT_30_STRATEGY = 'BRAT_30';
 
+/** «30мин Тройка»: levels from the 12:00 candle of three days ago, entries from the last three 30-minute extremes; author the Troika team. */
+export const TROYKA_30_STRATEGY = 'TROYKA_30';
+
 export function parseStrategy(value: unknown): string | undefined {
-  return value === SCALPING_STRATEGY || value === LONG_TERM_STRATEGY || value === AI_STRATEGY || value === AI_LONG_STRATEGY || value === FIBO_QM_STRATEGY || value === FIBO_QM_H1_STRATEGY || value === FIBO_QM_H4_STRATEGY || value === FIBO_QM_M5_STRATEGY || value === SR_ZONE_STRATEGY || value === ZONA_SHAM_STRATEGY || value === TREND_FIBO_STRATEGY || value === KUNLIK_BIAS_STRATEGY || value === SNR_KVAZIMODO_STRATEGY || value === BIAS_SNR_STRATEGY || value === MONTH_MID_STRATEGY || value === BANK_SWEEP_STRATEGY || value === TR_FIBO_STRATEGY || value === ZONA_TROYKA_STRATEGY || value === HOURLY_TROIKA_STRATEGY || value === BRAT_30_STRATEGY ? value : undefined;
+  return value === SCALPING_STRATEGY || value === LONG_TERM_STRATEGY || value === AI_STRATEGY || value === AI_LONG_STRATEGY || value === FIBO_QM_STRATEGY || value === FIBO_QM_H1_STRATEGY || value === FIBO_QM_H4_STRATEGY || value === FIBO_QM_M5_STRATEGY || value === SR_ZONE_STRATEGY || value === ZONA_SHAM_STRATEGY || value === TREND_FIBO_STRATEGY || value === KUNLIK_BIAS_STRATEGY || value === SNR_KVAZIMODO_STRATEGY || value === BIAS_SNR_STRATEGY || value === MONTH_MID_STRATEGY || value === BANK_SWEEP_STRATEGY || value === TR_FIBO_STRATEGY || value === ZONA_TROYKA_STRATEGY || value === HOURLY_TROIKA_STRATEGY || value === BRAT_30_STRATEGY || value === TROYKA_30_STRATEGY ? value : undefined;
 }
 
-export const ALL_STRATEGIES = [SCALPING_STRATEGY, LONG_TERM_STRATEGY, AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY, FIBO_QM_H1_STRATEGY, FIBO_QM_H4_STRATEGY, FIBO_QM_M5_STRATEGY, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY, TREND_FIBO_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY, TR_FIBO_STRATEGY, ZONA_TROYKA_STRATEGY, HOURLY_TROIKA_STRATEGY, BRAT_30_STRATEGY];
+export const ALL_STRATEGIES = [SCALPING_STRATEGY, LONG_TERM_STRATEGY, AI_STRATEGY, AI_LONG_STRATEGY, FIBO_QM_STRATEGY, FIBO_QM_H1_STRATEGY, FIBO_QM_H4_STRATEGY, FIBO_QM_M5_STRATEGY, SR_ZONE_STRATEGY, ZONA_SHAM_STRATEGY, TREND_FIBO_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY, TR_FIBO_STRATEGY, ZONA_TROYKA_STRATEGY, HOURLY_TROIKA_STRATEGY, BRAT_30_STRATEGY, TROYKA_30_STRATEGY];
 
 /**
  * `strategies=A,B` (comma list; unknown ids make the whole value invalid → `null`). Without it the

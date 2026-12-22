@@ -71,6 +71,7 @@ export function TradeHistoryTable({ fixedFilters, title }: TradeHistoryTableProp
             { value: ZONA_TROYKA, label: t('strategyName.zonaTroyka') },
             { value: HOURLY_TROIKA, label: t('strategyName.hourlyTroika') },
             { value: 'BRAT_30', label: t('strategyName.brat30') },
+            { value: 'TROYKA_30', label: t('strategyName.troyka30') },
             ...(isSuperAdmin ? [{ value: AI, label: t('strategyName.ai') }, { value: AI_LONG, label: t('strategyName.aiLong') }] : []),
           ]}
           onChange={(v) => setFilters((f) => ({ ...f, strategy: v }))}

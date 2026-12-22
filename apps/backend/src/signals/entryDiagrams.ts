@@ -292,7 +292,7 @@ export function upsideDown(d: Diagram): Diagram {
 }
 
 /** The Fibo QM variants on other timeframes draw the same picture as the 30-minute one. */
-export const DIAGRAMS: Record<string, Diagram> = { ...DIAGRAMS_OWN, FIBO_QM_H1: DIAGRAMS_OWN.FIBO_QM, FIBO_QM_H4: DIAGRAMS_OWN.FIBO_QM, FIBO_QM_M5: DIAGRAMS_OWN.FIBO_QM, HOURLY_TROIKA: DIAGRAMS_OWN.TROYKA_H1, BRAT_30: DIAGRAMS_OWN.SR_ZONE };
+export const DIAGRAMS: Record<string, Diagram> = { ...DIAGRAMS_OWN, FIBO_QM_H1: DIAGRAMS_OWN.FIBO_QM, FIBO_QM_H4: DIAGRAMS_OWN.FIBO_QM, FIBO_QM_M5: DIAGRAMS_OWN.FIBO_QM, HOURLY_TROIKA: DIAGRAMS_OWN.TROYKA_H1, BRAT_30: DIAGRAMS_OWN.SR_ZONE, TROYKA_30: DIAGRAMS_OWN.SR_ZONE };
 
 
 export const DIAGRAM_LABELS: Record<'uz' | 'ru', Record<string, string>> = {

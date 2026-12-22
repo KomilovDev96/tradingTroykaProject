@@ -1,7 +1,8 @@
 import { getOpenTrades, type TradeDTO } from '../db/tradeRepository';
 import type { Instrument } from '../instruments/catalog';
 import { fetchCandles, streamPrices } from '../marketdata/derivClient';
-import { FIBO_QM_STRATEGY, FIBO_QM_VARIANTS, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY, TR_FIBO_STRATEGY, ZONA_TROYKA_STRATEGY, HOURLY_TROIKA_STRATEGY, BRAT_30_STRATEGY } from '../strategies';
+import { FIBO_QM_STRATEGY, FIBO_QM_VARIANTS, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY, TR_FIBO_STRATEGY, ZONA_TROYKA_STRATEGY, HOURLY_TROIKA_STRATEGY, BRAT_30_STRATEGY, TROYKA_30_STRATEGY } from '../strategies';
+import { Troika30Runner } from './troika30Runner';
 import { FiboQmRunner } from './fiboQmRunner';
 import { LongTermRunner } from './longTermRunner';
 import { EngineRunner } from './runner';
@@ -77,6 +78,7 @@ export interface Market {
   monthMidRunner: MonthMidRunner;
   bankSweepRunner: BankSweepRunner;
   bratGridRunner: BratGridRunner;
+  troika30Runner: Troika30Runner;
   trFiboRunner: TrFiboRunner;
   zonaTroykaRunner: ZonaTroykaRunner;
   hourlyTroikaRunner: LongTermRunner;
@@ -380,6 +382,14 @@ export class MarketRegistry {
     });
     bratGridRunner.candleStore.seedFromHistory(m15Seed);
 
+    // «30мин Тройка»: 30-minute extremes and the hourly reference candle, own stores; a pip is the instrument's point.
+    const troika30Runner: Troika30Runner = new Troika30Runner({ userId, symbol, strategy: TROYKA_30_STRATEGY, timeframe: '30m', unit }, instrument.pointSize, (output) => {
+      hub()?.broadcastFor(symbol, { type: 'update-troika-30', symbol, output, candles: troika30Runner.candleStore.getCandles() });
+      if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+    });
+    troika30Runner.h1Store.seedFromHistory(h1History);
+    troika30Runner.candleStore.seedFromHistory(fiboQmRunner.candleStore.getCandles().map((c) => ({ ...c, volume: c.volume ?? 0, complete: true })));
+
     // «TR Trend Fibo»: the same 15-minute candles again, in its own store.
     const trFiboRunner: TrFiboRunner = new TrFiboRunner({ userId, symbol, strategy: TR_FIBO_STRATEGY, timeframe: '15m', unit }, (output) => {
       hub()?.broadcastFor(symbol, { type: 'update-tr-fibo', symbol, output, candles: trFiboRunner.candleStore.getCandles() });
@@ -443,6 +453,7 @@ export class MarketRegistry {
     await restoreAll(MONTH_MID_STRATEGY, (t) => monthMidRunner.hydrateFromOpenTrade(t));
     await restore(BANK_SWEEP_STRATEGY, (t) => bankSweepRunner.hydrateFromOpenTrade(t));
     await restore(BRAT_30_STRATEGY, (t) => bratGridRunner.hydrateFromOpenTrade(t));
+    await restore(TROYKA_30_STRATEGY, (t) => troika30Runner.hydrateFromOpenTrade(t));
     await restore(TR_FIBO_STRATEGY, (t) => trFiboRunner.hydrateFromOpenTrade(t));
     await restoreAll(ZONA_TROYKA_STRATEGY, (t) => zonaTroykaRunner.hydrateFromOpenTrade(t));
     await restore(SNR_KVAZIMODO_STRATEGY, (t) => snrRunner.hydrateFromOpenTrade(t));
@@ -477,6 +488,7 @@ export class MarketRegistry {
         try {
           const h1 = await fetchCandles(symbol, H1_SECONDS, 6);
           longTermRunner.candleStore.reconcile(h1);
+          troika30Runner.h1Store.reconcile(h1);
           hourlyTroikaRunner.candleStore.reconcile(h1);
         } catch (err) {
           console.error(`${tag} H1 candle reconciliation failed:`, err);
@@ -484,7 +496,9 @@ export class MarketRegistry {
       }, H1_RECONCILE_INTERVAL_MS),
       setInterval(async () => {
         try {
-          fiboQmRunner.candleStore.reconcile(await fetchCandles(symbol, M30_SECONDS, m30HistoryLoaded ? 6 : M30_HISTORY_COUNT));
+          const m30 = await fetchCandles(symbol, M30_SECONDS, m30HistoryLoaded ? 6 : M30_HISTORY_COUNT);
+          fiboQmRunner.candleStore.reconcile(m30);
+          troika30Runner.candleStore.reconcile(m30);
           if (!m30HistoryLoaded) {
             m30HistoryLoaded = true;
             await fiboQmRunner.onHistoryBackfilled();
@@ -642,6 +656,7 @@ export class MarketRegistry {
         void monthMidRunner.tick(tick.price, tick.time);
         void bankSweepRunner.tick(tick.price, tick.time);
         void bratGridRunner.tick(tick.price, tick.time);
+        void troika30Runner.tick(tick.price, tick.time);
         void trFiboRunner.tick(tick.price, tick.time);
         void zonaTroykaRunner.tick(tick.price, tick.time);
         for (const listener of this.tickListeners.get(symbol) ?? []) listener(tick.price, tick.time);
@@ -664,6 +679,7 @@ export class MarketRegistry {
       monthMidRunner,
       bankSweepRunner,
       bratGridRunner,
+      troika30Runner,
       trFiboRunner,
       zonaTroykaRunner,
       hourlyTroikaRunner,
