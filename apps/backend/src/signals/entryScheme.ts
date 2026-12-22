@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const FONTS = ['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'].map((file) => require.resolve(`dejavu-fonts-ttf/ttf/${file}`));
 
 const W = 1200;
-const H = 675;
+const H = 710;
 /** The drawing lives in a 364 x 190 box; this is how many pixels one unit is. */
 const SCALE = 2.9;
 const LEFT = 72;

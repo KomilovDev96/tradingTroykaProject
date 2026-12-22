@@ -92,11 +92,12 @@ const DIAGRAMS_OWN: Record<Exclude<StrategyId, 'FIBO_QM_H1' | 'FIBO_QM_H4' | 'FI
     candles: [{ o: 170, c: 152 }, { o: 152, c: 134 }, { o: 134, c: 116 }],
     path: '96,116 118,102 136,108 164,86 190,92 222,70',
     levels: [
-      { y: 98, kind: 'moved', label: 'how.d.stopMoved' },
+      { y: 84, kind: 'moved', label: 'how.d.trail6' },
+      { y: 100, kind: 'moved', label: 'how.d.trail4' },
       { y: 116, kind: 'entry', label: 'how.d.entry' },
       { y: 170, kind: 'stop', label: 'how.d.stop' },
     ],
-    notes: [{ x: 24, y: 184, text: 'how.d.three' }],
+    notes: [{ x: 24, y: 184, text: 'how.d.three' }, { x: 10, y: 40, text: 'how.d.tf5m' }],
   },
   TROYKA_H1: {
     candles: [{ o: 172, c: 156 }, { o: 156, c: 143 }, { o: 143, c: 130 }],
@@ -110,7 +111,7 @@ const DIAGRAMS_OWN: Record<Exclude<StrategyId, 'FIBO_QM_H1' | 'FIBO_QM_H4' | 'FI
       { y: 130, kind: 'entry', label: 'how.d.entry' },
       { y: 176, kind: 'stop', label: 'how.d.stop' },
     ],
-    notes: [{ x: 24, y: 188, text: 'how.d.three' }],
+    notes: [{ x: 24, y: 188, text: 'how.d.three' }, { x: 10, y: 40, text: 'how.d.tf1h' }],
   },
   AI: {
     candles: [],
@@ -211,8 +212,10 @@ const DIAGRAMS_OWN: Record<Exclude<StrategyId, 'FIBO_QM_H1' | 'FIBO_QM_H4' | 'FI
     notes: [{ x: 56, y: 156, text: 'how.d.sweep' }],
   },
   BIAS_SNR: {
+    x0: 44,
+    ref: { x: 12, y: 96, h: 47 },
     candles: [{ o: 102, c: 114 }, { o: 122, c: 112, h: 108, l: 150 }, { o: 110, c: 116, h: 106, l: 118 }, { o: 114, c: 92, h: 90, l: 116, mark: true }],
-    path: '114,92 130,80 148,86 176,66 200,72 222,44',
+    path: '134,92 148,80 164,86 188,66 206,72 224,44',
     levels: [
       { y: 44, kind: 'tp', label: 'how.d.liquidity' },
       { y: 92, kind: 'entry', label: 'how.d.entry' },
@@ -222,7 +225,7 @@ const DIAGRAMS_OWN: Record<Exclude<StrategyId, 'FIBO_QM_H1' | 'FIBO_QM_H4' | 'FI
       { y: 143, kind: 'fib', label: 'how.d.prevLow' },
       { y: 160, kind: 'stop', label: 'how.d.stop' },
     ],
-    notes: [{ x: 56, y: 156, text: 'how.d.sweep' }, { x: 6, y: 16, text: 'how.d.biasBuy' }],
+    notes: [{ x: 76, y: 156, text: 'how.d.sweep' }, { x: 6, y: 86, text: 'how.d.yesterday' }, { x: 6, y: 16, text: 'how.d.biasBuy' }],
   },
   // Three bullish hourly candles at the zones /2 and /4; the stop under the first candle; at +10 the stop goes to the entry; the target is the upper demand level.
   MONTH_MID: {
@@ -294,7 +297,7 @@ const DIAGRAMS_OWN: Record<Exclude<StrategyId, 'FIBO_QM_H1' | 'FIBO_QM_H4' | 'FI
       { y: 120, kind: 'entry', label: 'how.d.entry' },
       { y: 172, kind: 'stop', label: 'how.d.stop2pips' },
     ],
-    notes: [{ x: 48, y: 186, text: 'how.d.firstOnly' }],
+    notes: [{ x: 48, y: 186, text: 'how.d.firstOnly' }, { x: 10, y: 40, text: 'how.d.tf1h' }],
   },
   // A grid around the centre: a hammer goes through a level below the centre and closes above it; the target is the centre.
   BRAT_30: {
@@ -391,8 +394,11 @@ function upsideDown(d: Diagram): Diagram {
   };
 }
 
+/** The Fibo QM rules are one and the same on every timeframe: the picture names the candles it works on. */
+const onFrame = (d: Diagram, text: TranslationKey): Diagram => ({ ...d, notes: [{ x: 10, y: 40, text }] });
+
 /** The Fibo QM variants on other timeframes draw the same picture as the 30-minute one. */
-const DIAGRAMS: Record<StrategyId, Diagram> = { ...DIAGRAMS_OWN, FIBO_QM_H1: DIAGRAMS_OWN.FIBO_QM, FIBO_QM_H4: DIAGRAMS_OWN.FIBO_QM, FIBO_QM_M5: DIAGRAMS_OWN.FIBO_QM };
+const DIAGRAMS: Record<StrategyId, Diagram> = { ...DIAGRAMS_OWN, FIBO_QM: onFrame(DIAGRAMS_OWN.FIBO_QM, 'how.d.tf30m'), FIBO_QM_H1: onFrame(DIAGRAMS_OWN.FIBO_QM, 'how.d.tf1h'), FIBO_QM_H4: onFrame(DIAGRAMS_OWN.FIBO_QM, 'how.d.tf4h'), FIBO_QM_M5: onFrame(DIAGRAMS_OWN.FIBO_QM, 'how.d.tf5m') };
 
 export function ExampleDiagram({ strategy, side }: { strategy: StrategyId; side?: 'BUY' | 'SELL' }) {
   const t = useT();
