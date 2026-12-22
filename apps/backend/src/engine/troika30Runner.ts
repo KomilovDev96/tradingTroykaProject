@@ -4,7 +4,7 @@ import {
   stepTroika30,
   t30PriceAt,
   t30Pnl,
-  T30_STEP_PIPS,
+  T30_TARGET_PIPS,
   T30_TIMEFRAME_MS,
   type T30Output,
   type T30Position,
@@ -16,11 +16,10 @@ import { createTradingSession } from '../db/sessionRepository';
 import {
   buildSignalId,
   closeTradeByStopLoss,
+  closeTradeByTakeProfit,
   closeTradeManually,
   countOpenTradesForSignal,
   createTradesForSignal,
-  markTargetsHit,
-  moveStopLoss,
   type TradeDTO,
 } from '../db/tradeRepository';
 import { CandleStore } from '../marketdata/candleStore';
@@ -28,6 +27,7 @@ import type { EngineRunnerConfig } from './runner';
 
 interface PendingClose {
   signalId: string;
+  reason: 'STOP_LOSS' | 'TAKE_PROFIT';
   exitPrice: number;
   exitTime: number;
   pnlPoints: number;
@@ -39,8 +39,7 @@ interface PendingClose {
  * are kept in AppSetting, so a restart does not fix a new price.
  *
  * Trade columns reuse (no schema change): movementStartTime = when the setup was armed, movementStartPrice = the BUY / SELL
- * level, high/lowDemand = the second levels, dailySpeed = the reference range, takeProfit1/2/3 = +10 / +20 / +30 pips
- * (steps of the trailing stop, not closing targets), stage = steps reached.
+ * level, high/lowDemand = the second levels, dailySpeed = the reference range, takeProfit1/2/3 = the single target.
  */
 export class Troika30Runner {
   private state: T30State = createT30State();
@@ -72,7 +71,7 @@ export class Troika30Runner {
       entryPrice: trade.entryPrice,
       stopLoss: trade.stopLoss,
       pip: this.pip,
-      stage: trade.stage,
+      takeProfit: trade.takeProfit1 ?? t30PriceAt({ direction: trade.direction, entryPrice: trade.entryPrice, pip: this.pip }, T30_TARGET_PIPS),
       signalTime: trade.movementStartTime,
       confirmationTime: trade.confirmationTime,
       level: trade.movementStartPrice,
@@ -138,11 +137,8 @@ export class Troika30Runner {
             result.output = { ...result.output, phase: 'WAITING', signal: 'WAIT', position: null, pnlPoints: null, state: result.state };
             this.openTradeSignalId = null;
           }
-        } else if (event.type === 'STOP_LOSS_MOVED' && this.openTradeSignalId) {
-          await moveStopLoss(this.openTradeSignalId, event.stopLoss, event.stage);
-          await markTargetsHit(this.openTradeSignalId, Math.min(event.stage, 3));
         } else if (event.type === 'POSITION_CLOSED' && event.reason !== 'MANUAL' && this.openTradeSignalId) {
-          this.pendingCloses.push({ signalId: this.openTradeSignalId, exitPrice: event.exitPrice, exitTime: event.exitTime, pnlPoints: event.pnlPoints });
+          this.pendingCloses.push({ signalId: this.openTradeSignalId, reason: event.reason, exitPrice: event.exitPrice, exitTime: event.exitTime, pnlPoints: event.pnlPoints });
           this.openTradeSignalId = null;
         }
       }
@@ -186,10 +182,10 @@ export class Troika30Runner {
         stopLoss: position.stopLoss,
         longTerm: {
           dailySpeed: position.range,
-          breakevenStep: T30_STEP_PIPS * position.pip,
-          takeProfit1: t30PriceAt(position, T30_STEP_PIPS),
-          takeProfit2: t30PriceAt(position, 2 * T30_STEP_PIPS),
-          takeProfit3: t30PriceAt(position, 3 * T30_STEP_PIPS),
+          breakevenStep: T30_TARGET_PIPS * position.pip,
+          takeProfit1: position.takeProfit,
+          takeProfit2: position.takeProfit,
+          takeProfit3: position.takeProfit,
           stage: 0,
           targetsHit: 0,
         },
@@ -202,7 +198,8 @@ export class Troika30Runner {
     while (this.pendingCloses.length > 0) {
       const close = this.pendingCloses[0];
       try {
-        await closeTradeByStopLoss(close.signalId, close.exitPrice, close.exitTime, close.pnlPoints);
+        if (close.reason === 'TAKE_PROFIT') await closeTradeByTakeProfit(close.signalId, close.exitPrice, close.exitTime, close.pnlPoints);
+        else await closeTradeByStopLoss(close.signalId, close.exitPrice, close.exitTime, close.pnlPoints);
       } catch (err) {
         console.error('[troyka-30] Failed to record position close, will retry on next tick:', err);
         return;

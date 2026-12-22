@@ -109,7 +109,7 @@ export function T30AnalysisTab() {
   );
 }
 
-/** Real time: the armed signal or the open position with its trailing stop. */
+/** Real time: the armed signal or the open position with its stop and target. */
 export function T30EntriesTab() {
   const t = useT();
   const o = useMarketStore((s) => s.t30Output);
@@ -124,7 +124,7 @@ export function T30EntriesTab() {
       ? [
           { price: mine.entryPrice, color: BLUE, title: t('fibo.d.entry'), lineStyle: 0 },
           { price: mine.stopLoss, color: RED, title: t('fibo.d.stop'), lineStyle: 0 },
-          { price: mine.takeProfit1, color: GREEN, title: 'TP1', lineStyle: 2 },
+          { price: mine.takeProfit1, color: GREEN, title: 'TP', lineStyle: 0 },
         ]
       : []),
   ];
@@ -152,12 +152,9 @@ export function T30EntriesTab() {
                 rows={[
                   { label: t('strat.e.entry'), price: mine.entryPrice, color: BLUE },
                   { label: t('strat.e.stop'), price: mine.stopLoss, color: RED },
-                  { label: 'TP1', price: mine.takeProfit1, color: GREEN },
-                  { label: 'TP2', price: mine.takeProfit2, color: GREEN },
-                  { label: 'TP3', price: mine.takeProfit3, color: GREEN },
+                  { label: 'TP', price: mine.takeProfit1, color: GREEN },
                 ]}
               />
-              <Typography.Text type="secondary">{t('t30.trail')}</Typography.Text>
               {pnl !== null && (
                 <Typography.Text strong style={{ color: pnl >= 0 ? 'var(--pos)' : 'var(--neg)', fontSize: 18 }}>
                   {pnl >= 0 ? '+' : ''}

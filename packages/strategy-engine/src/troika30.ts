@@ -9,7 +9,8 @@
  *  4. BUY level = (Low1 + Low2 + Low3) / 2.98, SELL level = (High1 + High2 + High3) / 3 — formed extremes of closed M30
  *     candles (two candles on each side). The entry is when the price reaches that level; it expires at the next
  *     recalculation or 08:00.
- *  5. Stop 5 pips, then trailing: +10 pips → entry, +20 → +10, +30 → +20 … No fixed target.
+ *  5. Stop Loss 40 pips, Take Profit 40 pips, both fixed. (The written rules had a 5-pip stop with 10-pip trailing;
+ *     the user changed it after the history check.)
  */
 import type { Candle } from './types';
 
@@ -20,8 +21,8 @@ const DAY_MS = 86_400_000;
 export const T30_UTC_OFFSET_MS = 5 * HOUR_MS;
 export const T30_ANALYSIS_HOUR = 8;
 export const T30_REFERENCE_HOUR = 12;
-export const T30_STOP_PIPS = 5;
-export const T30_STEP_PIPS = 10;
+export const T30_STOP_PIPS = 40;
+export const T30_TARGET_PIPS = 40;
 export const T30_BUY_DIVISOR = 2.98;
 export const T30_SELL_DIVISOR = 3;
 /** Candles on each side that make an extreme «formed». */
@@ -84,8 +85,7 @@ export interface T30Position {
   stopLoss: number;
   /** Price distance of one pip of this instrument. */
   pip: number;
-  /** Trailing steps of 10 pips already reached. */
-  stage: number;
+  takeProfit: number;
   /** The setup the entry came from. */
   signalTime: number;
   confirmationTime: number;
@@ -113,8 +113,7 @@ export interface T30Analytics {
 
 export type T30Event =
   | { type: 'SIGNAL_CONFIRMED'; signalId: string; position: T30Position }
-  | { type: 'STOP_LOSS_MOVED'; signalId: string; stopLoss: number; stage: number }
-  | { type: 'POSITION_CLOSED'; signalId: string; reason: 'STOP_LOSS' | 'MANUAL'; direction: T30Direction; entryPrice: number; stopLoss: number; exitPrice: number; exitTime: number; pnlPoints: number };
+  | { type: 'POSITION_CLOSED'; signalId: string; reason: 'STOP_LOSS' | 'TAKE_PROFIT' | 'MANUAL'; direction: T30Direction; entryPrice: number; stopLoss: number; exitPrice: number; exitTime: number; pnlPoints: number };
 
 export interface T30Input {
   currentPrice: number;
@@ -222,15 +221,8 @@ export const t30Pnl = (p: Pick<T30Position, 'direction' | 'entryPrice'>, price: 
 /** The price `pips` in the position's favour from the entry (negative — against it). */
 export const t30PriceAt = (p: Pick<T30Position, 'direction' | 'entryPrice' | 'pip'>, pips: number) => p.entryPrice + (p.direction === 'BUY' ? 1 : -1) * pips * p.pip;
 
-function closedEvent(p: T30Position, reason: 'STOP_LOSS' | 'MANUAL', price: number, time: number): T30Event {
+function closedEvent(p: T30Position, reason: 'STOP_LOSS' | 'TAKE_PROFIT' | 'MANUAL', price: number, time: number): T30Event {
   return { type: 'POSITION_CLOSED', signalId: p.signalId, reason, direction: p.direction, entryPrice: p.entryPrice, stopLoss: p.stopLoss, exitPrice: price, exitTime: time, pnlPoints: t30Pnl(p, price) };
-}
-
-/** Each 10 pips reached puts the stop one step behind; it never loosens. */
-export function trailT30(p: T30Position, price: number): T30Position {
-  const stage = Math.floor(t30Pnl(p, price) / (T30_STEP_PIPS * p.pip) + 1e-9);
-  if (stage <= p.stage) return p;
-  return { ...p, stage, stopLoss: t30PriceAt(p, (stage - 1) * T30_STEP_PIPS) };
 }
 
 /* ---------- step ---------- */
@@ -249,12 +241,9 @@ export function stepTroika30(state: T30State, input: T30Input): { state: T30Stat
     if (buy ? price <= activePosition.stopLoss : price >= activePosition.stopLoss) {
       events.push(closedEvent(activePosition, 'STOP_LOSS', price, now));
       activePosition = null;
-    } else {
-      const trailed = trailT30(activePosition, price);
-      if (trailed !== activePosition) {
-        activePosition = trailed;
-        events.push({ type: 'STOP_LOSS_MOVED', signalId: trailed.signalId, stopLoss: trailed.stopLoss, stage: trailed.stage });
-      }
+    } else if (buy ? price >= activePosition.takeProfit : price <= activePosition.takeProfit) {
+      events.push(closedEvent(activePosition, 'TAKE_PROFIT', price, now));
+      activePosition = null;
     }
   }
 
@@ -303,7 +292,7 @@ export function stepTroika30(state: T30State, input: T30Input): { state: T30Stat
         ...draft,
         signalId: `${setup.armedAt}-${setup.direction}`,
         stopLoss: t30PriceAt(draft, -T30_STOP_PIPS),
-        stage: 0,
+        takeProfit: t30PriceAt(draft, T30_TARGET_PIPS),
         signalTime: setup.armedAt,
         confirmationTime: now,
         level: setup.level,

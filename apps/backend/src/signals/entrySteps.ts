@@ -353,7 +353,7 @@ export const ENTRY_STEPS: Record<string, Record<Language, readonly string[]>> = 
       "Narx ikkinçi darajaga yetganda signal qidiriladi: pastda BUY, yuqorida SELL.",
       "BUY darajasi = oxirgi uçta minimum yiğindisi / 2.98, SELL darajasi = oxirgi uçta maksimum yiğindisi / 3.",
       "Narx şu darajaga kelganda kiriladi.",
-      "Stop 5 pips; har +10 pips da stop bir qadam surib boriladi.",
+      "Stop Loss va Take Profit 40 pipsdan.",
     ],
     ru: [
       "Мерка — высота (High − Low) свечи 12:00 три дня назад.",
@@ -361,7 +361,7 @@ export const ENTRY_STEPS: Record<string, Record<Language, readonly string[]>> = 
       "Сигнал ищем, когда цена дошла до второго уровня: внизу покупка, вверху продажа.",
       "Уровень BUY = сумма трёх последних минимумов / 2.98, уровень SELL = сумма трёх последних максимумов / 3.",
       "Входим, когда цена доходит до этого уровня.",
-      "Стоп 5 pips; на каждых +10 pips стоп передвигается на шаг.",
+      "Stop Loss и Take Profit по 40 pips.",
     ],
   },
 };

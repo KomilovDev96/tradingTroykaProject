@@ -10,8 +10,6 @@ import {
   referenceDay,
   stepTroika30,
   T30_TIMEFRAME_MS,
-  trailT30,
-  type T30Position,
   type T30State,
 } from '../src/troika30';
 import type { Candle } from '../src/types';
@@ -66,19 +64,6 @@ describe('formulas', () => {
   });
 });
 
-describe('trailing stop', () => {
-  const position = { direction: 'SELL', entryPrice: 2000, stopLoss: 2005, pip: 1, stage: 0 } as T30Position;
-
-  it('+10 → entry, +20 → +10, never back', () => {
-    expect(trailT30(position, 1991)).toBe(position);
-    const one = trailT30(position, 1990);
-    expect(one.stopLoss).toBe(2000);
-    const two = trailT30(one, 1979);
-    expect(two.stopLoss).toBe(1990);
-    expect(trailT30(two, 1995)).toBe(two);
-  });
-});
-
 describe('stepTroika30', () => {
   const h1 = [candle(tk('2026-12-18T12:00:00'), 2000, 2015), candle(tk('2026-12-22T08:00:00'), 1999, 2001, 2000)];
   // Three formed lows 1990, 1991, 1992.
@@ -104,14 +89,16 @@ describe('stepTroika30', () => {
 
   });
 
-  it('opens at the BUY level with a 5-pip stop and books the stop', () => {
+  it('opens at the BUY level with a 40-pip stop and target and books the stop', () => {
     let r = run(createT30State(), 2000, '2026-12-22T09:00:00');
     r = run(r.state, 1975, '2026-12-22T09:03:00');
     const state: T30State = { ...r.state, setup: { ...r.state.setup!, level: 1980 } };
     r = run(state, 1981, '2026-12-22T09:04:00');
-    expect(r.output.position).toMatchObject({ direction: 'BUY', entryPrice: 1981, stopLoss: 1976 });
-    r = run(r.state, 1976, '2026-12-22T09:05:00');
-    expect(r.output.events[0]).toMatchObject({ type: 'POSITION_CLOSED', pnlPoints: -5 });
+    expect(r.output.position).toMatchObject({ direction: 'BUY', entryPrice: 1981, stopLoss: 1941, takeProfit: 2021 });
+    const target = run(r.state, 2021, '2026-12-22T09:04:30');
+    expect(target.output.events[0]).toMatchObject({ type: 'POSITION_CLOSED', reason: 'TAKE_PROFIT', pnlPoints: 40 });
+    r = run(r.state, 1941, '2026-12-22T09:05:00');
+    expect(r.output.events[0]).toMatchObject({ type: 'POSITION_CLOSED', reason: 'STOP_LOSS', pnlPoints: -40 });
   });
 
   it('drops the setup at the next 08:00', () => {
