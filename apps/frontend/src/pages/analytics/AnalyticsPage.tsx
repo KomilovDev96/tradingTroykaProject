@@ -60,7 +60,6 @@ export function AnalyticsPage() {
 
       <div className={`af-content${busy ? ' af-content--busy' : ''}`} aria-busy={busy}>
         <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-          {isSuperAdmin && <PnlCalendar symbol={symbol} strategies={apiStrategies} timezone={timezone} />}
           {empty ? (
             <Card className="af-empty">
               <Empty
@@ -89,6 +88,7 @@ export function AnalyticsPage() {
               <DayOfWeekTable data={byDay.data} loading={byDay.isLoading} />
             </>
           )}
+          {isSuperAdmin && <PnlCalendar symbol={symbol} strategies={apiStrategies} timezone={timezone} />}
         </Space>
       </div>
     </div>
