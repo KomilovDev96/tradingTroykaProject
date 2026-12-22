@@ -46,6 +46,8 @@ export interface Diagram {
   levels: Level[];
   lines?: DLine[];
   notes?: DNote[];
+  /** A separate measuring candle (its wick is `h` high), not part of the price series. */
+  ref?: { x: number; y: number; h: number };
 }
 
 export const CANDLE_STEP = 24;
@@ -186,6 +188,7 @@ const DIAGRAMS_OWN: Record<string, Diagram> = {
       { y: 100, kind: 'zone', band: 16, label: 'how.d.ob', ly: 106 },
       { y: 108, kind: 'fib', label: 'how.d.ob50', ly: 118 },
       { y: 126, kind: 'moved', label: 'how.d.snrLevel', ly: 130 },
+      { y: 143, kind: 'fib', label: 'how.d.prevLow' },
       { y: 160, kind: 'stop', label: 'how.d.stop' },
     ],
     notes: [{ x: 56, y: 156, text: 'how.d.sweep' }, { x: 6, y: 16, text: 'how.d.biasBuy' }],
@@ -247,6 +250,60 @@ const DIAGRAMS_OWN: Record<string, Diagram> = {
       { y: 162, kind: 'stop', label: 'how.d.stop' },
     ],
   },
+  // The hourly Troika: the series starts after an opposite candle, the entry opens the 4th one, the stop sits 2 pips under the three.
+  HOURLY_TROIKA: {
+    candles: [{ o: 150, c: 164 }, { o: 164, c: 148 }, { o: 148, c: 134 }, { o: 134, c: 120 }],
+    path: '120,120 138,108 150,114 168,94 184,100 196,82 208,56 222,26',
+    levels: [
+      { y: 26, kind: 'tp', label: 'how.d.tp3' },
+      { y: 56, kind: 'tp', label: 'how.d.tp2' },
+      { y: 82, kind: 'tp', label: 'how.d.tp1' },
+      { y: 96, kind: 'moved', label: 'how.d.step2' },
+      { y: 108, kind: 'moved', label: 'how.d.step1' },
+      { y: 120, kind: 'entry', label: 'how.d.entry' },
+      { y: 172, kind: 'stop', label: 'how.d.stop2pips' },
+    ],
+    notes: [{ x: 48, y: 186, text: 'how.d.firstOnly' }],
+  },
+  // A grid around the centre: a hammer goes through a level below the centre and closes above it; the target is the centre.
+  BRAT_30: {
+    candles: [{ o: 72, c: 94 }, { o: 94, c: 114 }, { o: 116, c: 108, h: 106, l: 136, mark: true }],
+    path: '90,108 110,98 126,104 156,90',
+    levels: [
+      { y: 30, kind: 'moved', label: 'how.d.gridUpper' },
+      { y: 60, kind: 'fib', label: 'how.d.gridLevel' },
+      { y: 90, kind: 'tp', label: 'how.d.gridCentre' },
+      { y: 122, kind: 'fib', label: 'how.d.gridLevel', ly: 124 },
+      { y: 150, kind: 'moved', label: 'how.d.gridLower' },
+      { y: 170, kind: 'stop', label: 'how.d.stop' },
+    ],
+  },
+  // Exact proportions of the rules: R = High − Low of the 12:00 candle three days ago; levels at price ± R and a third of the
+  // difference (2R/3) further. The price falls to the second lower level, entry at (Low1+Low2+Low3)/2.98, stop and target 40 pips each.
+  TROYKA_30: {
+    x0: 104,
+    ref: { x: 12, y: 44, h: 51 },
+    swing: '6,95 20,122 30,144 42,124 56,145 68,126 80,147 96,132',
+    candles: [{ o: 158, c: 174, l: 180 }, { o: 174, c: 148 }, { o: 148, c: 118 }],
+    path: '164,124 178,108 190,114 208,94 224,82',
+    levels: [
+      { y: 10, kind: 'moved', label: 'how.d.level2High' },
+      { y: 44, kind: 'fib', label: 'how.d.level1High' },
+      { y: 95, kind: 'moved', label: 'how.d.fixed0800' },
+      { y: 82, kind: 'tp', label: 'how.d.tp40' },
+      { y: 124, kind: 'entry', label: 'how.d.buyLevel' },
+      { y: 146, kind: 'fib', label: 'how.d.level1Low' },
+      { y: 166, kind: 'stop', label: 'how.d.sl40' },
+      { y: 180, kind: 'moved', label: 'how.d.level2Low' },
+    ],
+    notes: [
+      { x: 22, y: 157, text: 'how.d.low3' },
+      { x: 48, y: 157, text: 'how.d.low2' },
+      { x: 74, y: 157, text: 'how.d.low1' },
+      { x: 28, y: 66, text: 'how.d.refName' },
+      { x: 28, y: 78, text: 'how.d.refWhen' },
+    ],
+  },
 };
 
 /** What the labels turn into in the mirrored (SELL) picture. */
@@ -261,6 +318,17 @@ const MIRROR: Record<string, string> = {
   'how.d.demandUp': 'how.d.demandDown',
   'how.d.demandDown': 'how.d.demandUp',
   'how.d.swingLow': 'how.d.swingHigh',
+  'how.d.prevLow': 'how.d.prevHigh',
+  'how.d.level1High': 'how.d.level1Low',
+  'how.d.level2High': 'how.d.level2Low',
+  'how.d.gridUpper': 'how.d.gridLower',
+  'how.d.gridLower': 'how.d.gridUpper',
+  'how.d.level1Low': 'how.d.level1High',
+  'how.d.level2Low': 'how.d.level2High',
+  'how.d.buyLevel': 'how.d.sellLevel',
+  'how.d.low1': 'how.d.high1',
+  'how.d.low2': 'how.d.high2',
+  'how.d.low3': 'how.d.high3',
 };
 
 /** The sell example is the buy one turned upside down (the colours of the candles turn with it). */
@@ -286,13 +354,14 @@ export function upsideDown(d: Diagram): Diagram {
     path: flipPoints(d.path),
     // A label is mirrored with its line: its baseline sits 3.5 below the middle of the text, so it moves 7 down after the flip.
     levels: d.levels.map((l) => ({ ...l, y: l.band ? flip(l.y + l.band) : flip(l.y), label: turn(l.label), ly: l.ly === undefined ? undefined : flip(l.ly) + 7 })),
+    ref: d.ref && { ...d.ref, y: flip(d.ref.y + d.ref.h) },
     lines: d.lines?.map((l) => ({ ...l, y1: flip(l.y1), y2: flip(l.y2), label: turn(l.label) })),
-    notes: d.notes?.map((n) => ({ ...n, y: Math.min(186, Math.max(12, flip(n.y))), text: turn(n.text) })),
+    notes: d.notes?.map((n) => ({ ...n, y: d.ref && n.text.startsWith('how.d.ref') ? flip(d.ref.y + d.ref.h) + (n.y - d.ref.y) : Math.min(186, Math.max(12, flip(n.y))), text: turn(n.text) })),
   };
 }
 
 /** The Fibo QM variants on other timeframes draw the same picture as the 30-minute one. */
-export const DIAGRAMS: Record<string, Diagram> = { ...DIAGRAMS_OWN, FIBO_QM_H1: DIAGRAMS_OWN.FIBO_QM, FIBO_QM_H4: DIAGRAMS_OWN.FIBO_QM, FIBO_QM_M5: DIAGRAMS_OWN.FIBO_QM, HOURLY_TROIKA: DIAGRAMS_OWN.TROYKA_H1, BRAT_30: DIAGRAMS_OWN.SR_ZONE, TROYKA_30: DIAGRAMS_OWN.SR_ZONE };
+export const DIAGRAMS: Record<string, Diagram> = { ...DIAGRAMS_OWN, FIBO_QM_H1: DIAGRAMS_OWN.FIBO_QM, FIBO_QM_H4: DIAGRAMS_OWN.FIBO_QM, FIBO_QM_M5: DIAGRAMS_OWN.FIBO_QM };
 
 
 export const DIAGRAM_LABELS: Record<'uz' | 'ru', Record<string, string>> = {
@@ -348,6 +417,29 @@ export const DIAGRAM_LABELS: Record<'uz' | 'ru', Record<string, string>> = {
     "how.d.zoneH4": "4 soatlik zona",
     "mm.zone.HALF": "/2 zona",
     "mm.zone.QUARTER": "/4 zona",
+    "how.d.buyLevel": "BUY = Σ Low / 2.98",
+    "how.d.firstOnly": "Faqat seriyaning birinçi troykasi",
+    "how.d.fixed0800": "08:00 narxi",
+    "how.d.gridCentre": "Markaz (maqsad)",
+    "how.d.gridLevel": "Tör darajasi",
+    "how.d.gridLower": "Tör pasti",
+    "how.d.gridUpper": "Tör tepasi",
+    "how.d.high1": "High1",
+    "how.d.high2": "High2",
+    "how.d.high3": "High3",
+    "how.d.level1High": "1-yuqori",
+    "how.d.level1Low": "1-pastki",
+    "how.d.level2High": "2-yuqori",
+    "how.d.level2Low": "2-pastki",
+    "how.d.low1": "Low1",
+    "how.d.low2": "Low2",
+    "how.d.low3": "Low3",
+    "how.d.refName": "3kun1soatoldin",
+    "how.d.refWhen": "12:00, 3 kun oldin",
+    "how.d.sellLevel": "SELL = Σ High / 3",
+    "how.d.sl40": "Stop Loss −40",
+    "how.d.stop2pips": "Stop (−2 pips)",
+    "how.d.tp40": "Take Profit +40",
   },
   ru: {
     "how.d.aria": "Схема примера сделки",
@@ -401,5 +493,28 @@ export const DIAGRAM_LABELS: Record<'uz' | 'ru', Record<string, string>> = {
     "how.d.zoneH4": "Зона 4 часа",
     "mm.zone.HALF": "Зона /2",
     "mm.zone.QUARTER": "Зона /4",
+    "how.d.buyLevel": "BUY = Σ Low / 2.98",
+    "how.d.firstOnly": "Только первая тройка серии",
+    "how.d.fixed0800": "Цена 08:00",
+    "how.d.gridCentre": "Центр (цель)",
+    "how.d.gridLevel": "Уровень сетки",
+    "how.d.gridLower": "Низ сетки",
+    "how.d.gridUpper": "Верх сетки",
+    "how.d.high1": "High1",
+    "how.d.high2": "High2",
+    "how.d.high3": "High3",
+    "how.d.level1High": "1-й верхний",
+    "how.d.level1Low": "1-й нижний",
+    "how.d.level2High": "2-й верхний",
+    "how.d.level2Low": "2-й нижний",
+    "how.d.low1": "Low1",
+    "how.d.low2": "Low2",
+    "how.d.low3": "Low3",
+    "how.d.refName": "3kun1soatoldin",
+    "how.d.refWhen": "12:00, 3 дня назад",
+    "how.d.sellLevel": "SELL = Σ High / 3",
+    "how.d.sl40": "Stop Loss −40",
+    "how.d.stop2pips": "Стоп (−2 пипса)",
+    "how.d.tp40": "Take Profit +40",
   },
 };

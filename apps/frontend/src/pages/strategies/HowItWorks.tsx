@@ -77,6 +77,8 @@ interface Diagram {
   levels: Level[];
   lines?: DLine[];
   notes?: DNote[];
+  /** A separate measuring candle (its wick is `h` high), not part of the price series. */
+  ref?: { x: number; y: number; h: number };
 }
 
 const CANDLE_STEP = 24;
@@ -307,24 +309,30 @@ const DIAGRAMS_OWN: Record<Exclude<StrategyId, 'FIBO_QM_H1' | 'FIBO_QM_H4' | 'FI
       { y: 170, kind: 'stop', label: 'how.d.stop' },
     ],
   },
-  // The price is fixed at 08:00, falls to the second lower level; the entry is at the level counted from the three last lows; stop and target are equal.
+  // Exact proportions of the rules: R = High − Low of the 12:00 candle three days ago; levels at price ± R and a third of the
+  // difference (2R/3) further. The price falls to the second lower level, entry at (Low1+Low2+Low3)/2.98, stop and target 40 pips each.
   TROYKA_30: {
     x0: 104,
-    swing: '6,22 18,62 30,108 42,88 56,112 68,90 80,106 98,128',
-    candles: [{ o: 128, c: 146, l: 150 }, { o: 146, c: 122 }, { o: 122, c: 90 }],
-    path: '164,96 180,80 190,86 208,68 224,56',
+    ref: { x: 12, y: 44, h: 51 },
+    swing: '6,95 20,122 30,144 42,124 56,145 68,126 80,147 96,132',
+    candles: [{ o: 158, c: 174, l: 180 }, { o: 174, c: 148 }, { o: 148, c: 118 }],
+    path: '164,124 178,108 190,114 208,94 224,82',
     levels: [
-      { y: 22, kind: 'moved', label: 'how.d.fixed0800' },
-      { y: 56, kind: 'tp', label: 'how.d.tp' },
-      { y: 74, kind: 'fib', label: 'how.d.level1Low' },
-      { y: 96, kind: 'entry', label: 'how.d.buyLevel' },
-      { y: 136, kind: 'stop', label: 'how.d.stop' },
-      { y: 150, kind: 'moved', label: 'how.d.level2Low' },
+      { y: 10, kind: 'moved', label: 'how.d.level2High' },
+      { y: 44, kind: 'fib', label: 'how.d.level1High' },
+      { y: 95, kind: 'moved', label: 'how.d.fixed0800' },
+      { y: 82, kind: 'tp', label: 'how.d.tp40' },
+      { y: 124, kind: 'entry', label: 'how.d.buyLevel' },
+      { y: 146, kind: 'fib', label: 'how.d.level1Low' },
+      { y: 166, kind: 'stop', label: 'how.d.sl40' },
+      { y: 180, kind: 'moved', label: 'how.d.level2Low' },
     ],
     notes: [
-      { x: 20, y: 124, text: 'how.d.low3' },
-      { x: 46, y: 127, text: 'how.d.low2' },
-      { x: 70, y: 121, text: 'how.d.low1' },
+      { x: 22, y: 157, text: 'how.d.low3' },
+      { x: 48, y: 157, text: 'how.d.low2' },
+      { x: 74, y: 157, text: 'how.d.low1' },
+      { x: 28, y: 66, text: 'how.d.refName' },
+      { x: 28, y: 78, text: 'how.d.refWhen' },
     ],
   },
 };
@@ -342,6 +350,8 @@ const MIRROR: Partial<Record<TranslationKey, TranslationKey>> = {
   'how.d.demandDown': 'how.d.demandUp',
   'how.d.swingLow': 'how.d.swingHigh',
   'how.d.prevLow': 'how.d.prevHigh',
+  'how.d.level1High': 'how.d.level1Low',
+  'how.d.level2High': 'how.d.level2Low',
   'how.d.gridUpper': 'how.d.gridLower',
   'how.d.gridLower': 'how.d.gridUpper',
   'how.d.level1Low': 'how.d.level1High',
@@ -375,8 +385,9 @@ function upsideDown(d: Diagram): Diagram {
     path: flipPoints(d.path),
     // A label is mirrored with its line: its baseline sits 3.5 below the middle of the text, so it moves 7 down after the flip.
     levels: d.levels.map((l) => ({ ...l, y: l.band ? flip(l.y + l.band) : flip(l.y), label: turn(l.label), ly: l.ly === undefined ? undefined : flip(l.ly) + 7 })),
+    ref: d.ref && { ...d.ref, y: flip(d.ref.y + d.ref.h) },
     lines: d.lines?.map((l) => ({ ...l, y1: flip(l.y1), y2: flip(l.y2), label: turn(l.label) })),
-    notes: d.notes?.map((n) => ({ ...n, y: Math.min(186, Math.max(12, flip(n.y))), text: turn(n.text) })),
+    notes: d.notes?.map((n) => ({ ...n, y: d.ref && n.text.startsWith('how.d.ref') ? flip(d.ref.y + d.ref.h) + (n.y - d.ref.y) : Math.min(186, Math.max(12, flip(n.y))), text: turn(n.text) })),
   };
 }
 
@@ -409,6 +420,12 @@ export function ExampleDiagram({ strategy, side }: { strategy: StrategyId; side?
             </text>
           </g>
         ))}
+        {d.ref && (
+          <g className="how-level how-level--fib">
+            <line x1={d.ref.x + 6} x2={d.ref.x + 6} y1={d.ref.y} y2={d.ref.y + d.ref.h} />
+            <rect x={d.ref.x} y={d.ref.y + 10} width={12} height={d.ref.h - 20} rx={2} fill="#e0a62b" />
+          </g>
+        )}
         {d.swing && <polyline className="how-swing" points={d.swing} />}
         {d.candles.map((c, i) => {
           const x = x0 + i * CANDLE_STEP;

@@ -65,6 +65,12 @@ export function schemePng(trade: Pick<SignalTrade, 'symbol' | 'strategy' | 'dire
     const ly = l.lx === undefined ? l.y2 + (l.y2 < l.y1 ? -6 : 12) : l.y1 + ((l.y2 - l.y1) * (l.lx - l.x1)) / (l.x2 - l.x1) - 6;
     out.push(text(lx * SCALE, ly * SCALE, label(l.label), fs, MUTED, 'font-weight="bold" text-anchor="end"'));
   }
+  if (d.ref) {
+    out.push(
+      `<line x1="${px(d.ref.x + 6)}" x2="${px(d.ref.x + 6)}" y1="${px(d.ref.y)}" y2="${px(d.ref.y + d.ref.h)}" stroke="${GOLD}" stroke-width="4"/>`,
+      `<rect x="${px(d.ref.x)}" y="${px(d.ref.y + 10)}" width="${px(12)}" height="${px(d.ref.h - 20)}" rx="5" fill="${GOLD}"/>`,
+    );
+  }
   if (d.swing) out.push(`<polyline points="${points(d.swing)}" fill="none" stroke="${MUTED}" stroke-width="4" stroke-dasharray="9 9" stroke-linejoin="round"/>`);
   d.candles.forEach((c, i) => {
     const x = x0 + i * CANDLE_STEP;
