@@ -1,3 +1,4 @@
+import { publicResults } from './db/publicResultsRepository';
 import { tradeWindow } from './marketdata/tradeWindow';
 import { entryReasons } from './marketdata/entryReasons';
 import { fetchCandles } from './marketdata/derivClient';
@@ -291,6 +292,11 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
   /** For the front page: the channel to subscribe to and whether it is required. Open to everyone. */
   app.get('/api/auth/landing', route(async (_req, res) => {
     res.json(await landingChannel());
+  }));
+
+  /** The scoreboard of the front page: aggregates only, no accounts and no single trades. Open to everyone. */
+  app.get('/api/public/results', route(async (_req, res) => {
+    res.json(await publicResults());
   }));
 
   /** The pictures of a slideshow post, for Telegram to fetch. Open: the name is random and lives a few minutes. */

@@ -1,108 +1,198 @@
-import { AimOutlined, BellOutlined, BulbOutlined, HistoryOutlined, SafetyOutlined, SendOutlined } from '@ant-design/icons';
+import {
+  AimOutlined, ArrowRightOutlined, BarChartOutlined, BellOutlined, CheckOutlined, CloseOutlined, LoginOutlined, SafetyOutlined, SendOutlined, SlidersOutlined, UserOutlined, WalletOutlined,
+} from '@ant-design/icons';
 import { Button } from 'antd';
 import { Link } from 'react-router-dom';
 import { useLandingChannel } from '../../entities/session/api/gate';
 import { LanguageSelect } from '../../features/switch-language/ui/LanguageSelect';
 import { useT } from '../../shared/i18n';
-import { AuthArt } from '../../widgets/auth-card/AuthArt';
+import { StrategyResults } from '../../widgets/strategy-results/StrategyResults';
+import './landing.css';
 
-const PROBLEMS = [
-  { key: 'entry', icon: <BulbOutlined /> },
-  { key: 'exit', icon: <AimOutlined /> },
-  { key: 'time', icon: <BellOutlined /> },
-  { key: 'trust', icon: <HistoryOutlined /> },
+const STEPS = [
+  { key: 's1', icon: <UserOutlined /> },
+  { key: 's2', icon: <SlidersOutlined /> },
+  { key: 's3', icon: <BellOutlined /> },
+  { key: 's4', icon: <WalletOutlined /> },
 ] as const;
-const INSIDE = ['signals', 'charts', 'strategies', 'stats'] as const;
+const WHY = [
+  { key: 'w1', icon: <BarChartOutlined /> },
+  { key: 'w2', icon: <AimOutlined /> },
+  { key: 'w3', icon: <SafetyOutlined /> },
+] as const;
+const DOES = ['yes1', 'yes2', 'yes3', 'yes4'] as const;
+const DOESNT = ['no1', 'no2', 'no3', 'no4'] as const;
+const FAQ = ['q1', 'q2', 'q3', 'q4', 'q5'] as const;
 
-/** What a visitor sees at the front door: what the app is, what it helps with and how to get in. */
+/** What a visitor sees at the front door: what this is, which strategy works, how to start and what is not promised. */
 export function LandingPage() {
   const t = useT();
   const { data } = useLandingChannel();
   const channel = data?.channel ?? null;
 
   const actions = (
-    <div className="landing__actions">
+    <div className="lp-actions">
       <Link to="/login">
-        <Button type="primary" size="large" icon={<SendOutlined />}>
-          {t('landing.enter')}
+        <Button type="primary" size="large" icon={<LoginOutlined />} className="lp-cta">
+          {t('lp.enter')}
         </Button>
       </Link>
+      <Button size="large" href="#results" className="lp-ghost">
+        {t('lp.seeResults')} <ArrowRightOutlined />
+      </Button>
       {channel && (
-        <Button size="large" href={channel.link} target="_blank" rel="noopener noreferrer">
-          {t('landing.channel')}
+        <Button size="large" type="link" icon={<SendOutlined />} href={channel.link} target="_blank" rel="noopener noreferrer" className="lp-channel">
+          {t('lp.channel')}
         </Button>
       )}
     </div>
   );
 
   return (
-    <div className="landing">
-      <header className="landing__bar">
-        <div className="brand-lockup" role="img" aria-label={t('app.name')}>
-          <img src="/brand/vantora-icon.png" alt="" className="brand-lockup__icon" />
-          <span className="brand-lockup__text">
-            VANTORA<span className="brand-lockup__fx">FX</span>
+    <div className="lp">
+      <header className="lp-bar">
+        <div className="lp-wrap lp-bar__in">
+          <div className="brand-lockup" role="img" aria-label={t('app.name')}>
+            <img src="/brand/vantora-icon.png" alt="" className="brand-lockup__icon" />
+            <span className="brand-lockup__text">
+              VANTORA<span className="brand-lockup__fx">FX</span>
+            </span>
+          </div>
+          <nav className="lp-nav">
+            <a href="#results">{t('lp.nav.results')}</a>
+            <a href="#how">{t('lp.nav.how')}</a>
+            <a href="#faq">{t('lp.nav.faq')}</a>
+          </nav>
+          <span className="lp-bar__end">
+            <LanguageSelect />
+            <Link to="/login">
+              <Button type="primary">{t('auth.submitLogin')}</Button>
+            </Link>
           </span>
         </div>
-        <span className="landing__barend">
-          <LanguageSelect />
-          <Link to="/login">
-            <Button type="primary">{t('auth.submitLogin')}</Button>
-          </Link>
-        </span>
       </header>
 
-      <section className="landing__hero">
-        <div>
-          <h1 className="display-font">{t('landing.title')}</h1>
-          <p>{t('landing.lead')}</p>
+      <section className="lp-hero">
+        <div className="lp-wrap lp-hero__in">
+          <div>
+            <span className="lp-pill">{t('lp.kicker')}</span>
+            <h1>{t('lp.title')}</h1>
+            <p className="lp-lead">{t('lp.lead')}</p>
+            {actions}
+            <p className="lp-warn">
+              <SafetyOutlined /> {t('lp.warn')}
+            </p>
+          </div>
+          <figure className="lp-signal">
+            <figcaption>
+              <span>{t('lp.example')}</span>
+              <b>XAU/USD</b>
+            </figcaption>
+            <div className="lp-signal__side">BUY ▲</div>
+            <dl>
+              <div>
+                <dt>{t('lp.entry')}</dt>
+                <dd>2 650.00</dd>
+              </div>
+              <div className="lp-signal__stop">
+                <dt>Stop Loss</dt>
+                <dd>2 646.00</dd>
+              </div>
+              <div className="lp-signal__take">
+                <dt>Take Profit</dt>
+                <dd>2 658.00</dd>
+              </div>
+            </dl>
+            <p>{t('lp.exampleText')}</p>
+          </figure>
+        </div>
+      </section>
+
+      <main className="lp-wrap lp-main">
+        <section id="results">
+          <h2>{t('lp.resultsTitle')}</h2>
+          <p className="lp-sub">{t('lp.resultsSub')}</p>
+          <StrategyResults limit={5} />
+        </section>
+
+        <section>
+          <h2>{t('lp.whyTitle')}</h2>
+          <ul className="lp-grid lp-grid--3">
+            {WHY.map(({ key, icon }) => (
+              <li key={key} className="lp-card">
+                <span className="lp-icon">{icon}</span>
+                <h3>{t(`lp.${key}.title` as const)}</h3>
+                <p>{t(`lp.${key}.text` as const)}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="how">
+          <h2>{t('lp.howTitle')}</h2>
+          <p className="lp-sub">{t('lp.howSub')}</p>
+          <ol className="lp-grid lp-grid--4">
+            {STEPS.map(({ key, icon }, i) => (
+              <li key={key} className="lp-card">
+                <span className="lp-num">{i + 1}</span>
+                <span className="lp-icon">{icon}</span>
+                <h3>{t(`lp.${key}.title` as const)}</h3>
+                <p>{key === 's1' && data?.required ? t('lp.s1.textChannel') : t(`lp.${key}.text` as const)}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section>
+          <h2>{t('lp.honestTitle')}</h2>
+          <div className="lp-grid lp-grid--2">
+            <div className="lp-card lp-card--yes">
+              <h3>{t('lp.yesTitle')}</h3>
+              <ul>
+                {DOES.map((k) => (
+                  <li key={k}>
+                    <CheckOutlined /> {t(`lp.${k}` as const)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="lp-card lp-card--no">
+              <h3>{t('lp.noTitle')}</h3>
+              <ul>
+                {DOESNT.map((k) => (
+                  <li key={k}>
+                    <CloseOutlined /> {t(`lp.${k}` as const)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section id="faq">
+          <h2>{t('lp.faqTitle')}</h2>
+          <div className="lp-faq">
+            {FAQ.map((k) => (
+              <details key={k}>
+                <summary>{t(`lp.${k}` as const)}</summary>
+                <p>{t(`lp.${k}a` as const)}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className="lp-final">
+          <h2>{t('lp.finalTitle')}</h2>
+          <p>{t('lp.finalText')}</p>
           {actions}
-        </div>
-        <div className="landing__art">
-          <AuthArt />
-        </div>
-      </section>
+        </section>
 
-      <section>
-        <h2>{t('landing.problemsTitle')}</h2>
-        <ul className="landing__cards">
-          {PROBLEMS.map(({ key, icon }) => (
-            <li key={key}>
-              <span className="landing__icon">{icon}</span>
-              <h3>{t(`landing.p.${key}.q` as const)}</h3>
-              <p>{t(`landing.p.${key}.a` as const)}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section>
-        <h2>{t('landing.insideTitle')}</h2>
-        <ul className="landing__list">
-          {INSIDE.map((key) => (
-            <li key={key}>{t(`landing.i.${key}` as const)}</li>
-          ))}
-        </ul>
-      </section>
-
-      <section>
-        <h2>{t('landing.howTitle')}</h2>
-        <ol className="landing__cards landing__cards--steps">
-          {[t('landing.how1'), data?.required ? t('landing.how2') : t('landing.how2free'), t('landing.how3')].map((text, i) => (
-            <li key={text}>
-              <span className="landing__icon">{i + 1}</span>
-              <p>{text}</p>
-            </li>
-          ))}
-        </ol>
-        {actions}
-      </section>
-
-      <footer className="landing__foot">
-        <SafetyOutlined />
-        <span>{t('landing.risk')}</span>
-        <Link to="/terms">{t('terms.link')}</Link>
-      </footer>
+        <footer className="lp-foot">
+          <SafetyOutlined />
+          <span>{t('lp.risk')}</span>
+          <Link to="/terms">{t('terms.link')}</Link>
+        </footer>
+      </main>
     </div>
   );
 }
