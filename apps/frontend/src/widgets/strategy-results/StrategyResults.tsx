@@ -11,7 +11,7 @@ const VARIANTS: Record<string, TranslationKey> = {
   FIBO_QM_H4: 'strategyName.fiboQmH4',
   FIBO_QM_M5: 'strategyName.fiboQmM5',
 };
-const nameKeyOf = (id: string) => VARIANTS[id] ?? CATALOG.find((s) => s.id === id)?.nameKey;
+export const strategyNameKey = (id: string) => VARIANTS[id] ?? CATALOG.find((s) => s.id === id)?.nameKey;
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString('ru-RU')}`;
 
@@ -23,7 +23,7 @@ export function StrategyResults({ limit = 6, linked = false }: { limit?: number;
   if (isPending) return <Skeleton active paragraph={{ rows: 5 }} />;
   if (isError) return <p className="res-note">{t('res.error')}</p>;
 
-  const known = data.strategies.filter((s) => nameKeyOf(s.strategy));
+  const known = data.strategies.filter((s) => strategyNameKey(s.strategy));
   if (known.length === 0) return <p className="res-note">{t('res.empty')}</p>;
 
   const ranked = known.filter((s) => s.trades >= ENOUGH).sort((a, b) => b.net - a.net);
@@ -38,7 +38,7 @@ export function StrategyResults({ limit = 6, linked = false }: { limit?: number;
       <>
         <span className={`res-place${place === 1 && s.net > 0 ? ' res-place--first' : ''}`}>{place || '·'}</span>
         <span className="res-name">
-          <b>{t(nameKeyOf(s.strategy) as TranslationKey)}</b>
+          <b>{t(strategyNameKey(s.strategy) as TranslationKey)}</b>
           <small>
             {place ? t('res.since', { date: new Date(s.since).toLocaleDateString('ru-RU') }) : t('res.young', { n: ENOUGH })}
           </small>

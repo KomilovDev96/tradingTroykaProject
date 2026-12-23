@@ -64,6 +64,84 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-final .lp-channel { color: #9ec5ff; }
 .lp-foot { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; font-size: 13px; opacity: 0.7; text-align: center; }
 
+/* ---------- depth in the opening: floor grid, solid candles, a card that turns after the mouse ---------- */
+.lp-hero { position: relative; overflow: hidden; isolation: isolate; }
+.lp-hero__in { position: relative; z-index: 1; }
+.lp-stage { position: absolute; inset: 0; pointer-events: none; }
+.lp-floor {
+  position: absolute; left: -40%; right: -40%; bottom: 0; height: 260px;
+  background:
+    repeating-linear-gradient(90deg, rgba(127, 240, 201, 0.22) 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(0deg, rgba(127, 240, 201, 0.22) 0 1px, transparent 1px 44px);
+  transform: perspective(420px) rotateX(64deg);
+  transform-origin: bottom center;
+  -webkit-mask-image: linear-gradient(to top, #000 15%, transparent 90%);
+  mask-image: linear-gradient(to top, #000 15%, transparent 90%);
+  animation: lp-run 3s linear infinite;
+}
+.lp-candles { position: absolute; right: 2%; bottom: 14px; display: flex; align-items: flex-end; gap: 26px; opacity: 0.34; }
+.lp-candle { position: relative; width: 18px; background: #12b886; transform-origin: bottom; animation: lp-rise 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+.lp-candle::before { content: ''; position: absolute; left: 100%; top: -5px; width: 10px; height: 100%; background: #0a7555; transform: skewY(-45deg); transform-origin: left top; margin-top: 5px; }
+.lp-candle::after { content: ''; position: absolute; left: 0; bottom: 100%; width: 100%; height: 10px; background: #5fe3bb; transform: skewX(-45deg); transform-origin: left bottom; }
+.lp-candle--down { background: #e5484d; }
+.lp-candle--down::before { background: #a5282c; }
+.lp-candle--down::after { background: #ff8a8e; }
+
+.lp-tilt { perspective: 1100px; animation: lp-float 6s ease-in-out infinite; }
+.lp-tilt__body { position: relative; transform-style: preserve-3d; transform: rotateX(var(--rx, 4deg)) rotateY(var(--ry, -11deg)); transition: transform 0.25s ease-out; }
+.lp-tilt .lp-signal { transform-style: preserve-3d; box-shadow: 0 40px 70px rgba(0, 0, 0, 0.5), 0 0 60px rgba(18, 184, 134, 0.22); }
+.lp-tilt .lp-signal figcaption { transform: translateZ(22px); }
+.lp-tilt .lp-signal__side { transform: translateZ(48px); }
+.lp-tilt .lp-signal dl { transform-style: preserve-3d; }
+.lp-tilt .lp-signal dl div { transform: translateZ(18px); box-shadow: 0 8px 18px rgba(11, 20, 38, 0.1); }
+.lp-tilt .lp-signal .lp-signal__take { transform: translateZ(34px); }
+.lp-coin { position: absolute; top: -44px; right: -6px; width: 66px; height: 66px; transform: translateZ(70px); }
+.lp-coin span {
+  display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%;
+  font-weight: 800; font-size: 22px; color: #6b4700;
+  background: radial-gradient(circle at 32% 28%, #fff3bf, #f6c344 55%, #b9820f);
+  border: 3px solid #ffd970; box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45), inset 0 0 0 4px rgba(185, 130, 15, 0.45);
+  animation: lp-spin 5s ease-in-out infinite;
+}
+
+/* ---------- the three leaders, face down until clicked ---------- */
+.lp-deck { list-style: none; margin: 8px auto 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; max-width: 860px; align-items: end; perspective: 1400px; }
+.lp-deck__2 { order: 1; }
+.lp-deck__1 { order: 2; }
+.lp-deck__3 { order: 3; }
+.lp-flip { display: block; width: 100%; height: 250px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; perspective: 1100px; }
+.lp-deck__1 .lp-flip { height: 290px; }
+.lp-flip__in { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.lp-flip:hover .lp-flip__in { transform: rotateY(-12deg) translateY(-6px); }
+.lp-flip--open .lp-flip__in, .lp-flip--open:hover .lp-flip__in { transform: rotateY(180deg); }
+.lp-flip__face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; box-sizing: border-box; border-radius: 20px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.lp-flip__face small { font-size: 13px; opacity: 0.8; }
+.lp-flip__front { background: linear-gradient(150deg, #12213d, var(--lp-navy) 60%, #0d3a31); color: #fff; border: 1px solid rgba(127, 240, 201, 0.35); box-shadow: 0 22px 40px rgba(11, 20, 38, 0.28); }
+.lp-deck__1 .lp-flip__front { border: 2px solid #f6c344; animation: lp-glow 2.4s ease-in-out infinite; }
+.lp-flip__mark { font-size: 76px; line-height: 1; color: #7ff0c9; text-shadow: 0 6px 0 rgba(0, 0, 0, 0.35), 0 0 28px rgba(127, 240, 201, 0.55); }
+.lp-deck__1 .lp-flip__mark { color: #ffd970; text-shadow: 0 6px 0 rgba(0, 0, 0, 0.35), 0 0 28px rgba(246, 195, 68, 0.6); }
+.lp-flip__back { transform: rotateY(180deg); background: var(--card); border: 1px solid var(--border-strong); box-shadow: 0 22px 40px rgba(11, 20, 38, 0.16); }
+.lp-deck__1 .lp-flip__back { border: 2px solid #f6c344; }
+.lp-flip__name { font-size: 17px; line-height: 1.3; }
+.lp-flip__net { font-size: 36px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.lp-flip__stats { margin-top: 6px; font-size: 13px; }
+.lp-locked { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 250px; padding: 16px; box-sizing: border-box; border-radius: 20px; border: 2px dashed var(--border-strong); background: repeating-linear-gradient(135deg, var(--card) 0 14px, #eef1f7 14px 28px); text-align: center; }
+.lp-locked small { font-size: 13px; opacity: 0.8; }
+.lp-locked__icon { font-size: 40px; color: #8c94aa; }
+.lp-locked__bar { width: 70%; height: 8px; border-radius: 4px; background: var(--border-strong); overflow: hidden; }
+.lp-locked__bar i { display: block; height: 100%; background: var(--lp-green); }
+.lp-deck__note { text-align: center; font-size: 13px; opacity: 0.65; margin: 18px 0 0; }
+.lp-deck__more { text-align: center; margin: 4px 0 16px; }
+
+.lp-grid .lp-card { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+.lp-grid .lp-card:hover { transform: perspective(700px) rotateX(5deg) translateY(-6px); box-shadow: 0 18px 30px rgba(11, 20, 38, 0.12); }
+
+@keyframes lp-run { to { background-position: 0 0, 0 44px; } }
+@keyframes lp-rise { from { transform: scaleY(0); } }
+@keyframes lp-float { 50% { transform: translateY(-12px); } }
+@keyframes lp-spin { 0%, 100% { transform: rotateY(-42deg); } 50% { transform: rotateY(42deg); } }
+@keyframes lp-glow { 50% { box-shadow: 0 0 34px rgba(246, 195, 68, 0.55); } }
+
 @media (max-width: 991px) {
   .lp-nav { display: none; }
   .lp-hero__in { grid-template-columns: 1fr; padding-block: 44px; gap: 32px; }
@@ -74,4 +152,21 @@ html:has(.lp) { scroll-behavior: smooth; }
   .lp-grid--2, .lp-grid--4 { grid-template-columns: 1fr; }
   .lp-main { gap: 52px; padding-block: 40px 24px; }
   .lp-bar .brand-lockup__text { display: none; }
+}
+
+@media (max-width: 991px) {
+  .lp-candles { display: none; }
+  .lp-tilt { margin-top: 30px; }   /* room for the coin: it must not cover the risk line above */
+  .lp-coin { top: -24px; }
+  .lp-tilt__body { transform: rotateX(var(--rx, 3deg)) rotateY(var(--ry, -5deg)); }
+}
+@media (max-width: 640px) {
+  .lp-deck { grid-template-columns: 1fr; max-width: 320px; }
+  .lp-deck li { order: 0; }
+  .lp-flip, .lp-deck__1 .lp-flip, .lp-locked { height: 210px; }
+  .lp-coin { top: -20px; width: 52px; height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-floor, .lp-candle, .lp-tilt, .lp-coin span, .lp-deck__1 .lp-flip__front { animation: none; }
+  .lp-tilt__body, .lp-flip__in, .lp-grid .lp-card { transition: none; }
 }

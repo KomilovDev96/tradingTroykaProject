@@ -6,7 +6,9 @@ import { Link } from 'react-router-dom';
 import { useLandingChannel } from '../../entities/session/api/gate';
 import { LanguageSelect } from '../../features/switch-language/ui/LanguageSelect';
 import { useT } from '../../shared/i18n';
-import { StrategyResults } from '../../widgets/strategy-results/StrategyResults';
+import { ENOUGH } from '../../widgets/strategy-results/constants';
+import { CandleStage, Tilt } from './Hero3D';
+import { LeaderCards } from './LeaderCards';
 import './landing.css';
 
 const STEPS = [
@@ -73,6 +75,7 @@ export function LandingPage() {
       </header>
 
       <section className="lp-hero">
+        <CandleStage />
         <div className="lp-wrap lp-hero__in">
           <div>
             <span className="lp-pill">{t('lp.kicker')}</span>
@@ -83,36 +86,38 @@ export function LandingPage() {
               <SafetyOutlined /> {t('lp.warn')}
             </p>
           </div>
-          <figure className="lp-signal">
-            <figcaption>
-              <span>{t('lp.example')}</span>
-              <b>XAU/USD</b>
-            </figcaption>
-            <div className="lp-signal__side">BUY ▲</div>
-            <dl>
-              <div>
-                <dt>{t('lp.entry')}</dt>
-                <dd>2 650.00</dd>
-              </div>
-              <div className="lp-signal__stop">
-                <dt>Stop Loss</dt>
-                <dd>2 646.00</dd>
-              </div>
-              <div className="lp-signal__take">
-                <dt>Take Profit</dt>
-                <dd>2 658.00</dd>
-              </div>
-            </dl>
-            <p>{t('lp.exampleText')}</p>
-          </figure>
+          <Tilt>
+            <figure className="lp-signal">
+              <figcaption>
+                <span>{t('lp.example')}</span>
+                <b>XAU/USD</b>
+              </figcaption>
+              <div className="lp-signal__side">BUY ▲</div>
+              <dl>
+                <div>
+                  <dt>{t('lp.entry')}</dt>
+                  <dd>2 650.00</dd>
+                </div>
+                <div className="lp-signal__stop">
+                  <dt>Stop Loss</dt>
+                  <dd>2 646.00</dd>
+                </div>
+                <div className="lp-signal__take">
+                  <dt>Take Profit</dt>
+                  <dd>2 658.00</dd>
+                </div>
+              </dl>
+              <p>{t('lp.exampleText')}</p>
+            </figure>
+          </Tilt>
         </div>
       </section>
 
       <main className="lp-wrap lp-main">
         <section id="results">
-          <h2>{t('lp.resultsTitle')}</h2>
-          <p className="lp-sub">{t('lp.resultsSub')}</p>
-          <StrategyResults limit={5} />
+          <h2>{t('lp.cards.title')}</h2>
+          <p className="lp-sub">{t('lp.cards.sub', { n: ENOUGH })}</p>
+          <LeaderCards />
         </section>
 
         <section>
