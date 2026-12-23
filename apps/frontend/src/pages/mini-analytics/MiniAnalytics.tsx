@@ -53,17 +53,18 @@ export function MiniAnalytics() {
         </div>
       ) : (
         <>
-          <div className="ma-hero" style={{ color: net >= 0 ? 'var(--pos)' : 'var(--neg)' }}>
-            <span>
+          <div className={`verdict verdict--${net > 0 ? 'pos' : net < 0 ? 'neg' : 'zero'}`}>
+            <b>{t(net > 0 ? 'an.plus' : net < 0 ? 'an.minus' : 'an.zero')}</b>
+            <strong className="ma-verdict__num">
               {net > 0 ? '+' : ''}
               {net.toFixed(2)}
               <small> {t('stats.pt')}</small>
-            </span>
-            <span className="ma-hero__label">{t('mini.an.result')}</span>
+            </strong>
+            <span>{t('kpi.net')}</span>
           </div>
           <div className="ma-grid">
-            <div className="ma-tile"><b>{s.trades}</b><span>{t('mini.an.trades')}</span></div>
-            <div className="ma-tile"><b>{Math.round(s.winRate)}%</b><span>{t('mini.an.win')}</span></div>
+            <div className="ma-tile"><b>{s.trades}</b><span>{t('mini.an.trades')}</span><small>{t('kpi.trades')}</small></div>
+            <div className="ma-tile"><b>{Math.round(s.winRate)}%</b><span>{t('mini.an.win')}</span><small>{t('kpi.win')}</small></div>
             <div className="ma-tile"><b style={{ color: 'var(--pos)' }}>{s.profit}</b><span>{t('mini.an.plus')}</span></div>
             <div className="ma-tile"><b style={{ color: 'var(--neg)' }}>{losses}</b><span>{t('mini.an.minus')}</span></div>
           </div>

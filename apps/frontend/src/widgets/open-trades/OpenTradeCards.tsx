@@ -40,7 +40,9 @@ export function OpenTradeCards({ trades, priceFor, now, onOpen }: Props) {
               </span>
             </header>
             <div className="feed-card__result">
-              <div className={`feed-pnl feed-pnl--${tone} display-font`}>{pnl === null ? '—' : pointsText(pnl, trade.symbol)}</div>
+              <div className={`feed-pnl feed-pnl--${tone} display-font`}>{pnl === null ? '—' : pointsText(pnl, trade.symbol, true)}
+                {pnl !== null && <span className="feed-pnl__unit">{t('stats.pt')}</span>}
+              </div>
               {half && <Tag color="success" style={{ margin: 0 }}>TP1 · 50%</Tag>}
             </div>
             <dl className="open-prices">

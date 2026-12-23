@@ -10,6 +10,7 @@ import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import { getJson } from '../../shared/api/httpClient';
 import { useT } from '../../shared/i18n';
 import { telegramTap } from '../../shared/telegram/miniApp';
+import { StrategyResults } from '../../widgets/strategy-results/StrategyResults';
 import type { MarketInfo } from '../../widgets/market-closed/MarketStatus';
 
 interface WatchItem {
@@ -83,7 +84,7 @@ export function MiniHome() {
           {trades.slice(0, 3).map((x) => (
             <li key={x.id}>
               <button type="button" className="mh-row" onClick={() => navigate('/trades')}>
-                <Tag color={x.direction === 'BUY' ? 'success' : 'error'} style={{ margin: 0 }}>{x.direction}</Tag>
+                <Tag color={x.direction === 'BUY' ? 'success' : 'error'} style={{ margin: 0 }}>{t(x.direction === 'BUY' ? 'feed.buy' : 'feed.sell')}</Tag>
                 <span className="mh-row__name">
                   <b>{instrumentName(x.symbol)}</b>
                   <small>{t('mini.entry')}: {priceText(x.entryPrice, x.symbol)}</small>
@@ -94,6 +95,11 @@ export function MiniHome() {
           ))}
         </ul>
       )}
+
+      <section>
+        <h2 className="mh-title mh-title--results">{t('home.results')}</h2>
+        <StrategyResults linked limit={3} />
+      </section>
 
       {!guideHidden && (
         <section className="mh-guide">

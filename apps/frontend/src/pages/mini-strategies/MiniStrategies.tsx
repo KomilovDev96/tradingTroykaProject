@@ -4,6 +4,11 @@ import { Link } from 'react-router-dom';
 import { useAuthorBook } from '../../entities/author/api/authors';
 import { CATALOG } from '../../entities/strategy/model/catalog';
 import { strategyColor } from '../../entities/strategy/model/types';
+import { usePublicResults } from '../../entities/results/api/results';
+import { useMarketStore } from '../../entities/market/model/store';
+import { GOLD } from '../../shared/lib/instrument';
+import { StrategyScore } from '../../widgets/strategy-results/StrategyScore';
+import { StrategySteps } from '../../widgets/strategy-results/StrategySteps';
 import { useMeQuery } from '../../entities/session/api/session';
 import { useT } from '../../shared/i18n';
 import { telegramTap } from '../../shared/telegram/miniApp';
@@ -19,11 +24,15 @@ export function MiniStrategies() {
   const isAdmin = useMeQuery().data?.role === 'SUPERADMIN';
   const { authorOf } = useAuthorBook();
   const list = CATALOG.filter((s) => !s.adminOnly || isAdmin);
+  // The scoreboard is counted on gold only, so it is not shown while another pair is picked.
+  const gold = useMarketStore((s) => s.symbol) === GOLD;
+  const { data: results } = usePublicResults();
 
   return (
     <div className="ms">
       <h1 className="ms-title">{t('strat.title')}</h1>
       <Typography.Text type="secondary">{t('mini.strat.sub')}</Typography.Text>
+      <StrategySteps />
       <div className="ms-pair">
         <PairSwitch />
         <Typography.Text type="secondary" className="ms-pair__hint">{t('mini.strat.pairHint')}</Typography.Text>
@@ -41,6 +50,7 @@ export function MiniStrategies() {
                 </span>
                 <b className="ms-card__name">{t(s.nameKey)}</b>
                 <span className="ms-card__desc">{t(s.descKey)}</span>
+                {gold && !s.adminOnly && <StrategyScore strategy={s.id} />}
                 {author && (
                   <span className="ms-card__author">
                     <Avatar size={18} src={author.avatar ?? undefined} style={{ background: author.color, fontSize: 9 }}>{author.name.trim().slice(0, 2).toUpperCase()}</Avatar>
@@ -55,6 +65,7 @@ export function MiniStrategies() {
           );
         })}
       </ul>
+      {gold && results && <p className="page-note">{t('res.note', { symbol: results.symbol })}</p>}
     </div>
   );
 }

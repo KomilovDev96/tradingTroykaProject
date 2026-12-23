@@ -2005,13 +2005,6 @@ html, body {
 .mt { padding: 16px 14px 8px; display: flex; flex-direction: column; gap: 10px; }
 .mt-title { margin: 0; font-size: 26px; }
 .mt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.mt-open { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--card); }
-.mt-open__top { display: flex; align-items: center; gap: 8px; }
-.mt-open__strategy { margin-inline-start: auto; font-size: 12px; color: var(--label); }
-.mt-open__pnl { font-size: 32px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.mt-open__pnl small { font-size: 14px; font-weight: 600; color: var(--label); }
-.mt-open__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-variant-numeric: tabular-nums; }
-.mt-open__grid small { display: block; font-size: 11px; color: var(--label); }
 .mt-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
 .mt-row__name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .mt-row__name small { font-size: 12px; color: var(--label); }
@@ -2021,9 +2014,6 @@ html, body {
 /* Mini App analytics */
 .ma { padding: 16px 14px 8px; display: flex; flex-direction: column; gap: 12px; }
 .ma-title { margin: 0; font-size: 26px; }
-.ma-hero { display: flex; flex-direction: column; font-size: 44px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; padding: 8px 2px; }
-.ma-hero small { font-size: 18px; font-weight: 600; color: var(--label); }
-.ma-hero__label { font-size: 13px; font-weight: 500; color: var(--label); }
 .ma-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .ma-tile { display: flex; flex-direction: column; gap: 2px; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
 .ma-tile b { font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -2403,3 +2393,9 @@ html, body {
 @media (max-width: 767px) { .page-steps { grid-template-columns: 1fr; gap: 8px; } }
 /* A client's filters scroll away with the page: pinned, they would cover half of the answer. */
 .af-page--client .af { position: static; }
+
+/* ---- Telegram screens: the same blocks as the site ---- */
+.ma-verdict__num { font-size: 40px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ma-verdict__num small { font-size: 18px; font-weight: 600; color: var(--label); }
+.ma-tile small { font-size: 11px; color: var(--label); opacity: 0.8; }
+.mh-title--results { margin-bottom: 10px; }

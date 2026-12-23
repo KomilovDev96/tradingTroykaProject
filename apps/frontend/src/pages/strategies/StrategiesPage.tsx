@@ -3,6 +3,7 @@ import { Avatar, Button, Empty, Input, Segmented, Tag, Typography } from 'antd';
 import { AppstoreOutlined, RightOutlined, UnorderedListOutlined, UserOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import { usePublicResults } from '../../entities/results/api/results';
+import { StrategySteps } from '../../widgets/strategy-results/StrategySteps';
 import { useMeQuery } from '../../entities/session/api/session';
 import { useT } from '../../shared/i18n';
 import { StrategyCard } from '../../widgets/strategy-card/StrategyCard';
@@ -77,14 +78,7 @@ export function StrategiesPage() {
         </Typography.Text>
       </div>
 
-      <ol className="page-steps">
-        {(['strat.step1', 'strat.step2', 'strat.step3'] as const).map((key, i) => (
-          <li key={key}>
-            <b>{i + 1}</b>
-            <span>{t(key)}</span>
-          </li>
-        ))}
-      </ol>
+      <StrategySteps />
 
       <div className="strat-toolbar">
         <Input.Search

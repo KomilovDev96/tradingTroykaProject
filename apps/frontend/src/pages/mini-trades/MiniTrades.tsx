@@ -1,51 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Empty, Tag, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import { fiboQmPnl } from '@troyka/strategy-engine';
 import { Link } from 'react-router-dom';
 import { useOpenTradesQuery, useTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO } from '../../entities/trade/model/types';
-import { isFiboQm, strategyNameKey, type StrategyId } from '../../entities/strategy/model/types';
-import { ClosePositionButton } from '../../features/close-position/ui/ClosePositionButton';
+import { strategyNameKey } from '../../entities/strategy/model/types';
 import { getJson } from '../../shared/api/httpClient';
 import { useT } from '../../shared/i18n';
+import { OpenTradeCards } from '../../widgets/open-trades/OpenTradeCards';
 import { TradeDetail } from '../../widgets/trade-detail/TradeDetail';
-import { instrumentName, pointsText, priceText } from '../../shared/lib/instrument';
+import { instrumentName, pointsText } from '../../shared/lib/instrument';
 import { formatTime } from '../../shared/lib/time';
 import { useMarketStore } from '../../entities/market/model/store';
 
 const STEP = 15;
-
-function OpenCard({ trade, price, onOpen }: { trade: TradeDTO; price: number | null; onOpen: () => void }) {
-  const t = useT();
-  const half = isFiboQm(trade.strategy) && trade.targetsHit >= 1 && trade.takeProfit1 !== null;
-  const pnl =
-    price === null
-      ? null
-      : half
-        ? fiboQmPnl({ direction: trade.direction, entryPrice: trade.entryPrice, takeProfit1: trade.takeProfit1!, targetsHit: 1 }, price)
-        : trade.direction === 'BUY' ? price - trade.entryPrice : trade.entryPrice - price;
-  return (
-    <li className="mt-open" style={{ cursor: 'pointer' }} onClick={(e) => { if (!(e.target as HTMLElement).closest('button,a')) onOpen(); }}>
-      <div className="mt-open__top">
-        <Tag color={trade.direction === 'BUY' ? 'success' : 'error'} style={{ margin: 0 }}>{trade.direction}</Tag>
-        <b>{instrumentName(trade.symbol)}</b>
-        <span className="mt-open__strategy">{t(strategyNameKey(trade.strategy))}</span>
-      </div>
-      <div className="mt-open__pnl" style={{ color: pnl === null ? undefined : pnl >= 0 ? 'var(--pos)' : 'var(--neg)' }}>
-        {pnl === null ? '—' : pointsText(pnl, trade.symbol, true)}
-        <small> {t('stats.pt')}</small>
-        {half && <Tag color="success" style={{ marginInlineStart: 8 }}>TP1 · 50%</Tag>}
-      </div>
-      <div className="mt-open__grid">
-        <span><small>{t('mini.entry')}</small>{priceText(trade.entryPrice, trade.symbol)}</span>
-        <span><small>{t('trades.colCurrent')}</small>{price !== null ? priceText(price, trade.symbol) : '—'}</span>
-        <span><small>Stop Loss</small>{priceText(trade.stopLoss, trade.symbol)}</span>
-      </div>
-      <ClosePositionButton strategy={trade.strategy as StrategyId} symbol={trade.symbol} block />
-    </li>
-  );
-}
 
 /** The Mini App's trades: open positions as cards with live result, then a short history (more on demand). */
 export function MiniTrades() {
@@ -58,6 +26,11 @@ export function MiniTrades() {
   const closed = useTradesQuery({ closedOnly: true }).data ?? [];
   const [shown, setShown] = useState(STEP);
   const [opened, setOpened] = useState<TradeDTO | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   return (
     <div className="mt">
@@ -70,11 +43,7 @@ export function MiniTrades() {
           <Link to="/strategies"><Button type="primary">{t('mini.cta.button')}</Button></Link>
         </Empty>
       ) : (
-        <ul className="mt-list">
-          {open.map((x) => (
-            <OpenCard key={x.id} trade={x} price={priceOf(x.symbol)} onOpen={() => setOpened(x)} />
-          ))}
-        </ul>
+        <OpenTradeCards trades={open} priceFor={priceOf} now={now} onOpen={setOpened} />
       )}
 
       <h2 className="mh-title">{t('mini.trades.history')}</h2>
@@ -86,7 +55,7 @@ export function MiniTrades() {
             const pnl = x.pnlPoints ?? 0;
             return (
               <li key={x.id} className="mt-row" role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setOpened(x)} onKeyDown={(e) => e.key === 'Enter' && setOpened(x)}>
-                <Tag color={x.direction === 'BUY' ? 'success' : 'error'} style={{ margin: 0 }}>{x.direction}</Tag>
+                <Tag color={x.direction === 'BUY' ? 'success' : 'error'} style={{ margin: 0 }}>{t(x.direction === 'BUY' ? 'feed.buy' : 'feed.sell')}</Tag>
                 <span className="mt-row__name">
                   <b>{instrumentName(x.symbol)}</b>
                   <small>{x.exitTime ? formatTime(x.exitTime, timezone, 'DD.MM HH:mm') : ''} · {t(strategyNameKey(x.strategy))}</small>
