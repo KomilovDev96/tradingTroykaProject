@@ -4,6 +4,7 @@ import {
 import { Button } from 'antd';
 import { Link } from 'react-router-dom';
 import { useLandingChannel } from '../../entities/session/api/gate';
+import { ThemeSwitch } from '../../features/switch-theme/ui/ThemeSwitch';
 import { LanguageSelect } from '../../features/switch-language/ui/LanguageSelect';
 import { useT } from '../../shared/i18n';
 import { ENOUGH } from '../../widgets/strategy-results/constants';
@@ -69,6 +70,7 @@ export function LandingPage() {
             <a href="#faq">{t('lp.nav.faq')}</a>
           </nav>
           <span className="lp-bar__end">
+            <ThemeSwitch />
             <LanguageSelect />
             <Link to="/login">
               <Button type="primary">{t('auth.submitLogin')}</Button>

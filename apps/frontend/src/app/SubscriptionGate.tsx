@@ -2,6 +2,7 @@ import { Alert, Button, Spin } from 'antd';
 import type { ReactNode } from 'react';
 import { useGateCheck, useGateQuery } from '../entities/session/api/gate';
 import { useLogout, useMeQuery } from '../entities/session/api/session';
+import { ThemeSwitch } from '../features/switch-theme/ui/ThemeSwitch';
 import { LanguageSelect } from '../features/switch-language/ui/LanguageSelect';
 import { useT } from '../shared/i18n';
 import { TelegramLogin } from '../widgets/auth-card/TelegramLogin';
@@ -24,7 +25,10 @@ export function SubscriptionGate({ children }: { children: ReactNode }) {
     <div className="consent">
       <div className="consent__glow" aria-hidden />
       <div className="consent__corner">
-        <LanguageSelect />
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <ThemeSwitch />
+          <LanguageSelect />
+        </span>
       </div>
       <div className="consent__card">
         <div className="consent__brand" role="img" aria-label={t('app.name')}>

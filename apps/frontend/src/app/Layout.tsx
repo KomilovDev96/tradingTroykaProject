@@ -4,6 +4,7 @@ import { Layout as AntLayout, Button, Drawer, Dropdown, Grid, Menu, Typography }
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLogout, useMeQuery } from '../entities/session/api/session';
 import { useMarketSocket } from '../features/market-data/model/useMarketSocket';
+import { ThemeSwitch } from '../features/switch-theme/ui/ThemeSwitch';
 import { LanguageSelect } from '../features/switch-language/ui/LanguageSelect';
 import { useT } from '../shared/i18n';
 import { useThemeStore } from '../shared/theme';
@@ -84,7 +85,10 @@ function SiteLayout() {
       <Typography.Text style={{ color: 'var(--sider-text)' }} ellipsis>
         {me.data?.name}
       </Typography.Text>
-      <LanguageSelect style={{ width: '100%' }} />
+      <div style={{ display: 'flex', gap: 8 }}>
+        <LanguageSelect style={{ flex: 1 }} />
+        <ThemeSwitch />
+      </div>
       <Button size="small" onClick={handleLogout} loading={logout.isPending}>
         {t('auth.logout')}
       </Button>
@@ -99,6 +103,7 @@ function SiteLayout() {
         <AntLayout.Header className="topbar">
           {logo}
           <Menu theme={menuTheme} mode="horizontal" selectedKeys={[selected]} items={mainItems} className="topbar__menu" />
+          <ThemeSwitch />
           <LanguageSelect />
           <Dropdown trigger={['click']} menu={{ items: [{ key: 'logout', icon: <LogoutOutlined />, label: t('auth.logout'), onClick: handleLogout }] }}>
             <Button type="text" icon={<UserOutlined />} loading={logout.isPending} className="topbar__account">
@@ -139,6 +144,9 @@ function SiteLayout() {
           ☰
         </Button>
         {logo}
+        <span style={{ marginInlineStart: 'auto' }}>
+          <ThemeSwitch />
+        </span>
       </AntLayout.Header>
       <Drawer placement="left" size={260} open={menuOpen} onClose={() => setMenuOpen(false)} styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column', background: 'var(--sider-bg)' } }} title={null} closable={false}>
         <div style={{ padding: '16px 16px 8px' }}>{logo}</div>

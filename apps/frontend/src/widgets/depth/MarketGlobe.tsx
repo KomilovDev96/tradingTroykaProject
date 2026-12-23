@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../shared/i18n';
+import { useThemeStore } from '../../shared/theme';
 import { CENTRES, centreStates, LAND, type CentreState } from './markets';
 import './depth.css';
 
 type Vec = [number, number, number];
 const RAD = Math.PI / 180;
 const TILT = 20 * RAD;
-const INK = '19, 22, 27';
-const RED = '209, 31, 41';
-const OPEN = '31, 122, 85';
+/** The globe is drawn on a canvas, so its colours live here rather than in CSS. */
+const PAINT = {
+  light: { ink: '19, 22, 27', red: '209, 31, 41', open: '31, 122, 85', top: '#ffffff', edge: '#dde0e5', rim: '255, 255, 255', shade: 'rgba(19, 22, 27, 0.18)', closed: '#8a919b' },
+  dark: { ink: '238, 240, 243', red: '240, 54, 60', open: '79, 199, 154', top: '#242933', edge: '#0b0d11', rim: '7, 8, 10', shade: 'rgba(160, 180, 210, 0.22)', closed: '#6b7380' },
+};
 
 /** A point on the unit sphere; z points at the viewer when the longitude is zero. */
 const toVec = (lon: number, lat: number): Vec => [Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD), Math.cos(lat * RAD) * Math.cos(lon * RAD)];
@@ -100,11 +103,14 @@ export function MarketGlobe({ states }: { states: CentreState[] }) {
   const spin = useRef(-45 * RAD);
   const info = useRef<{ open: boolean[]; names: string[] }>({ open: [], names: [] });
   const redraw = useRef<() => void>(() => {});
+  const themeName = useThemeStore((s) => s.name);
 
   useEffect(() => {
     info.current = { open: states.map((s) => s.open), names: states.map((s) => t(`globe.${s.id}`)) };
     redraw.current();
   }, [states, t]);
+
+  useEffect(() => redraw.current(), [themeName]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -122,10 +128,11 @@ export function MarketGlobe({ states }: { states: CentreState[] }) {
       const c = size / 2;
       const r = size * 0.4;
       const { open, names } = info.current;
+      const paint = PAINT[useThemeStore.getState().name];
       g.clearRect(0, 0, size, size);
 
       // a thin dial around the globe, marked like an instrument
-      g.strokeStyle = `rgba(${INK}, 0.14)`;
+      g.strokeStyle = `rgba(${paint.ink}, 0.14)`;
       g.lineWidth = 1;
       g.beginPath();
       g.arc(c, c, r * 1.17, 0, Math.PI * 2);
@@ -138,9 +145,9 @@ export function MarketGlobe({ states }: { states: CentreState[] }) {
       g.stroke();
 
       const body = g.createRadialGradient(c - r * 0.35, c - r * 0.4, r * 0.1, c, c, r);
-      body.addColorStop(0, '#ffffff');
-      body.addColorStop(1, '#dde0e5');
-      g.shadowColor = `rgba(${INK}, 0.18)`;
+      body.addColorStop(0, paint.top);
+      body.addColorStop(1, paint.edge);
+      g.shadowColor = paint.shade;
       g.shadowBlur = size / 16;
       g.shadowOffsetY = size / 40;
       g.fillStyle = body;
@@ -150,14 +157,14 @@ export function MarketGlobe({ states }: { states: CentreState[] }) {
       g.shadowColor = 'transparent';
       g.shadowBlur = 0;
       g.shadowOffsetY = 0;
-      g.strokeStyle = `rgba(${INK}, 0.12)`;
+      g.strokeStyle = `rgba(${paint.ink}, 0.12)`;
       g.stroke();
 
       const dot = Math.max(1, size / 300);
       for (const v of land()) {
         const [x, y, z] = turn(v, spin.current);
         if (z <= 0) continue;
-        g.fillStyle = `rgba(${INK}, ${0.14 + z * 0.56})`;
+        g.fillStyle = `rgba(${paint.ink}, ${0.14 + z * 0.56})`;
         g.fillRect(c + x * r - dot / 2, c - y * r - dot / 2, dot, dot);
       }
 
@@ -166,7 +173,7 @@ export function MarketGlobe({ states }: { states: CentreState[] }) {
       for (const [i, line] of ARCS.entries()) {
         const live = open[line.from] || open[line.to];
         const points = line.points.map((p) => turn(p, spin.current));
-        g.strokeStyle = `rgba(${INK}, ${live ? 0.6 : 0.18})`;
+        g.strokeStyle = `rgba(${paint.ink}, ${live ? 0.6 : 0.18})`;
         g.lineWidth = live ? 1.4 : 1;
         g.beginPath();
         let drawing = false;
@@ -182,8 +189,8 @@ export function MarketGlobe({ states }: { states: CentreState[] }) {
         g.stroke();
         const light = points[Math.floor((((time / 2600 + i * 0.27) % 1) * (points.length - 1)))]!;
         if (live && !still && shows(light)) {
-          g.fillStyle = `rgb(${RED})`;
-          g.shadowColor = `rgb(${RED})`;
+          g.fillStyle = `rgb(${paint.red})`;
+          g.shadowColor = `rgb(${paint.red})`;
           g.shadowBlur = 10;
           g.beginPath();
           g.arc(c + light[0] * r, c - light[1] * r, size / 190, 0, Math.PI * 2);
@@ -201,23 +208,23 @@ export function MarketGlobe({ states }: { states: CentreState[] }) {
         const py = c - y * r;
         if (open[i]) {
           const beat = still ? 0.5 : (time / 1800 + i * 0.3) % 1;
-          g.strokeStyle = `rgba(${OPEN}, ${0.85 * (1 - beat)})`;
+          g.strokeStyle = `rgba(${paint.open}, ${0.85 * (1 - beat)})`;
           g.lineWidth = 1.5;
           g.beginPath();
           g.arc(px, py, size / 110 + beat * (size / 30), 0, Math.PI * 2);
           g.stroke();
         }
-        g.fillStyle = open[i] ? `rgb(${OPEN})` : '#8a919b';
+        g.fillStyle = open[i] ? `rgb(${paint.open})` : paint.closed;
         g.beginPath();
         g.arc(px, py, size / 120, 0, Math.PI * 2);
         g.fill();
-        // a white rim keeps the name readable over the dots
+        // a rim in the background colour keeps the name readable over the dots
         const label = names[i] ?? '';
-        g.strokeStyle = `rgba(255, 255, 255, ${0.5 + z * 0.4})`;
+        g.strokeStyle = `rgba(${paint.rim}, ${0.5 + z * 0.4})`;
         g.lineWidth = 3;
         g.lineJoin = 'round';
         g.strokeText(label, px + size / 70, py - size / 60);
-        g.fillStyle = `rgba(${INK}, ${0.45 + z * 0.55})`;
+        g.fillStyle = `rgba(${paint.ink}, ${0.45 + z * 0.55})`;
         g.fillText(label, px + size / 70, py - size / 60);
       });
     };

@@ -2152,6 +2152,8 @@ export const uzLatn: Dictionary = {
   'globe.open': "oçiq",
   'globe.closed': "yopiq",
   'globe.hint': "Sessiyalar jadval böyiça, bayramlar hisobga olinmagan. Globusni siçqonça bilan burish mumkin.",
+  'theme.toLight': "Yoruğ mavzu",
+  'theme.toDark': "Qoronği mavzu",
   'lp.cards.note': "Bu ötgan natijalar. Ular kelajakdagi foydani kafolatlamaydi.",
   'lp.whyTitle': "Bu nima uçun kerak",
   'lp.w1.title': "Strategiyalarni soliştiriş",

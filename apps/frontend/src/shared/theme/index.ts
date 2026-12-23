@@ -1,13 +1,33 @@
 import { theme, type ThemeConfig } from 'antd';
 import { create } from 'zustand';
 
-/** `light`: ink on off-white, the look of the whole site. `neon`: the dark set, not used at the moment. */
-export type ThemeName = 'neon' | 'light';
+/** `dark`: off-white on near-black, what the site opens with. `light`: ink on off-white. */
+export type ThemeName = 'dark' | 'light';
 
-// One look for everyone. The dark `neon` set is kept in case the super admin asks for it back.
-export const useThemeStore = create<{ name: ThemeName }>(() => ({ name: 'light' }));
+/** The visitor's own choice, kept on this device. */
+const STORED = 'vantora.look';
 
-// Set before the first render so there is no flash of unstyled colours.
+function initialTheme(): ThemeName {
+  try {
+    return localStorage.getItem(STORED) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+export const useThemeStore = create<{ name: ThemeName }>(() => ({ name: initialTheme() }));
+
+export function applyTheme(name: ThemeName) {
+  document.documentElement.dataset.theme = name;
+  try {
+    localStorage.setItem(STORED, name);
+  } catch {
+    // storage blocked: the theme still holds for this visit
+  }
+  useThemeStore.setState({ name });
+}
+
+// Set before the first render so there is no flash of the other theme.
 document.documentElement.dataset.theme = useThemeStore.getState().name;
 
 const FONT = "Onest, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
@@ -50,45 +70,58 @@ export const ANTD_THEMES: Record<ThemeName, ThemeConfig> = {
       Segmented: { ...PILL, borderRadiusXS: 999 },
     },
   },
-  neon: {
+  dark: {
     algorithm: theme.darkAlgorithm,
     token: {
-      colorPrimary: '#28E6A5',
-      colorSuccess: '#28E6A5',
-      colorError: '#FF5D6C',
-      colorInfo: '#2F7BFF',
-      colorLink: '#5B9BFF',
-      colorPrimaryHover: '#5CF2C0',
-      colorWarning: '#FF9F43',
-      colorBgBase: '#050B1A',
-      colorBgLayout: '#050B1A',
-      colorBgContainer: '#0B1426',
-      colorBgElevated: '#101B31',
-      colorBorder: '#26344A',
-      colorBorderSecondary: '#1B2840',
-      colorTextLightSolid: '#050B1A',
-      colorTextSecondary: 'rgba(255, 255, 255, 0.78)',
-      colorTextDescription: 'rgba(255, 255, 255, 0.66)',
-      colorTextTertiary: 'rgba(255, 255, 255, 0.58)',
-      colorTextPlaceholder: 'rgba(255, 255, 255, 0.45)',
-      colorTextQuaternary: 'rgba(255, 255, 255, 0.4)',
+      colorPrimary: '#EEF0F3',
+      colorPrimaryHover: '#FFFFFF',
+      colorPrimaryActive: '#C9CDD4',
+      colorTextLightSolid: '#0B0C0F',
+      colorSuccess: '#4FC79A',
+      colorSuccessBg: 'rgba(79, 199, 154, 0.14)',
+      colorSuccessBorder: 'rgba(79, 199, 154, 0.38)',
+      colorError: '#F0616A',
+      colorErrorBg: 'rgba(240, 97, 106, 0.14)',
+      colorErrorBorder: 'rgba(240, 97, 106, 0.38)',
+      colorInfo: '#8F96A0',
+      colorWarning: '#E5A23D',
+      colorLink: '#EEF0F3',
+      colorLinkHover: '#F0363C',
+      colorTextBase: '#EEF0F3',
+      colorBgBase: '#07080A',
+      colorBgLayout: '#07080A',
+      colorBgContainer: '#0E1014',
+      colorBgElevated: '#171A20',
+      colorBorder: '#2A2E36',
+      colorBorderSecondary: '#1C1F26',
+      colorTextSecondary: 'rgba(238, 240, 243, 0.76)',
+      colorTextDescription: 'rgba(238, 240, 243, 0.64)',
+      colorTextTertiary: 'rgba(238, 240, 243, 0.56)',
+      colorTextPlaceholder: 'rgba(238, 240, 243, 0.4)',
+      colorTextQuaternary: 'rgba(238, 240, 243, 0.36)',
       borderRadius: 12,
-      borderRadiusLG: 20,
+      borderRadiusLG: 18,
       fontFamily: FONT,
     },
     components: {
-      Layout: { siderBg: '#070F20', headerBg: '#070F20', bodyBg: '#050B1A' },
+      Layout: { siderBg: '#0B0D10', headerBg: '#0B0D10', bodyBg: '#07080A' },
       Menu: {
         darkItemBg: 'transparent',
-        darkItemSelectedBg: 'rgba(40, 230, 165, 0.14)',
-        darkItemSelectedColor: '#28E6A5',
-        darkItemColor: 'rgba(217, 222, 230, 0.78)',
-        darkItemHoverBg: 'rgba(255, 255, 255, 0.07)',
-        // Without it antd takes colorTextLightSolid, which is dark here (text of the green buttons): invisible.
+        darkItemSelectedBg: 'rgba(255, 255, 255, 0.1)',
+        darkItemSelectedColor: '#FFFFFF',
+        darkItemColor: 'rgba(238, 240, 243, 0.7)',
+        darkItemHoverBg: 'rgba(255, 255, 255, 0.06)',
+        // Without it antd takes colorTextLightSolid, which is dark here (text of the light buttons): invisible.
         darkItemHoverColor: '#FFFFFF',
       },
-      Card: { borderRadiusLG: 20 },
-      Button: { colorPrimary: '#28E6A5', colorPrimaryHover: '#5CF2C0', colorPrimaryActive: '#1DBF87', defaultHoverBorderColor: '#28E6A5', defaultHoverColor: '#5CF2C0', primaryShadow: '0 2px 14px rgba(40, 230, 165, 0.25)', fontWeight: 600 },
+      Card: { borderRadiusLG: 18 },
+      Button: { ...PILL, fontWeight: 600, primaryShadow: 'none', defaultShadow: 'none' },
+      Segmented: { ...PILL, borderRadiusXS: 999 },
+      // white ticks and knobs would vanish on a white track
+      Switch: { colorPrimary: '#2F9E75', colorPrimaryHover: '#37B486' },
+      Checkbox: { colorPrimary: '#2F9E75', colorPrimaryHover: '#37B486' },
+      Radio: { colorPrimary: '#2F9E75', colorPrimaryHover: '#37B486' },
+      Tooltip: { colorBgSpotlight: '#282C34', colorTextLightSolid: '#EEF0F3' },
     },
   },
 };
@@ -96,5 +129,5 @@ export const ANTD_THEMES: Record<ThemeName, ThemeConfig> = {
 /** Colors for canvas-based code (lightweight-charts) that cannot read CSS variables. */
 export const CHART_PALETTE: Record<ThemeName, { bg: string; text: string; grid: string; up: string; down: string }> = {
   light: { bg: '#ffffff', text: '#4b525c', grid: '#eef0f2', up: '#1a8f63', down: '#c0392b' },
-  neon: { bg: '#070f20', text: '#c9d1de', grid: '#111c31', up: '#3ddc97', down: '#ff5d6c' },
+  dark: { bg: '#0e1014', text: '#9aa1ac', grid: '#1a1d23', up: '#4fc79a', down: '#f0616a' },
 };

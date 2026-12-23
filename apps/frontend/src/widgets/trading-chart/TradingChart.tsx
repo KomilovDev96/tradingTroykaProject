@@ -132,6 +132,18 @@ export function TradingChart(props: TradingChartProps) {
     };
   }, []);
 
+  // the chart is drawn on a canvas: it is told the new colours when the theme is switched
+  const themeName = useThemeStore((s) => s.name);
+  useEffect(() => {
+    const palette = CHART_PALETTE[themeName];
+    paletteRef.current = palette;
+    chartRef.current?.applyOptions({
+      layout: { background: { type: ColorType.Solid, color: palette.bg }, textColor: palette.text },
+      grid: { vertLines: { color: palette.grid }, horzLines: { color: palette.grid } },
+    });
+    seriesRef.current?.applyOptions({ upColor: palette.up, downColor: palette.down, wickUpColor: palette.up, wickDownColor: palette.down });
+  }, [themeName]);
+
   // Price scale precision follows the pair on screen (gold 2 decimals, EUR/USD 5).
   const symbol = useMarketStore((s) => s.symbol);
   useEffect(() => {

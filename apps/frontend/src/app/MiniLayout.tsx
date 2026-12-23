@@ -4,6 +4,7 @@ import { AppstoreOutlined, BarChartOutlined, EllipsisOutlined, FileTextOutlined,
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useMeQuery } from '../entities/session/api/session';
 import { useMarketSocket } from '../features/market-data/model/useMarketSocket';
+import { ThemeSwitch } from '../features/switch-theme/ui/ThemeSwitch';
 import { useT } from '../shared/i18n';
 import { ADMIN_SECTIONS, adminTitle } from '../pages/admin/sections';
 import { telegramBackButton, telegramTap } from '../shared/telegram/miniApp';
@@ -63,6 +64,9 @@ export function MiniLayout() {
             VANTORA<span className="brand-lockup__fx">FX</span>
           </span>
         </Link>
+        <span style={{ marginInlineStart: 'auto' }}>
+          <ThemeSwitch />
+        </span>
       </header>
       <main className="mini-main">
         <Outlet />

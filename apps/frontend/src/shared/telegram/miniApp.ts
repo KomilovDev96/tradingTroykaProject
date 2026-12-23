@@ -1,3 +1,5 @@
+import { useThemeStore } from '../theme';
+
 interface Inset {
   top: number;
   bottom: number;
@@ -59,10 +61,14 @@ export function initTelegramMiniApp() {
   app.ready();
   app.expand();
   // Match Telegram's own bars to the app and keep a downward swipe from closing it while scrolling charts.
-  const light = document.documentElement.dataset.theme !== 'neon';
-  app.setHeaderColor?.(light ? '#ffffff' : '#050b1a');
-  app.setBackgroundColor?.(light ? '#f3f4f5' : '#050b1a');
-  app.setBottomBarColor?.(light ? '#ffffff' : '#0b1426');
+  const paint = () => {
+    const light = useThemeStore.getState().name === 'light';
+    app.setHeaderColor?.(light ? '#ffffff' : '#0e1014');
+    app.setBackgroundColor?.(light ? '#f3f4f5' : '#07080a');
+    app.setBottomBarColor?.(light ? '#ffffff' : '#0e1014');
+  };
+  paint();
+  useThemeStore.subscribe(paint);
   app.disableVerticalSwipes?.();
 
   // Safe areas: notch / Telegram's own header in fullscreen mode. env() covers the notch, the vars cover Telegram's UI.

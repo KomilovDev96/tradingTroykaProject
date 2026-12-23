@@ -2,6 +2,7 @@ import { CheckCircleFilled, GiftOutlined, LockOutlined, SafetyCertificateOutline
 import { Alert, Button, Checkbox } from 'antd';
 import { useState, type ReactNode } from 'react';
 import { useAcceptTerms, useLogout, useMeQuery } from '../entities/session/api/session';
+import { ThemeSwitch } from '../features/switch-theme/ui/ThemeSwitch';
 import { LanguageSelect } from '../features/switch-language/ui/LanguageSelect';
 import { useLanguageStore, useT } from '../shared/i18n';
 import { LEGAL, TERMS_VERSION } from '../shared/legal/terms';
@@ -25,7 +26,10 @@ export function ConsentGate({ children }: { children: ReactNode }) {
     <div className="consent">
       <div className="consent__glow" aria-hidden />
       <div className="consent__corner">
-        <LanguageSelect />
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <ThemeSwitch />
+          <LanguageSelect />
+        </span>
       </div>
       <div className="consent__card">
         <div className="consent__brand" role="img" aria-label={t('app.name')}>

@@ -2,14 +2,14 @@
 .gl-globe { display: block; width: 100%; aspect-ratio: 1; touch-action: pan-y; cursor: grab; }
 .gl-globe:active { cursor: grabbing; }
 .gl-sessions { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.gl-session { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.75); color: var(--label); }
+.gl-session { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--label); }
 .gl-session__city { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gl-session b { font-size: 19px; line-height: 1.2; font-weight: 600; color: var(--strong); font-variant-numeric: tabular-nums; }
 .gl-session small { display: flex; align-items: center; gap: 6px; font-size: 11px; }
-.gl-session small::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #b6bcc5; }
-.gl-session--open { border-color: var(--border-strong); background: #fff; box-shadow: 0 6px 16px -10px rgba(19, 22, 27, 0.35); }
+.gl-session small::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--muted-title); }
+.gl-session--open { border-color: var(--border-strong); background: var(--lift); box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.35); }
 .gl-session--open small { color: var(--pos); }
-.gl-session--open small::before { background: var(--pos); box-shadow: 0 0 0 3px rgba(31, 122, 85, 0.16); }
+.gl-session--open small::before { background: var(--pos); box-shadow: 0 0 0 3px var(--pos-wash); }
 .gl-hint { margin: 10px 0 0; font-size: 12px; color: var(--label); }
 
 /* front page: the globe with the sample signal resting on its lower edge */
@@ -41,8 +41,8 @@ button.ld-card:hover { transform: translateY(-4px); box-shadow: 0 22px 36px -18p
 .ld-card__stats { margin-top: 6px; font-size: 13px; color: var(--silver); }
 .ld-card__reveal { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); padding: 8px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--accent-ink); background: var(--accent); }
 .ld-card--locked { border-style: dashed; background: transparent; box-shadow: none; }
-.ld-card__lock { font-size: 24px; color: #9aa1ac; }
-.ld-card__bar { width: 70%; height: 4px; border-radius: 2px; background: #e3e5e9; overflow: hidden; }
+.ld-card__lock { font-size: 24px; color: var(--muted-title); }
+.ld-card__bar { width: 70%; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
 .ld-card__bar i { display: block; height: 100%; background: var(--accent); }
 
 .lp-deck__note { text-align: center; font-size: 13px; color: var(--label); margin: 16px 0 0; }
@@ -50,8 +50,8 @@ button.ld-card:hover { transform: translateY(-4px); box-shadow: 0 22px 36px -18p
 .lp-deck__open { display: block; margin-top: 10px; text-align: center; font-weight: 600; font-size: 14px; }
 .lp-deck__open--wait { visibility: hidden; }
 
-/* signed-in home page: a white panel with the sessions, the globe and the cards */
-.home-stage { padding: 28px 28px 30px; margin-bottom: 14px; border-radius: 22px; border: 1px solid var(--border); background: radial-gradient(60% 80% at 88% 0%, #ffffff, transparent 70%), #fafafb; }
+/* signed-in home page: a panel with the sessions, the globe and the cards */
+.home-stage { padding: 28px 28px 30px; margin-bottom: 14px; border-radius: 22px; border: 1px solid var(--border); background: radial-gradient(60% 80% at 88% 0%, var(--lift), transparent 70%), var(--card); }
 .home-stage__top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; align-items: center; }
 .home-stage__top .gl-globe { max-width: 320px; margin: 0 auto; }
 .home-stage h2 { margin: 0 0 6px; font-size: clamp(22px, 2.6vw, 30px); font-weight: 600 !important; }
