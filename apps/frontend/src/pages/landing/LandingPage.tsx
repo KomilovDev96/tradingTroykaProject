@@ -7,9 +7,13 @@ import { useLandingChannel } from '../../entities/session/api/gate';
 import { ThemeSwitch } from '../../features/switch-theme/ui/ThemeSwitch';
 import { LanguageSelect } from '../../features/switch-language/ui/LanguageSelect';
 import { useT } from '../../shared/i18n';
+import { Reveal } from '../../shared/motion/motion';
+import { ResultsTape } from '../../widgets/live/ResultsTape';
+import { StatsBand } from '../../widgets/live/StatsBand';
 import { ENOUGH } from '../../widgets/strategy-results/constants';
 import { MarketGlobe, SessionList, useCentres } from '../../widgets/depth/MarketGlobe';
 import { LeaderCards } from '../../widgets/depth/LeaderCards';
+import { FlowLines, ScrollLine } from './HeroMotion';
 import './landing.css';
 
 const STEPS = [
@@ -57,6 +61,7 @@ export function LandingPage() {
   return (
     <div className="lp">
       <header className="lp-bar">
+        <ScrollLine />
         <div className="lp-wrap lp-bar__in">
           <div className="brand-lockup" role="img" aria-label={t('app.name')}>
             <img src="/brand/vantora-icon.png" alt="" className="brand-lockup__icon" />
@@ -80,8 +85,9 @@ export function LandingPage() {
       </header>
 
       <section className="lp-hero">
+        <FlowLines />
         <div className="lp-wrap lp-hero__in">
-          <div>
+          <div className="lp-hero__text">
             <span className="lp-pill">{t('lp.kicker')}</span>
             <h1>
               {words.slice(0, -2).join(' ')} <span>{words.slice(-2).join(' ')}</span>
@@ -122,42 +128,46 @@ export function LandingPage() {
         </div>
       </section>
 
+      <ResultsTape />
+
       <main className="lp-wrap lp-main">
-        <section id="results">
+        <StatsBand />
+
+        <Reveal as="section" id="results">
           <h2>{t('lp.cards.title')}</h2>
           <p className="lp-sub">{t('lp.cards.sub', { n: ENOUGH })}</p>
           <LeaderCards />
-        </section>
+        </Reveal>
 
-        <section>
+        <Reveal as="section">
           <h2>{t('lp.whyTitle')}</h2>
           <ul className="lp-grid lp-grid--3">
-            {WHY.map(({ key, icon }) => (
-              <li key={key} className="lp-card">
+            {WHY.map(({ key, icon }, i) => (
+              <Reveal as="li" key={key} delay={i * 120} className="lp-card">
                 <span className="lp-icon">{icon}</span>
                 <h3>{t(`lp.${key}.title` as const)}</h3>
                 <p>{t(`lp.${key}.text` as const)}</p>
-              </li>
+              </Reveal>
             ))}
           </ul>
-        </section>
+        </Reveal>
 
-        <section id="how">
+        <Reveal as="section" id="how">
           <h2>{t('lp.howTitle')}</h2>
           <p className="lp-sub">{t('lp.howSub')}</p>
           <ol className="lp-grid lp-grid--4">
             {STEPS.map(({ key, icon }, i) => (
-              <li key={key} className="lp-card">
+              <Reveal as="li" key={key} delay={i * 110} className="lp-card">
                 <span className="lp-num">{i + 1}</span>
                 <span className="lp-icon">{icon}</span>
                 <h3>{t(`lp.${key}.title` as const)}</h3>
                 <p>{key === 's1' && data?.required ? t('lp.s1.textChannel') : t(`lp.${key}.text` as const)}</p>
-              </li>
+              </Reveal>
             ))}
           </ol>
-        </section>
+        </Reveal>
 
-        <section>
+        <Reveal as="section">
           <h2>{t('lp.honestTitle')}</h2>
           <div className="lp-grid lp-grid--2">
             <div className="lp-card lp-card--yes">
@@ -181,9 +191,9 @@ export function LandingPage() {
               </ul>
             </div>
           </div>
-        </section>
+        </Reveal>
 
-        <section id="faq">
+        <Reveal as="section" id="faq">
           <h2>{t('lp.faqTitle')}</h2>
           <div className="lp-faq">
             {FAQ.map((k) => (
@@ -193,13 +203,13 @@ export function LandingPage() {
               </details>
             ))}
           </div>
-        </section>
+        </Reveal>
 
-        <section className="lp-final">
+        <Reveal as="section" className="lp-final">
           <h2>{t('lp.finalTitle')}</h2>
           <p>{t('lp.finalText')}</p>
           {actions}
-        </section>
+        </Reveal>
 
         <footer className="lp-foot">
           <SafetyOutlined />

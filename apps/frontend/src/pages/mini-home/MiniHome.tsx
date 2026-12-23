@@ -12,6 +12,7 @@ import { useT } from '../../shared/i18n';
 import { telegramTap } from '../../shared/telegram/miniApp';
 import { ENOUGH } from '../../widgets/strategy-results/constants';
 import { LeaderCards } from '../../widgets/depth/LeaderCards';
+import { ResultsTape } from '../../widgets/live/ResultsTape';
 import { MarketGlobe, SessionList, useCentres } from '../../widgets/depth/MarketGlobe';
 import type { MarketInfo } from '../../widgets/market-closed/MarketStatus';
 
@@ -98,6 +99,8 @@ export function MiniHome() {
           ))}
         </ul>
       )}
+
+      <ResultsTape linked />
 
       <LeaderCards
         limit={3}

@@ -4,6 +4,7 @@ import { Button } from 'antd';
 import { Link } from 'react-router-dom';
 import { usePublicResults } from '../../entities/results/api/results';
 import { useT, type TranslationKey } from '../../shared/i18n';
+import { CountUp } from '../../shared/motion/motion';
 import { ENOUGH } from '../strategy-results/constants';
 import { StrategyResults, strategyNameKey } from '../strategy-results/StrategyResults';
 import './depth.css';
@@ -53,8 +54,7 @@ export function LeaderCards({ limit = 5, linked = false, frame }: { limit?: numb
                 <span className="ld-card__body" aria-hidden={!shown}>
                   <b className="ld-card__name">{t(strategyNameKey(s.strategy) as TranslationKey)}</b>
                   <b className={s.net < 0 ? 'ld-card__net ld-card__net--neg' : 'ld-card__net'}>
-                    {s.net > 0 ? '+' : ''}
-                    {s.net.toLocaleString('ru-RU')}
+                    <CountUp value={s.net} run={shown} signed />
                   </b>
                   <small>{t('res.net')}</small>
                   <span className="ld-card__stats">

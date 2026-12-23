@@ -20,6 +20,7 @@ import { PageTitle } from '../../shared/ui/PageTitle';
 import { MarketGlobe, SessionList, useCentres } from '../../widgets/depth/MarketGlobe';
 import { LeaderCards } from '../../widgets/depth/LeaderCards';
 import { ENOUGH } from '../../widgets/strategy-results/constants';
+import { ResultsTape } from '../../widgets/live/ResultsTape';
 import { StartGuide } from '../../widgets/start-guide/StartGuide';
 import { NewsCarousel } from '../../widgets/news-carousel/NewsCarousel';
 import { BannerCarousel, BannerSkeleton, DefaultBanner } from '../../widgets/home-banner/BannerCarousel';
@@ -61,6 +62,8 @@ export function HomePage() {
       {banners.isPending ? <BannerSkeleton /> : banners.data && banners.data.length > 0 ? <BannerCarousel slides={banners.data} /> : <DefaultBanner />}
 
       <NewsCarousel />
+
+      <ResultsTape linked />
 
       <StartGuide />
 
