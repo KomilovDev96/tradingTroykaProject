@@ -26,6 +26,8 @@
 #define BK_MAGIC 20261214
 #define BK_TAG   "BK FiboQM"
 #define BK_NO_UNIT
+#define BK_DEF_NEWS_BEFORE 0   // на сайте Fibo QM новости не пропускает
+#define BK_DEF_NEWS_AFTER  0
 #define BK_ON_CLOSE_ALL
 
 #include "include/BkEA.mqh"
