@@ -1,62 +1,46 @@
 import { theme, type ThemeConfig } from 'antd';
 import { create } from 'zustand';
 
-/** `neon`: the dark theme of the super admin. `light`: navy on white, for visitors and clients. */
+/** `light`: ink on off-white, the look of the whole site. `neon`: the dark set, not used at the moment. */
 export type ThemeName = 'neon' | 'light';
 
-// The theme follows who is signed in; the last one is remembered so a reload does not flash the other.
-const STORED = 'vantora.theme';
+// One look for everyone. The dark `neon` set is kept in case the super admin asks for it back.
+export const useThemeStore = create<{ name: ThemeName }>(() => ({ name: 'light' }));
 
-function initialTheme(): ThemeName {
-  try {
-    localStorage.removeItem('troyka.theme'); // the choice stored by the old theme switch
-    return localStorage.getItem(STORED) === 'neon' ? 'neon' : 'light';
-  } catch {
-    return 'light';
-  }
-}
-
-export const useThemeStore = create<{ name: ThemeName }>(() => ({ name: initialTheme() }));
-
-export function applyTheme(name: ThemeName) {
-  document.documentElement.dataset.theme = name;
-  try {
-    localStorage.setItem(STORED, name);
-  } catch {
-    // storage blocked: the theme is still applied for this visit
-  }
-  if (useThemeStore.getState().name !== name) useThemeStore.setState({ name });
-}
-
-// Set before the first render so there is no flash of the wrong theme.
+// Set before the first render so there is no flash of unstyled colours.
 document.documentElement.dataset.theme = useThemeStore.getState().name;
 
-const FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+const FONT = "Onest, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+/** Every button has the same shape and, when it is the main one, the same ink colour. */
+const PILL = { borderRadius: 999, borderRadiusLG: 999, borderRadiusSM: 999 };
 
 export const ANTD_THEMES: Record<ThemeName, ThemeConfig> = {
   light: {
     algorithm: theme.defaultAlgorithm,
     token: {
-      colorPrimary: '#0B1426',
-      colorSuccess: '#0F7A4F',
+      colorPrimary: '#13161B',
+      colorPrimaryHover: '#2E343D',
+      colorPrimaryActive: '#000000',
+      colorSuccess: '#1F7A55',
       colorError: '#C0392B',
-      colorInfo: '#1D4F91',
-      colorLink: '#1D4F91',
+      colorInfo: '#4A5260',
+      colorLink: '#13161B',
+      colorLinkHover: '#C8232C',
       colorWarning: '#B7791F',
-      colorTextBase: '#0B1426',
+      colorTextBase: '#13161B',
       colorBgBase: '#FFFFFF',
-      colorBgLayout: '#F5F7FB',
-      colorBorder: '#D5DCE8',
-      colorBorderSecondary: '#E2E7F0',
+      colorBgLayout: '#F3F4F5',
+      colorBorder: '#D6D9DE',
+      colorBorderSecondary: '#E5E7EA',
       borderRadius: 12,
-      borderRadiusLG: 20,
+      borderRadiusLG: 18,
       fontFamily: FONT,
     },
     components: {
-      Layout: { siderBg: '#FFFFFF', headerBg: '#FFFFFF', bodyBg: '#F5F7FB' },
-      Menu: { itemSelectedBg: '#EAEEF6', itemSelectedColor: '#0B1426', itemHoverBg: '#F1F4F9', itemHoverColor: '#0B1426', horizontalItemSelectedColor: '#0B1426' },
-      Card: { borderRadiusLG: 20 },
-      Button: { fontWeight: 600, primaryShadow: 'none' },
+      Layout: { siderBg: '#FFFFFF', headerBg: '#FFFFFF', bodyBg: '#F3F4F5' },
+      Menu: { itemSelectedBg: '#E9EBEE', itemSelectedColor: '#13161B', itemHoverBg: '#F0F1F3', itemHoverColor: '#13161B', horizontalItemSelectedColor: '#13161B' },
+      Card: { borderRadiusLG: 18 },
+      Button: { ...PILL, fontWeight: 600, primaryShadow: 'none', defaultShadow: 'none' },
     },
   },
   neon: {
@@ -104,6 +88,6 @@ export const ANTD_THEMES: Record<ThemeName, ThemeConfig> = {
 
 /** Colors for canvas-based code (lightweight-charts) that cannot read CSS variables. */
 export const CHART_PALETTE: Record<ThemeName, { bg: string; text: string; grid: string; up: string; down: string }> = {
-  light: { bg: '#ffffff', text: '#3a465c', grid: '#eef1f6', up: '#1a8f63', down: '#c0392b' },
+  light: { bg: '#ffffff', text: '#4b525c', grid: '#eef0f2', up: '#1a8f63', down: '#c0392b' },
   neon: { bg: '#070f20', text: '#c9d1de', grid: '#111c31', up: '#3ddc97', down: '#ff5d6c' },
 };

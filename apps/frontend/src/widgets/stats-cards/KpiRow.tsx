@@ -19,7 +19,7 @@ interface KpiRowProps {
   loading?: boolean;
 }
 
-/** The headline numbers: big Space Grotesk values, colored only once there is a result. */
+/** The headline numbers: big values, colored only once there is a result. */
 export function KpiRow({ stats, curve, loading }: KpiRowProps) {
   const t = useT();
   const net = stats?.net ?? 0;

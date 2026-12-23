@@ -9,7 +9,6 @@ import { ME_QUERY_KEY } from '../entities/session/api/session';
 import { ApiError } from '../shared/api/httpClient';
 import { ANTD_LOCALES, useLanguageStore } from '../shared/i18n';
 import { ANTD_THEMES, useThemeStore } from '../shared/theme';
-import { ThemeByRole } from './ThemeByRole';
 import { Layout } from './Layout';
 import { RequireAuth } from './RequireAuth';
 import { DashboardPage } from '../pages/dashboard/DashboardPage';
@@ -53,7 +52,6 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ConfigProvider theme={ANTD_THEMES[themeName]} locale={ANTD_LOCALES[language]}>
         <AntApp>
-        <ThemeByRole />
         <MiniAppGate>
         <BrowserRouter>
           <Routes>

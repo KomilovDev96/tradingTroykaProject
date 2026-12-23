@@ -7,7 +7,7 @@ import { useLandingChannel } from '../../entities/session/api/gate';
 import { LanguageSelect } from '../../features/switch-language/ui/LanguageSelect';
 import { useT } from '../../shared/i18n';
 import { ENOUGH } from '../../widgets/strategy-results/constants';
-import { CandleStage, Tilt } from '../../widgets/depth/Hero3D';
+import { MarketGlobe, SessionList, useCentres } from '../../widgets/depth/MarketGlobe';
 import { LeaderCards } from '../../widgets/depth/LeaderCards';
 import './landing.css';
 
@@ -31,19 +31,22 @@ export function LandingPage() {
   const t = useT();
   const { data } = useLandingChannel();
   const channel = data?.channel ?? null;
+  const centres = useCentres();
+  // the last two words of the title are set in grey
+  const words = t('lp.title').split(' ');
 
   const actions = (
     <div className="lp-actions">
       <Link to="/login">
-        <Button type="primary" size="large" icon={<LoginOutlined />} className="lp-cta">
+        <Button type="primary" size="large" icon={<LoginOutlined />}>
           {t('lp.enter')}
         </Button>
       </Link>
-      <Button size="large" href="#results" className="lp-ghost">
+      <Button size="large" href="#results">
         {t('lp.seeResults')} <ArrowRightOutlined />
       </Button>
       {channel && (
-        <Button size="large" type="link" icon={<SendOutlined />} href={channel.link} target="_blank" rel="noopener noreferrer" className="lp-channel">
+        <Button size="large" type="link" icon={<SendOutlined />} href={channel.link} target="_blank" rel="noopener noreferrer">
           {t('lp.channel')}
         </Button>
       )}
@@ -75,18 +78,20 @@ export function LandingPage() {
       </header>
 
       <section className="lp-hero">
-        <CandleStage />
         <div className="lp-wrap lp-hero__in">
           <div>
             <span className="lp-pill">{t('lp.kicker')}</span>
-            <h1>{t('lp.title')}</h1>
+            <h1>
+              {words.slice(0, -2).join(' ')} <span>{words.slice(-2).join(' ')}</span>
+            </h1>
             <p className="lp-lead">{t('lp.lead')}</p>
             {actions}
             <p className="lp-warn">
               <SafetyOutlined /> {t('lp.warn')}
             </p>
           </div>
-          <Tilt>
+          <div className="gl-hero">
+            <MarketGlobe states={centres} />
             <figure className="lp-signal">
               <figcaption>
                 <span>{t('lp.example')}</span>
@@ -109,7 +114,9 @@ export function LandingPage() {
               </dl>
               <p>{t('lp.exampleText')}</p>
             </figure>
-          </Tilt>
+            <SessionList states={centres} />
+            <p className="gl-hint">{t('globe.hint')}</p>
+          </div>
         </div>
       </section>
 

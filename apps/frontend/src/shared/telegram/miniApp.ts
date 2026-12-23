@@ -61,7 +61,7 @@ export function initTelegramMiniApp() {
   // Match Telegram's own bars to the app and keep a downward swipe from closing it while scrolling charts.
   const light = document.documentElement.dataset.theme !== 'neon';
   app.setHeaderColor?.(light ? '#ffffff' : '#050b1a');
-  app.setBackgroundColor?.(light ? '#f5f7fb' : '#050b1a');
+  app.setBackgroundColor?.(light ? '#f3f4f5' : '#050b1a');
   app.setBottomBarColor?.(light ? '#ffffff' : '#0b1426');
   app.disableVerticalSwipes?.();
 
