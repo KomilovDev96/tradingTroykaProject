@@ -35,6 +35,9 @@ input int    InpNewsBefore    = BK_DEF_NEWS_BEFORE;            // Не вход�
 input int    InpNewsAfter     = BK_DEF_NEWS_AFTER;             // ...и N минут после неё
 input group "Панель"
 input bool   InpShowPanel     = true;          // Показывать панель настроек на графике
+input group "Рисунок на графике"
+input bool   InpDrawTrades    = true;          // Рисовать сигнал, вход, стоп, цель и выход
+input int    InpDrawHistory   = 30;            // Сколько прошлых сделок показывать
 
 long   g_bkOffset = 0;    // сервер минус UTC, секунды
 double g_bkUnit   = 1.0;  // цена одного «пункта золота» для этого символа

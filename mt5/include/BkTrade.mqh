@@ -71,6 +71,7 @@ void BkStorePlan(const ulong ticket, const BkSetup &s)
    GlobalVariableSet(BkPosKey(ticket, "a"), s.a);
    GlobalVariableSet(BkPosKey(ticket, "b"), s.b);
    GlobalVariableSet(BkPosKey(ticket, "c"), s.c);
+   GlobalVariableSet(BkPosKey(ticket, "t"), (double)s.signalTime);   // для рамки свечей сигнала на графике
   }
 
 bool BkHasPlan(const ulong ticket) { return GlobalVariableCheck(BkPosKey(ticket, "m")); }

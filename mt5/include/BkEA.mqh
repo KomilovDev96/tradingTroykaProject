@@ -6,7 +6,7 @@
 #ifndef BK_EA_MQH
 #define BK_EA_MQH
 
-#include "BkTrade.mqh"
+#include "BkChart.mqh"
 
 bool BkStrategyInit();
 void BkStrategyTick();
@@ -26,6 +26,7 @@ void BkRefresh()
 #endif
       g_bkStatus = "Все позиции робота закрыты";
      }
+   BkChartDraw();
    BkPanelDraw(BkPositions(), BkProfit());
   }
 
@@ -42,6 +43,7 @@ int OnInit()
       return INIT_PARAMETERS_INCORRECT;
      }
    BkTradeInit();
+   BkChartInit();
    BkSettingsInit();
    g_bkTitle = BK_NAME;
    g_bkStatus = "Жду сигнал";
@@ -55,7 +57,9 @@ void OnDeinit(const int reason)
   {
    EventKillTimer();
    BkPanelDelete();
+   if(MQLInfoInteger(MQL_TESTER)) return;   // после теста с визуализацией рисунок должен остаться на графике
    BkClearLevels();
+   BkChartDelete();
   }
 
 void OnTick()

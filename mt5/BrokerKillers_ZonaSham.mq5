@@ -489,6 +489,7 @@ bool Enter(const Setup &s)
    order.dir = s.dir;
    order.sl = s.sl;
    order.tp = s.tp;
+   order.signalTime = (long)s.signalTime - g_bkOffset;
    if(!BkOpen(order)) return false;
    PrintFormat("ZonaSham [%s]: зона %.2f-%.2f", s.variant == 0 ? "дневной" : (s.variant == 1 ? "касание" : "свеча M5"), s.zone.bottom, s.zone.top);
    return true;

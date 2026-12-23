@@ -289,27 +289,62 @@
   </section>
 
   <section>
-    <h2><b>10</b><span class="ru">Проверка на истории (тестер стратегий)</span><span class="uz">Tarixda sinaş (strategiya testeri)</span></h2>
+    <h2><b>10</b><span class="ru">Что робот рисует на графике</span><span class="uz">Robot grafikda nimani çizadi</span></h2>
+    <p class="ru">Каждую свою сделку робот показывает прямо на графике — и на счёте, и в тестере с галочкой «Визуализация».</p>
+    <p class="uz">Robot har bir savdosini grafikning özida körsatadi — hisobda ham, «Визуализация» yoqilgan testerda ham.</p>
+    <figure>
+    <div class="chart">
+      <svg viewBox="0 0 640 260" width="100%" role="img" aria-label="BUY: signal, entry, stop, target, exit" font-family="Segoe UI, sans-serif" font-size="12">
+        <rect x="246" y="150" width="270" height="66" fill="#4a1c22"/>
+        <rect x="246" y="42" width="270" height="108" fill="#143e2c"/>
+        <path d="M42 190v50M78 176v52M114 186v34M150 168v48M186 150v44M222 138v40M258 120v40M294 96v44M330 108v36M366 82v42M402 62v44M438 50v34" stroke="#7f8799" stroke-width="2" fill="none"/>
+        <g fill="#e5646e"><rect x="34" y="198" width="16" height="32"/><rect x="106" y="192" width="16" height="20"/><rect x="322" y="114" width="16" height="22"/></g>
+        <g fill="#3fbf82"><rect x="70" y="188" width="16" height="30"/><rect x="142" y="180" width="16" height="28"/><rect x="178" y="162" width="16" height="24"/><rect x="214" y="148" width="16" height="22"/><rect x="250" y="128" width="16" height="24"/><rect x="286" y="104" width="16" height="28"/><rect x="358" y="90" width="16" height="26"/><rect x="394" y="70" width="16" height="28"/><rect x="430" y="56" width="16" height="20"/></g>
+        <rect x="136" y="138" width="110" height="78" fill="none" stroke="#ffc83c" stroke-width="2"/>
+        <path d="M246 150H516" stroke="#3b82f6" stroke-width="2.5"/>
+        <path d="M246 216H516" stroke="#ff6464" stroke-width="1.5"/>
+        <path d="M246 42H516" stroke="#50dc8c" stroke-width="1.5"/>
+        <path d="M246 150L438 62" stroke="#50dc8c" stroke-width="1.5" stroke-dasharray="3 4"/>
+        <path d="M246 143l-7 12h14z" fill="#3b82f6"/>
+        <path d="M431 62l5 6 9-13" fill="none" stroke="#50dc8c" stroke-width="3"/>
+        <g font-weight="600">
+          <text x="138" y="131" fill="#ffc83c">1 · Сигнал</text>
+          <text x="254" y="166" fill="#ebeef5">2 · BUY 0.01</text>
+          <text x="524" y="220" fill="#ff6464">3 · Стоп</text>
+          <text x="524" y="46" fill="#50dc8c">4 · Цель</text>
+          <text x="450" y="74" fill="#50dc8c">5 · +8.00 USD</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="ru">Схема: 1 — свечи, по которым робот решил войти; 2 — место и цена входа; 3 — стоп (красная зона — риск); 4 — цель, если у стратегии она есть (зелёная зона); 5 — выход и результат.</figcaption>
+    <figcaption class="uz">Sxema: 1 — robot kirişga qaror qilgan şamlar («Сигнал»); 2 — kiriş joyi va narxi; 3 — stop, «Стоп» (qizil zona — risk); 4 — maqsad, «Цель», strategiyada bölsa (yaşil zona); 5 — çiqiş va natija.</figcaption>
+    </figure>
+    <p class="ru">Отключить рисунок или изменить число прошлых сделок можно в параметрах робота: «Рисовать сигнал, вход, стоп, цель и выход» и «Сколько прошлых сделок показывать».</p>
+    <p class="uz">Çizmani öçiriş yoki ötgan savdolar sonini özgartiriş robot parametrlarida: «Рисовать сигнал, вход, стоп, цель и выход» va «Сколько прошлых сделок показывать».</p>
+  </section>
+
+  <section>
+    <h2><b>11</b><span class="ru">Проверка на истории (тестер стратегий)</span><span class="uz">Tarixda sinaş (strategiya testeri)</span></h2>
     <ol class="ru">
       <li><b>Вид → Тестер стратегий</b> (Ctrl+R).</li>
       <li>Советник — ваш робот, символ — <code>XAUUSD</code>, модель «Каждый тик на основе реальных тиков».</li>
       <li>Вкладка параметров: правая кнопка → «Загрузить» → файл <code>.set</code>.</li>
       <li>В параметре «Часовой пояс сервера брокера» поставьте пояс вашего брокера (часто 2 или 3): в тестере робот не может определить его сам.</li>
-      <li>Нажмите «Старт». Галочка «Визуализация» покажет уровни и панель на графике.</li>
+      <li>Нажмите «Старт». С галочкой «Визуализация» на графике видно сигналы, входы, стопы, цели и выходы (шаг 10).</li>
     </ol>
     <ol class="uz">
       <li><b>Вид → Тестер стратегий</b> (View → Strategy Tester, Ctrl+R).</li>
       <li>Maslahatçi — robotingiz, simvol — <code>XAUUSD</code>, model «Har bir tik, haqiqiy tiklar asosida».</li>
       <li>Parametrlar varag‘ida öng tugma → «Загрузить» → <code>.set</code> fayl.</li>
       <li>«Часовой пояс сервера брокера» parametriga brokeringiz vaqt mintaqasini yozing (köpinça 2 yoki 3): testerda robot uni özi aniqlay olmaydi.</li>
-      <li>«Старт» ni bosing. «Визуализация» belgisi grafikda darajalar va panelni körsatadi.</li>
+      <li>«Старт» ni bosing. «Визуализация» belgisi bilan grafikda signal, kiriş, stop, maqsad va çiqiş körinadi (10-qadam).</li>
     </ol>
     <p class="note ru">В тестере не работает календарь новостей, а спред и часовой пояс — вашего брокера. Результат может отличаться от статистики на сайте.</p>
     <p class="note uz">Testerda yangiliklar taqvimi işlamaydi, spred va vaqt mintaqasi esa brokeringizniki. Natija saytdagi statistikadan farq qilişi mumkin.</p>
   </section>
 
   <section>
-    <h2><b>11</b><span class="ru">Чтобы робот работал всё время</span><span class="uz">Robot doim işlaşi uçun</span></h2>
+    <h2><b>12</b><span class="ru">Чтобы робот работал всё время</span><span class="uz">Robot doim işlaşi uçun</span></h2>
     <ul class="ru">
       <li>Робот торгует только пока MetaTrader запущен, компьютер включён и есть интернет. Отключите спящий режим или арендуйте VPS.</li>
       <li>Один робот — один график. Два робота на разных графиках не мешают друг другу: у каждого свой номер (Magic).</li>
@@ -323,7 +358,7 @@
   </section>
 
   <section>
-    <h2><b>12</b><span class="ru">Если что-то не так</span><span class="uz">Muammo bölsa</span></h2>
+    <h2><b>13</b><span class="ru">Если что-то не так</span><span class="uz">Muammo bölsa</span></h2>
     <table class="ru">
       <tr><th>Что видно</th><th>Что делать</th></tr>
       <tr><td>«Включите Алго-трейдинг!» на панели</td><td>Шаг 5 и галочка из шага 7.</td></tr>
