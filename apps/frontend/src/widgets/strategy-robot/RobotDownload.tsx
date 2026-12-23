@@ -4,11 +4,13 @@ import { robotUrl, useRobots } from '../../entities/robot/api/robots';
 import { useT } from '../../shared/i18n';
 import { isMiniApp } from '../../shared/telegram/miniApp';
 
-/** The strategy's ready-made robot; nothing at all until the super admin switches it on. */
+/** The strategy's ready-made robot, or a line saying there is no robot file (none uploaded, or not switched on). */
 export function RobotDownload({ strategy }: { strategy: string }) {
   const t = useT();
-  const robot = useRobots().data?.robots.find((r) => r.strategy === strategy);
-  if (!robot) return null;
+  const { data } = useRobots();
+  // Say «no file» only once the list has arrived: not while loading and not when the request failed.
+  if (!data) return null;
+  if (!data.robots.some((r) => r.strategy === strategy)) return <Alert type="info" showIcon icon={<RobotOutlined />} title={t('robots.card.none')} />;
   // MetaTrader robots run on a computer, and Telegram's window can't save files: there we only say where to get it.
   const mini = isMiniApp();
   return (

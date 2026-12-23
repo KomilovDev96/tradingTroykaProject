@@ -2217,6 +2217,7 @@ export const uzLatn: Dictionary = {
   'robots.visible': "Foydalanuvchilarga ochiq",
   'robots.card.title': "Tayyor savdo roboti",
   'robots.card.text': "Kompyuterdagi MetaTrader uchun. Avval demo hisobda sinab köring: robot sizning sozlamalaringiz bilan savdo qiladi, foyda kafolatlanmaydi.",
+  'robots.card.none': "Bu strategiya uçun hozirça robot fayli yöq",
   'robots.card.mini': "Robot kompyuterdagi MetaTraderda ishlaydi. Uni yuklab olish uchun shu sahifani saytda oching.",
   'error.ROBOT_TYPE': "Faqat .mq4, .mq5, .ex4, .ex5 va .zip fayllar qabul qilinadi",
   'error.ROBOT_EMPTY': "Fayl böş",

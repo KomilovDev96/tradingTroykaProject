@@ -80,7 +80,7 @@ export function StrategyDetailPage() {
         {tfPicker}
         {!locked && <StrategySwitch strategy={active} />}
         {isAdmin && active === 'FIBO_QM' && <FiboQmReplay />}
-        {!locked && <RobotDownload strategy={strategy.id} />}
+        {!strategy.adminOnly && <RobotDownload strategy={strategy.id} />}
         {locked ? (
           <Alert type="info" showIcon title={t('strat.locked.title')} description={t('strat.locked.text')} />
         ) : (
@@ -132,7 +132,7 @@ export function StrategyDetailPage() {
       {tfPicker}
       {!locked && <StrategySwitch strategy={active} />}
       {isAdmin && active === 'FIBO_QM' && <FiboQmReplay />}
-      {!locked && <RobotDownload strategy={strategy.id} />}
+      {!strategy.adminOnly && <RobotDownload strategy={strategy.id} />}
 
       {locked ? (
         <Alert type="info" showIcon title={t('strat.locked.title')} description={t('strat.locked.text')} />
