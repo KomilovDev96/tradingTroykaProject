@@ -39,8 +39,12 @@ interface LanguageState {
   setLanguage: (language: Language) => void;
 }
 
+// Браузер берёт язык страницы отсюда: с чужим он предлагает «перевести» сайт. Ставим сразу, а не только при переключении.
+const initialLanguage = readStoredLanguage();
+document.documentElement.lang = initialLanguage;
+
 export const useLanguageStore = create<LanguageState>((set) => ({
-  language: readStoredLanguage(),
+  language: initialLanguage,
   setLanguage: (language) => {
     try {
       localStorage.setItem(STORAGE_KEY, language);
