@@ -23,6 +23,11 @@ export const ANTD_THEMES: Record<ThemeName, ThemeConfig> = {
       colorPrimaryActive: '#000000',
       colorSuccess: '#1F7A55',
       colorError: '#C0392B',
+      // said outright: derived from the darker greens and reds these washes come out grey
+      colorSuccessBg: '#E6F4EE',
+      colorSuccessBorder: '#B9DECB',
+      colorErrorBg: '#FCEDEB',
+      colorErrorBorder: '#F2C4BE',
       colorInfo: '#4A5260',
       colorLink: '#13161B',
       colorLinkHover: '#C8232C',
@@ -41,6 +46,8 @@ export const ANTD_THEMES: Record<ThemeName, ThemeConfig> = {
       Menu: { itemSelectedBg: '#E9EBEE', itemSelectedColor: '#13161B', itemHoverBg: '#F0F1F3', itemHoverColor: '#13161B', horizontalItemSelectedColor: '#13161B' },
       Card: { borderRadiusLG: 18 },
       Button: { ...PILL, fontWeight: 600, primaryShadow: 'none', defaultShadow: 'none' },
+      // the switches are buttons too: the same pill
+      Segmented: { ...PILL, borderRadiusXS: 999 },
     },
   },
   neon: {

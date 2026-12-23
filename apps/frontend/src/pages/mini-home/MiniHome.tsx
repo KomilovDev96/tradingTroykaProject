@@ -10,7 +10,9 @@ import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import { getJson } from '../../shared/api/httpClient';
 import { useT } from '../../shared/i18n';
 import { telegramTap } from '../../shared/telegram/miniApp';
-import { StrategyResults } from '../../widgets/strategy-results/StrategyResults';
+import { ENOUGH } from '../../widgets/strategy-results/constants';
+import { LeaderCards } from '../../widgets/depth/LeaderCards';
+import { MarketGlobe, SessionList, useCentres } from '../../widgets/depth/MarketGlobe';
 import type { MarketInfo } from '../../widgets/market-closed/MarketStatus';
 
 interface WatchItem {
@@ -41,6 +43,7 @@ export function MiniHome() {
   const t = useT();
   const navigate = useNavigate();
   const me = useMeQuery().data;
+  const centres = useCentres();
   const setSymbol = useMarketStore((s) => s.setSymbol);
   const trades = useOpenTradesQuery().data ?? [];
   const open = trades.length;
@@ -96,10 +99,21 @@ export function MiniHome() {
         </ul>
       )}
 
-      <section>
-        <h2 className="mh-title mh-title--results">{t('home.results')}</h2>
-        <StrategyResults linked limit={3} />
-      </section>
+      <LeaderCards
+        limit={3}
+        linked
+        frame={(cards) =>
+          cards ? (
+            <section className="mh-stage" aria-labelledby="mh-results">
+              <h2 id="mh-results" className="mh-title">{t('lp.cards.title')}</h2>
+              <p className="mh-stage__sub">{t('lp.cards.sub', { n: ENOUGH })}</p>
+              {cards}
+            </section>
+          ) : (
+            <h2 className="mh-title mh-title--results">{t('home.results')}</h2>
+          )
+        }
+      />
 
       {!guideHidden && (
         <section className="mh-guide">
@@ -121,6 +135,10 @@ export function MiniHome() {
 
       <h2 className="mh-title">{t('mini.markets')}</h2>
       <Typography.Text type="secondary" className="mh-sub">{t('mini.marketsHint')}</Typography.Text>
+      <div className="mh-globe">
+        <MarketGlobe states={centres} />
+        <SessionList states={centres} />
+      </div>
       {list.isLoading ? (
         <Skeleton active />
       ) : (
