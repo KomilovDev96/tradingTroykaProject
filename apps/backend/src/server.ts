@@ -76,6 +76,8 @@ import {
   type AccountDTO,
 } from './db/accountRepository';
 import { createAdminRouter } from './admin/routes';
+import { sendRobot } from './admin/robotRoutes';
+import { findRobot, isRobotStrategy, listRobots } from './db/robotRepository';
 import { activationKey, getActivationMap, setActivation } from './db/strategyActivationRepository';
 
 function parseTradeFilters(query: Record<string, unknown>): TradeFilters {
@@ -818,6 +820,18 @@ export function createApp(registry: MarketRegistry, aiRunner: AiRunner, aiLongRu
     loginLimiter.reset(key);
     await changeOwnPassword(account.id, await hashPassword(next.value), readCookie(req, SESSION_COOKIE));
     res.json({ ok: true });
+  }));
+
+  /** The robots users may download now: only the ones the super admin switched on. */
+  app.get('/api/robots', route(async (_req, res) => {
+    res.json({ robots: await listRobots(true) });
+  }));
+
+  app.get('/api/strategies/:id/robot', route(async (req, res) => {
+    const id = String(req.params.id);
+    const robot = isRobotStrategy(id) ? await findRobot(id) : null;
+    if (!robot?.enabled) return void res.status(404).json({ error: 'NOT_FOUND' });
+    sendRobot(res, robot);
   }));
 
   /** Per-account strategy switches. No row = OFF, so everyone starts with everything off. Turning one off stops NEW positions only. */

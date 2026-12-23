@@ -6,6 +6,7 @@ import { AdminOverviewCards } from '../../widgets/admin/AdminOverviewCards';
 import { AuthorsCard } from '../../widgets/authors-admin/AuthorsCard';
 import { InstrumentsCard } from '../../widgets/instruments-admin/InstrumentsCard';
 import { BannersCard } from '../../widgets/banners-admin/BannersCard';
+import { RobotsCard } from '../../widgets/robots-admin/RobotsCard';
 import { ResetRequestsCard } from '../../widgets/admin/ResetRequestsCard';
 import { UserDetailDrawer } from '../../widgets/admin/UserDetailDrawer';
 import { UserFormModal } from '../../widgets/admin/UserFormModal';
@@ -56,6 +57,7 @@ export function AdminPage() {
             />
           )}
           {current.id === 'telegram' && <TelegramSettings />}
+          {current.id === 'robots' && <RobotsCard />}
           {current.id === 'authors' && <AuthorsCard />}
           {current.id === 'instruments' && <InstrumentsCard />}
           {current.id === 'banners' && <BannersCard />}

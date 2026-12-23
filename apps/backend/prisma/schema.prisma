@@ -391,3 +391,14 @@ model BotMessage {
   @@index([createdAt])
   @@index([chatId, createdAt])
 }
+
+/// The ready-made trading robot (expert advisor) the super admin attached to a strategy, at most one per strategy.
+/// Kept in the database so a redeploy does not lose it. Users see and download it only while `enabled` (off by default).
+model StrategyRobot {
+  strategy  String   @id
+  fileName  String
+  data      Bytes
+  size      Int
+  enabled   Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+}

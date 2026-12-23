@@ -17,6 +17,7 @@ import { gateConfig, saveGate } from '../access/gate';
 import { prisma } from '../db/prisma';
 import { miniAppActive, setMiniAppActive } from '../notify/miniAppSwitch';
 import { createSignalRouter } from '../signals/routes';
+import { createRobotAdminRouter } from './robotRoutes';
 import { computeByDirection, computeSummary } from '../stats/computeStats';
 
 type Handler = (req: Request, res: Response) => Promise<unknown>;
@@ -49,6 +50,7 @@ export function createAdminRouter(): Router {
   const router = Router();
   router.use(requireSuperAdmin);
   router.use('/signals', createSignalRouter());
+  router.use('/robots', createRobotAdminRouter());
 
   /** «Access by subscription»: the switch, the channel and what can be chosen. */
   router.get('/gate', route(async (_req, res) => {

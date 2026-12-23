@@ -13,6 +13,7 @@ import { HowItWorks } from './HowItWorks';
 import { useGoldOnly } from '../../widgets/pair-switch/PairSwitch';
 import { StrategySwitch } from '../../widgets/strategy-activation/StrategyActivation';
 import { FiboQmReplay } from '../../widgets/strategy-replay/FiboQmReplay';
+import { RobotDownload } from '../../widgets/strategy-robot/RobotDownload';
 
 /** One strategy: who wrote it, what it is, then three tabs — Analysis (what the market shows), Entries (when to enter, stop, take) and How it works (the rules in plain words). */
 export function StrategyDetailPage() {
@@ -79,6 +80,7 @@ export function StrategyDetailPage() {
         {tfPicker}
         {!locked && <StrategySwitch strategy={active} />}
         {isAdmin && active === 'FIBO_QM' && <FiboQmReplay />}
+        {!locked && <RobotDownload strategy={strategy.id} />}
         {locked ? (
           <Alert type="info" showIcon title={t('strat.locked.title')} description={t('strat.locked.text')} />
         ) : (
@@ -130,6 +132,7 @@ export function StrategyDetailPage() {
       {tfPicker}
       {!locked && <StrategySwitch strategy={active} />}
       {isAdmin && active === 'FIBO_QM' && <FiboQmReplay />}
+      {!locked && <RobotDownload strategy={strategy.id} />}
 
       {locked ? (
         <Alert type="info" showIcon title={t('strat.locked.title')} description={t('strat.locked.text')} />

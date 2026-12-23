@@ -5,6 +5,7 @@ export const ADMIN_SECTIONS = [
   { id: 'overview', path: '/admin', titleKey: 'admin.tabOverview' },
   { id: 'users', path: '/admin/users', titleKey: 'admin.users' },
   { id: 'telegram', path: '/admin/telegram', titleKey: null },
+  { id: 'robots', path: '/admin/robots', titleKey: 'admin.tabRobots' },
   { id: 'authors', path: '/admin/authors', titleKey: 'admin.tabAuthors' },
   { id: 'instruments', path: '/admin/instruments', titleKey: 'admin.tabInstruments' },
   { id: 'banners', path: '/admin/banners', titleKey: 'admin.tabBanners' },
