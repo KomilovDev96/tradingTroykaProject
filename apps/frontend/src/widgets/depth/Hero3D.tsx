@@ -1,4 +1,5 @@
 import { useRef, type PointerEvent, type ReactNode } from 'react';
+import './depth.css';
 
 /** Heights (px) and colour of the decorative candles behind the hero: a picture, not market data. */
 const CANDLES = [
@@ -16,6 +17,15 @@ export function CandleStage() {
         ))}
       </div>
     </div>
+  );
+}
+
+/** A turning gold coin, only for the eye. */
+export function Coin() {
+  return (
+    <span className="lp-coin" aria-hidden>
+      <span>Au</span>
+    </span>
   );
 }
 
@@ -37,9 +47,7 @@ export function Tilt({ children }: { children: ReactNode }) {
     <div className="lp-tilt" ref={ref} onPointerMove={move} onPointerLeave={rest}>
       <div className="lp-tilt__body">
         {children}
-        <span className="lp-coin" aria-hidden>
-          <span>Au</span>
-        </span>
+        <Coin />
       </div>
     </div>
   );

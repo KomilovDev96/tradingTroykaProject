@@ -1,18 +1,23 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { LockOutlined } from '@ant-design/icons';
 import { Button } from 'antd';
+import { Link } from 'react-router-dom';
 import { usePublicResults } from '../../entities/results/api/results';
 import { useT, type TranslationKey } from '../../shared/i18n';
-import { ENOUGH } from '../../widgets/strategy-results/constants';
-import { StrategyResults, strategyNameKey } from '../../widgets/strategy-results/StrategyResults';
+import { ENOUGH } from '../strategy-results/constants';
+import { StrategyResults, strategyNameKey } from '../strategy-results/StrategyResults';
+import './depth.css';
 
 /**
  * The three places as cards lying face down: the visitor turns them over. Places and numbers follow the full table
  * (the same real closed trades, a place only from ENOUGH trades), which opens after the last card or on request.
  * A place nobody has earned yet stays locked and shows how far the closest candidate has got. Nobody ranked yet
  * (or no data) → just the table.
+ *
+ * `linked` (signed-in pages) puts a way to the strategy under an opened card and in the table. `frame` puts the cards
+ * on a page's own stage; it gets null when there are no cards, for the heading alone.
  */
-export function LeaderCards() {
+export function LeaderCards({ limit = 5, linked = false, frame }: { limit?: number; linked?: boolean; frame?: (cards: ReactNode) => ReactNode }) {
   const t = useT();
   const { data } = usePublicResults();
   const [open, setOpen] = useState<number[]>([]);
@@ -21,14 +26,21 @@ export function LeaderCards() {
   const known = (data?.strategies ?? []).filter((s) => strategyNameKey(s.strategy));
   const top = known.filter((s) => s.trades >= ENOUGH).sort((a, b) => b.net - a.net).slice(0, 3);
   const candidates = known.filter((s) => s.trades < ENOUGH).sort((a, b) => b.trades - a.trades);
-  if (top.length === 0) return <StrategyResults limit={5} />;
+  if (top.length === 0) {
+    return (
+      <>
+        {frame?.(null)}
+        <StrategyResults limit={limit} linked={linked} />
+      </>
+    );
+  }
   const locked = [1, 2, 3].slice(top.length);
 
   const turn = (place: number) => setOpen((now) => (now.includes(place) ? now.filter((p) => p !== place) : [...now, place]));
   const everyCard = open.length === top.length;
   const all = table || everyCard;
 
-  return (
+  const cards = (
     <>
       <ol className="lp-deck">
         {top.map((s, i) => {
@@ -57,6 +69,11 @@ export function LeaderCards() {
                   </span>
                 </span>
               </button>
+              {linked && (
+                <Link to={`/strategies/${s.strategy}`} className={shown ? 'lp-deck__open' : 'lp-deck__open lp-deck__open--wait'}>
+                  {t('lp.cards.open')} →
+                </Link>
+              )}
             </li>
           );
         })}
@@ -75,6 +92,12 @@ export function LeaderCards() {
                 </>
               )}
             </div>
+            {/* keeps the locked place level with the cards that have a link under them */}
+            {linked && (
+              <span className="lp-deck__open lp-deck__open--wait" aria-hidden>
+                &nbsp;
+              </span>
+            )}
           </li>
         ))}
       </ol>
@@ -86,7 +109,13 @@ export function LeaderCards() {
           </Button>
         </p>
       )}
-      {all && <StrategyResults limit={5} />}
+    </>
+  );
+
+  return (
+    <>
+      {frame ? frame(cards) : cards}
+      {all && <StrategyResults limit={limit} linked={linked} />}
     </>
   );
 }

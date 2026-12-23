@@ -17,7 +17,9 @@ import { CATALOG } from '../../entities/strategy/model/catalog';
 import { FIBO_QM_VARIANT_IDS } from '../../entities/strategy/model/types';
 import { useT, type TranslationKey } from '../../shared/i18n';
 import { PageTitle } from '../../shared/ui/PageTitle';
-import { StrategyResults } from '../../widgets/strategy-results/StrategyResults';
+import { CandleStage, Coin } from '../../widgets/depth/Hero3D';
+import { LeaderCards } from '../../widgets/depth/LeaderCards';
+import { ENOUGH } from '../../widgets/strategy-results/constants';
 import { StartGuide } from '../../widgets/start-guide/StartGuide';
 import { NewsCarousel } from '../../widgets/news-carousel/NewsCarousel';
 import { BannerCarousel, BannerSkeleton, DefaultBanner } from '../../widgets/home-banner/BannerCarousel';
@@ -62,10 +64,25 @@ export function HomePage() {
       <StartGuide />
 
       <section aria-labelledby="home-results">
-        <h2 id="home-results" className="home-heading">
-          {t('home.results')}
-        </h2>
-        <StrategyResults linked />
+        <LeaderCards
+          limit={6}
+          linked
+          frame={(cards) =>
+            cards ? (
+              <div className="home-stage">
+                <CandleStage />
+                <Coin />
+                <h2 id="home-results">{t('lp.cards.title')}</h2>
+                <p className="home-stage__sub">{t('lp.cards.sub', { n: ENOUGH })}</p>
+                {cards}
+              </div>
+            ) : (
+              <h2 id="home-results" className="home-heading">
+                {t('home.results')}
+              </h2>
+            )
+          }
+        />
       </section>
 
       <section aria-labelledby="home-sections">

@@ -7,8 +7,8 @@ import { useLandingChannel } from '../../entities/session/api/gate';
 import { LanguageSelect } from '../../features/switch-language/ui/LanguageSelect';
 import { useT } from '../../shared/i18n';
 import { ENOUGH } from '../../widgets/strategy-results/constants';
-import { CandleStage, Tilt } from './Hero3D';
-import { LeaderCards } from './LeaderCards';
+import { CandleStage, Tilt } from '../../widgets/depth/Hero3D';
+import { LeaderCards } from '../../widgets/depth/LeaderCards';
 import './landing.css';
 
 const STEPS = [

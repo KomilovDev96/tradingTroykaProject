@@ -2143,6 +2143,7 @@ export const uzLatn: Dictionary = {
   'lp.cards.tap': "Oçiş uçun bosing",
   'lp.cards.all': "Butun reytingni körsatiş",
   'lp.cards.hide': "Reytingni yopiş",
+  'lp.cards.open': "Strategiyani oçiş",
   'lp.cards.note': "Bu ötgan natijalar. Ular kelajakdagi foydani kafolatlamaydi.",
   'lp.whyTitle': "Bu nima uçun kerak",
   'lp.w1.title': "Strategiyalarni soliştiriş",
