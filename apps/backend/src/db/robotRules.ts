@@ -11,3 +11,14 @@ export function cleanRobotName(value: unknown): string | null {
   if (dot <= 0 || name.length > 120) return null;
   return ROBOT_EXTENSIONS.includes(name.slice(dot).toLowerCase()) ? name : null;
 }
+
+/**
+ * What to do with a bundled robot file, by hashes: `current` is the file the strategy has now (null = none),
+ * `seeded` the bundled file uploaded last time (null = never), `next` the bundled file of this build.
+ * 'remember' only notes that the stored file already is this build's.
+ */
+export function seedAction(current: string | null, seeded: string | null, next: string): 'upload' | 'remember' | 'skip' {
+  if (current === next) return seeded === next ? 'skip' : 'remember';
+  if (current === null) return seeded === null ? 'upload' : 'skip'; // removed by the super admin: stays removed
+  return current === seeded ? 'upload' : 'skip'; // the super admin's own file stays
+}

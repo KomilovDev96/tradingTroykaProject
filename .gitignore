@@ -155,3 +155,6 @@ dist-ssr/
 # graphify / serena local tooling
 graphify-out/
 .serena/cache/
+
+# MetaTrader compiled robots: they ship inside apps/backend/robots/*.zip (mt5/package.mjs)
+mt5/*.ex5

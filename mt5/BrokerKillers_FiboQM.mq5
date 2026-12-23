@@ -22,7 +22,13 @@
 #property version   "1.00"
 #property description "Fibo QM (Brokers Killers): слом структуры + Фибо, вход на уровне 1, SL = 0, TP1 1.618 (половина), TP2 2.618."
 
-#include <Trade\Trade.mqh>
+#define BK_NAME  "Fibo QM"
+#define BK_MAGIC 20261214
+#define BK_TAG   "BK FiboQM"
+#define BK_NO_UNIT
+#define BK_ON_CLOSE_ALL
+
+#include "include/BkEA.mqh"
 
 //--- входные параметры
 input group "Стратегия"
@@ -31,28 +37,19 @@ input int             InpSwingStrength   = 2;          // Свечей с каж
 input int             InpMaxOldLevelAge  = 80;         // Макс. возраст ломаемого свинга, свечей
 input int             InpHammerWindow    = 3;          // Свечей после минимума для поиска молота
 input int             InpHistoryBars     = 300;        // Сколько закрытых свечей анализировать
-input bool            InpAllowBuy        = true;       // Разрешить BUY
-input bool            InpAllowSell       = true;       // Разрешить SELL
 
-input group "Торговля"
-input double          InpFixedLot        = 0.10;       // Фиксированный лот (если риск = 0)
-input double          InpRiskPercent     = 0.0;        // Риск на сделку, % от баланса (0 = фикс. лот)
+input group "Исполнение"
 input bool            InpUsePendingOrders= true;       // Ставить стоп-ордер на уровень 1 (иначе вход по рынку при касании)
 input bool            InpPartialAtTP1    = true;       // На TP1 закрывать половину и ставить безубыток
-input ulong           InpMagic           = 20261214;   // Magic number
-input uint            InpDeviation       = 30;         // Допустимое проскальзывание, пунктов
-input string          InpComment         = "BK FiboQM";// Комментарий к сделкам
-
 input group "Отображение"
 input bool            InpDrawLevels      = true;       // Рисовать уровни сетапа на графике
-input bool            InpShowPanel       = true;       // Показывать статус в углу графика
 
 //--- константы уровней Фибо
 #define LVL_50   0.5
 #define LVL_618  0.618
 #define LVL_TP1  1.618
 #define LVL_TP2  2.618
-#define OBJ_PREFIX "BKFQM_"
+#define OBJ_PREFIX "BKLV_fqm_"
 
 //--- структуры
 struct Swing
@@ -93,7 +90,6 @@ datetime g_t[];
 bool     g_mir = false;            // зеркальный режим: SELL ищется кодом BUY
 
 //--- состояние
-CTrade   g_trade;
 Setup    g_pend;
 bool     g_hasPend      = false;
 datetime g_lastSignal   = 0;
@@ -390,20 +386,20 @@ double NormLot(double lot)
 
 double CalcLot(const Setup &s)
   {
-   if(InpRiskPercent <= 0)
+   if(g_set.risk <= 0)
      {
-      double lot = NormLot(InpFixedLot);
+      double lot = NormLot(g_set.lot);
       return lot > 0 ? lot : SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
      }
    double profit = 0;
    ENUM_ORDER_TYPE t = s.dir == 1 ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
    if(!OrderCalcProfit(t, _Symbol, 1.0, s.l1, s.l0, profit) || profit >= 0)
-      return NormLot(InpFixedLot);
-   double riskMoney = AccountInfoDouble(ACCOUNT_BALANCE) * InpRiskPercent / 100.0;
+      return NormLot(g_set.lot);
+   double riskMoney = AccountInfoDouble(ACCOUNT_BALANCE) * g_set.risk / 100.0;
    double lot = NormLot(riskMoney / -profit);
    if(lot <= 0)
      {
-      PrintFormat("Риск %.2f%% меньше минимального лота — берём минимальный лот", InpRiskPercent);
+      PrintFormat("Риск %.2f%% меньше минимального лота — берём минимальный лот", g_set.risk);
       lot = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
      }
    return lot;
@@ -509,13 +505,13 @@ bool PlacePendingOrder(const Setup &s)
      {
       if(price <= tick.ask + minDist)
          return false;          // слишком близко — сработает вход по рынку при касании
-      if(!g_trade.BuyStop(lot, price, _Symbol, sl, tp, ORDER_TIME_GTC, 0, InpComment))
+      if(!g_trade.BuyStop(lot, price, _Symbol, sl, tp, ORDER_TIME_GTC, 0, BK_TAG))
          g_orderFailed = true;
       return !g_orderFailed;
      }
    if(price >= tick.bid - minDist)
       return false;
-   if(!g_trade.SellStop(lot, price, _Symbol, sl, tp, ORDER_TIME_GTC, 0, InpComment))
+   if(!g_trade.SellStop(lot, price, _Symbol, sl, tp, ORDER_TIME_GTC, 0, BK_TAG))
       g_orderFailed = true;
    return !g_orderFailed;
   }
@@ -524,8 +520,8 @@ bool MarketEntry(const Setup &s)
   {
    double lot = CalcLot(s);
    double sl = NormPrice(s.l0), tp = NormPrice(s.tp2);
-   bool ok = s.dir == 1 ? g_trade.Buy(lot, _Symbol, 0, sl, tp, InpComment)
-                        : g_trade.Sell(lot, _Symbol, 0, sl, tp, InpComment);
+   bool ok = s.dir == 1 ? g_trade.Buy(lot, _Symbol, 0, sl, tp, BK_TAG)
+                        : g_trade.Sell(lot, _Symbol, 0, sl, tp, BK_TAG);
    if(!ok)
       PrintFormat("Вход по рынку не прошёл: %u %s", g_trade.ResultRetcode(), g_trade.ResultRetcodeDescription());
    return ok;
@@ -563,8 +559,8 @@ void ManagePosition(const ulong ticket)
          if(IsHedging())
             ok = g_trade.PositionClosePartial(ticket, half);
          else
-            ok = buy ? g_trade.Sell(half, _Symbol, 0, 0, 0, InpComment + " TP1")
-                     : g_trade.Buy(half, _Symbol, 0, 0, 0, InpComment + " TP1");
+            ok = buy ? g_trade.Sell(half, _Symbol, 0, 0, 0, BK_TAG + " TP1")
+                     : g_trade.Buy(half, _Symbol, 0, 0, 0, BK_TAG + " TP1");
          if(!ok)
            {
             PrintFormat("Частичное закрытие на TP1 не прошло: %u %s", g_trade.ResultRetcode(), g_trade.ResultRetcodeDescription());
@@ -661,17 +657,26 @@ void DrawSetup(const Setup &s)
 
 void UpdatePanel()
   {
-   if(!InpShowPanel)
-      return;
-   string txt = "Brokers Killers · Fibo QM (" + EnumToString(InpTimeframe) + ")\n" + g_status;
+   g_bkStatus = g_status;
+   g_bkInfo = "Таймфрейм " + StringSubstr(EnumToString(InpTimeframe), 7);
    if(g_hasPend)
-      txt += StringFormat("\nОжидает %s: вход %s, SL %s, TP1 %s, TP2 %s", g_pend.dir == 1 ? "BUY" : "SELL",
-                          DoubleToString(g_pend.l1, _Digits), DoubleToString(g_pend.l0, _Digits),
-                          DoubleToString(g_pend.tp1, _Digits), DoubleToString(g_pend.tp2, _Digits));
+      g_bkInfo = StringFormat("Ждёт %s от %s, SL %s", g_pend.dir == 1 ? "BUY" : "SELL", DoubleToString(g_pend.l1, _Digits), DoubleToString(g_pend.l0, _Digits));
    if(g_posActive)
-      txt += StringFormat("\nПозиция %s, TP1 %s%s", g_posDir == 1 ? "BUY" : "SELL",
-                          DoubleToString(g_posTp1, _Digits), g_tp1Done ? " — взят, стоп в безубытке" : "");
-   Comment(txt);
+      g_bkInfo = StringFormat("%s, TP1 %s%s", g_posDir == 1 ? "BUY" : "SELL", DoubleToString(g_posTp1, _Digits), g_tp1Done ? " взят" : "");
+  }
+
+//--- можно ли сейчас входить (кнопки панели, новости, спред)
+bool MayEnter(const int dir)
+  {
+   if(!g_set.trading || (dir == 1 ? !g_set.buy : !g_set.sell)) return false;
+   if(!TerminalInfoInteger(TERMINAL_TRADE_ALLOWED) || !MQLInfoInteger(MQL_TRADE_ALLOWED)) return false;
+   if(g_set.maxSpread > 0.0 && SymbolInfoDouble(_Symbol, SYMBOL_ASK) - SymbolInfoDouble(_Symbol, SYMBOL_BID) > g_set.maxSpread) return false;
+   return !BkNewsBlocked();
+  }
+
+void BkStrategyCloseAll()
+  {
+   g_hasPend = false;
   }
 
 //+------------------------------------------------------------------+
@@ -726,33 +731,22 @@ void RecoverState()
   }
 
 //+------------------------------------------------------------------+
-int OnInit()
+bool BkStrategyInit()
   {
    if(InpSwingStrength < 1 || InpHistoryBars < 50 || InpHammerWindow < 0 || InpMaxOldLevelAge < 1)
      {
       Print("Неверные параметры стратегии");
-      return INIT_PARAMETERS_INCORRECT;
+      return false;
      }
-   g_trade.SetExpertMagicNumber(InpMagic);
-   g_trade.SetDeviationInPoints(InpDeviation);
-   g_trade.SetTypeFillingBySymbol(_Symbol);
-   g_trade.SetMarginMode();
-   // как и в оригинале: стартуем с последней закрытой свечи, историю в сделки не переигрываем
+   // стартуем с последней закрытой свечи, историю в сделки не переигрываем
    g_lastBarTime = iTime(_Symbol, InpTimeframe, 0);
    RecoverState();
    UpdatePanel();
-   return INIT_SUCCEEDED;
-  }
-
-void OnDeinit(const int reason)
-  {
-   Comment("");
-   if(!MQLInfoInteger(MQL_TESTER))
-      ObjectsDeleteAll(0, OBJ_PREFIX);
+   return true;
   }
 
 //+------------------------------------------------------------------+
-void OnTick()
+void BkStrategyTick()
   {
    MqlTick tick;
    if(!SymbolInfoTick(_Symbol, tick))
@@ -801,7 +795,7 @@ void OnTick()
          int n = LoadClosedBars();
          Setup s;
          if(n > 0 && SetupCompletedAt(n, s) && s.signalTime != g_lastSignal &&
-            ((s.dir == 1 && InpAllowBuy) || (s.dir == -1 && InpAllowSell)))
+            ((s.dir == 1 && g_set.buy) || (s.dir == -1 && g_set.sell)))
            {
             g_lastSignal = s.signalTime;
             DeleteMyOrders();             // новый сетап заменяет неисполненный старый
@@ -834,7 +828,16 @@ void OnTick()
         {
          ulong ord = FindMyOrder();
          bool reached = buy ? tick.ask >= g_pend.l1 : tick.bid <= g_pend.l1;
-         if(ord == 0 && reached)
+         if(!MayEnter(g_pend.dir))
+           {
+            DeleteMyOrders();              // выключено на панели, новости или большой спред
+            if(reached)
+              {
+               g_hasPend = false;
+               g_status = "Сетап пропущен: вход был запрещён";
+              }
+           }
+         else if(ord == 0 && reached)
            {
             if(MarketEntry(g_pend))
               {

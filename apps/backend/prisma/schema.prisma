@@ -402,3 +402,10 @@ model StrategyRobot {
   enabled   Boolean  @default(false)
   updatedAt DateTime @updatedAt
 }
+
+/// Which bundled robot file (apps/backend/robots) was last uploaded for a strategy. It tells a file the server put
+/// there from one the super admin uploaded or removed, which the server must leave alone.
+model StrategyRobotSeed {
+  strategy String @id
+  hash     String
+}

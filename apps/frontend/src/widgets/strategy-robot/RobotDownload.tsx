@@ -19,7 +19,14 @@ export function RobotDownload({ strategy }: { strategy: string }) {
       showIcon
       icon={<RobotOutlined />}
       title={t('robots.card.title')}
-      description={mini ? t('robots.card.mini') : t('robots.card.text')}
+      description={
+        <>
+          {mini ? t('robots.card.mini') : t('robots.card.text')}{' '}
+          <a href="/robot-guide.html" target="_blank" rel="noopener">
+            {t('robots.card.guide')}
+          </a>
+        </>
+      }
       action={
         mini ? undefined : (
           <Button type="primary" icon={<DownloadOutlined />} href={robotUrl(strategy)}>

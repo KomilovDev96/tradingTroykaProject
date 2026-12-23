@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Как установить торгового робота в MetaTrader 5 — Brokers Killers</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; background: #f4f5f8; color: #1d2130; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 8px 0; }
+  h2 { font-size: 19px; margin: 0 0 8px; display: flex; gap: 10px; align-items: flex-start; }
+  h2 b { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #3465c8; color: #fff; display: grid; place-items: center; font-size: 15px; }
+  section { background: #fff; border: 1px solid #e3e6ee; border-radius: 12px; padding: 18px; margin: 14px 0; }
+  p, ul, ol { margin: 8px 0; }
+  ul, ol { padding-left: 22px; }
+  code { background: #eef0f6; border-radius: 4px; padding: 1px 5px; font: 14px Consolas, monospace; word-break: break-all; }
+  .note { background: #fff6e0; border: 1px solid #f0d58a; border-radius: 8px; padding: 10px 12px; }
+  .danger { background: #fdecec; border: 1px solid #f0b4b4; border-radius: 8px; padding: 10px 12px; }
+  .lang { display: flex; gap: 8px; justify-content: flex-end; }
+  input[name="lang"] { position: absolute; opacity: 0; }
+  .lang label { border: 1px solid #c9cedb; border-radius: 20px; padding: 4px 14px; cursor: pointer; background: #fff; font-size: 14px; }
+  #ru:checked ~ main label[for="ru"], #uz:checked ~ main label[for="uz"] { background: #3465c8; border-color: #3465c8; color: #fff; }
+  #ru:focus-visible ~ main label[for="ru"], #uz:focus-visible ~ main label[for="uz"] { outline: 2px solid #111; }
+  .uz { display: none; }
+  #uz:checked ~ main .uz { display: revert; }
+  #uz:checked ~ main .ru { display: none; }
+
+  /* схемы окон */
+  figure { margin: 12px 0 4px; }
+  figcaption { font-size: 13px; color: #6b7288; margin-top: 4px; }
+  .win { border: 1px solid #b9bfce; border-radius: 8px; overflow: hidden; background: #fff; font-size: 13px; box-shadow: 0 4px 14px rgba(20, 25, 45, .08); }
+  .bar { background: #e9ebf2; padding: 6px 10px; border-bottom: 1px solid #c9cedb; display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+  .menu { background: #f6f7fa; padding: 4px 8px; border-bottom: 1px solid #dde0ea; display: flex; gap: 14px; flex-wrap: wrap; }
+  .pad { padding: 10px 12px; }
+  .row { padding: 4px 8px; border-radius: 4px; display: flex; justify-content: space-between; gap: 10px; }
+  .hit { background: #ffe58a; outline: 2px solid #e0a800; border-radius: 4px; }
+  .drop { width: 290px; max-width: 100%; border: 1px solid #c9cedb; margin: 0 0 6px 8px; padding: 4px; box-shadow: 0 6px 16px rgba(20, 25, 45, .14); }
+  .btn { display: inline-block; border: 1px solid #adb3c4; border-radius: 4px; padding: 3px 14px; background: #f1f2f6; }
+  .tabs { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid #c9cedb; flex-wrap: wrap; }
+  .tabs span { padding: 4px 10px; border: 1px solid #c9cedb; border-bottom: 0; border-radius: 4px 4px 0 0; background: #eef0f5; }
+  .tabs span.on { background: #fff; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { border: 1px solid #dde0ea; padding: 4px 8px; text-align: left; vertical-align: top; }
+  th { background: #f1f2f6; }
+
+  /* панель робота: те же цвета и строки, что на графике */
+  .chart { background: #0e1118; padding: 14px 8px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .panel { width: 276px; max-width: 100%; background: #161922; border: 1px solid #383e52; color: #d6dae6; padding: 6px 8px 8px; font-size: 12px; }
+  .panel .t { display: flex; justify-content: space-between; font-weight: 600; font-size: 13px; }
+  .panel .m { color: #8c94aa; }
+  .panel .b { text-align: center; color: #fff; padding: 3px; margin-top: 4px; background: #464c60; }
+  .panel .g { background: #228b5e; }
+  .panel .u { background: #3465c8; }
+  .panel .two { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .panel .f { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; color: #8c94aa; }
+  .panel .e { background: #262a36; border: 1px solid #464c60; color: #fff; width: 80px; text-align: right; padding: 0 4px; font-family: Consolas, monospace; }
+  .num { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #ffcc33; color: #111; font-size: 11px; font-weight: 700; flex: none; }
+</style>
+</head>
+<body>
+<input type="radio" name="lang" id="ru" checked>
+<input type="radio" name="lang" id="uz">
+<main>
+  <div class="lang"><label for="ru">Русский</label><label for="uz">O‘zbekcha</label></div>
+
+  <h1 class="ru">Как установить и запустить торгового робота в MetaTrader 5</h1>
+  <h1 class="uz">MetaTrader 5 da savdo robotini ö‘rnatiş va işga tuşiriş</h1>
+
+  <p class="danger ru"><b>Важно.</b> Робот открывает настоящие сделки на вашем счёте. Прибыль никто не гарантирует, часть стратегий на истории убыточна. Сначала проверьте робота в тестере и на демо-счёте, не менее нескольких недель.</p>
+  <p class="danger uz"><b>Muhim.</b> Robot hisobingizda haqiqiy savdolarni oçadi. Foyda kafolatlanmaydi, ayrim strategiyalar tarixda zarar körsatgan. Avval robotni testerda va demo hisobda kamida bir neça hafta tekşiring.</p>
+
+  <p class="note ru">Картинки ниже — это схемы окон MetaTrader 5, а не снимки экрана. Названия кнопок могут чуть отличаться в вашей версии.</p>
+  <p class="note uz">Quyidagi rasmlar — MetaTrader 5 oynalarining sxemasi, ekran surati emas. Tugma nomlari sizning versiyangizda biroz farq qilişi mumkin.</p>
+
+  <section>
+    <h2><b>0</b><span class="ru">Что понадобится</span><span class="uz">Nima kerak</span></h2>
+    <ul class="ru">
+      <li>Компьютер с Windows (или VPS). <b>На телефоне роботы MetaTrader не работают.</b></li>
+      <li>Программа MetaTrader 5 от вашего брокера и счёт в ней (сначала демо).</li>
+      <li>Архив робота: на сайте откройте нужную стратегию и нажмите «Скачать робота».</li>
+    </ul>
+    <ul class="uz">
+      <li>Windows kompyuter (yoki VPS). <b>Telefonda MetaTrader robotlari işlamaydi.</b></li>
+      <li>Brokeringizning MetaTrader 5 dasturi va undagi hisob (avval demo).</li>
+      <li>Robot arxivi: saytda kerakli strategiyani oçib, «Robotni yuklab olish» tugmasini bosing.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><b>1</b><span class="ru">Распакуйте архив</span><span class="uz">Arxivni oçing</span></h2>
+    <p class="ru">Нажмите на скачанный <code>.zip</code> правой кнопкой → «Извлечь всё». Внутри:</p>
+    <p class="uz">Yuklab olingan <code>.zip</code> ustida öng tugma → «Извлечь всё» (Extract all). İçida:</p>
+    <figure>
+      <div class="win">
+        <div class="bar"><span>BrokerKillers_Troyka</span><span>—  ▢  ✕</span></div>
+        <div class="pad">
+          <div class="row hit"><span>🤖 BrokerKillers_Troyka.ex5</span><span class="ru">сам робот</span><span class="uz">robotning özi</span></div>
+          <div class="row hit"><span>⚙️ BrokerKillers_Troyka.set</span><span class="ru">настройки</span><span class="uz">sozlamalar</span></div>
+          <div class="row"><span>📄 Инструкция.html</span><span class="ru">эта инструкция</span><span class="uz">şu qöllanma</span></div>
+          <div class="row"><span>📄 О роботе.txt</span><span class="ru">правила стратегии</span><span class="uz">strategiya qoidalari</span></div>
+        </div>
+      </div>
+      <figcaption class="ru">Имя файла у каждой стратегии своё.</figcaption>
+      <figcaption class="uz">Har bir strategiyaning fayl nomi öziga xos.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2><b>2</b><span class="ru">Откройте каталог данных MetaTrader</span><span class="uz">MetaTrader ma’lumotlar papkasini oçing</span></h2>
+    <p class="ru">В MetaTrader 5: меню <b>Файл → Открыть каталог данных</b> (File → Open Data Folder). Откроется обычная папка Windows.</p>
+    <p class="uz">MetaTrader 5 da: <b>Файл → Открыть каталог данных</b> menyusi (File → Open Data Folder). Oddiy Windows papkasi oçiladi.</p>
+    <figure>
+      <div class="win">
+        <div class="bar"><span>MetaTrader 5</span><span>—  ▢  ✕</span></div>
+        <div class="menu"><span class="hit">Файл</span><span>Вид</span><span>Вставка</span><span>Графики</span><span>Сервис</span><span>Окно</span><span>Справка</span></div>
+        <div class="drop">
+          <div class="row"><span>Новый график</span></div>
+          <div class="row"><span>Открыть удалённый</span></div>
+          <div class="row hit"><span>Открыть каталог данных</span><span>Ctrl+Shift+D</span></div>
+          <div class="row"><span>Подключиться к торговому счёту</span></div>
+        </div>
+      </div>
+    </figure>
+  </section>
+
+  <section>
+    <h2><b>3</b><span class="ru">Скопируйте файлы в нужные папки</span><span class="uz">Fayllarni kerakli papkalarga köçiring</span></h2>
+    <ul class="ru">
+      <li>Файл <code>.ex5</code> — в папку <code>MQL5\Experts</code></li>
+      <li>Файл <code>.set</code> — в папку <code>MQL5\Presets</code></li>
+    </ul>
+    <ul class="uz">
+      <li><code>.ex5</code> faylni <code>MQL5\Experts</code> papkasiga</li>
+      <li><code>.set</code> faylni <code>MQL5\Presets</code> papkasiga</li>
+    </ul>
+    <figure>
+      <div class="win">
+        <div class="bar"><span>… › Terminal › … › MQL5 › Experts</span><span>—  ▢  ✕</span></div>
+        <div class="pad">
+          <div class="row"><span>📁 Advisors</span></div>
+          <div class="row"><span>📁 Examples</span></div>
+          <div class="row hit"><span>🤖 BrokerKillers_Troyka.ex5</span><span class="ru">← вставьте сюда (Ctrl+V)</span><span class="uz">← şu yerga qöying (Ctrl+V)</span></div>
+        </div>
+      </div>
+    </figure>
+  </section>
+
+  <section>
+    <h2><b>4</b><span class="ru">Обновите список советников</span><span class="uz">Maslahatçilar röyxatini yangilang</span></h2>
+    <p class="ru">В MetaTrader откройте «Навигатор» (Ctrl+N), нажмите правой кнопкой на «Советники» → <b>Обновить</b>. Робот появится в списке. Если нет — закройте и откройте MetaTrader.</p>
+    <p class="uz">MetaTrader da «Навигатор» (Navigator, Ctrl+N) oynasini oçing, «Советники» (Expert Advisors) ustida öng tugma → <b>Обновить</b> (Refresh). Robot röyxatda paydo böladi. Bölmasa, MetaTrader ni yopib qayta oçing.</p>
+    <figure>
+      <div class="win">
+        <div class="bar"><span>Навигатор</span><span>✕</span></div>
+        <div class="pad">
+          <div class="row"><span>▸ Счета</span></div>
+          <div class="row"><span>▸ Индикаторы</span></div>
+          <div class="row"><span>▾ Советники</span><span class="btn hit">Обновить</span></div>
+          <div class="row hit"><span>&emsp;🎓 BrokerKillers_Troyka</span></div>
+          <div class="row"><span>▸ Скрипты</span></div>
+        </div>
+      </div>
+    </figure>
+  </section>
+
+  <section>
+    <h2><b>5</b><span class="ru">Разрешите алгоритмическую торговлю</span><span class="uz">Algoritmik savdoga ruxsat bering</span></h2>
+    <p class="ru">Меню <b>Сервис → Настройки → вкладка «Советники»</b>: галочка «Разрешить алгоритмическую торговлю» → ОК. Затем на верхней панели включите кнопку <b>«Алго-трейдинг»</b> (зелёный значок).</p>
+    <p class="uz"><b>Сервис → Настройки → «Советники»</b> (Tools → Options → Expert Advisors): «Разрешить алгоритмическую торговлю» (Allow algorithmic trading) belgisini qöying → OK. Keyin yuqori paneldagi <b>«Алго-трейдинг»</b> (Algo Trading) tugmasini yoqing (yaşil belgi).</p>
+    <figure>
+      <div class="win">
+        <div class="bar"><span>Настройки</span><span>✕</span></div>
+        <div class="tabs"><span>Сервер</span><span>Графики</span><span>Торговля</span><span class="on hit">Советники</span></div>
+        <div class="pad">
+          <div class="row hit"><span>☑ Разрешить алгоритмическую торговлю</span></div>
+          <div class="row"><span>☐ Отключать алгоритмическую торговлю при смене счёта</span></div>
+          <div class="row"><span>☐ Разрешить импорт DLL (роботу не нужно)</span></div>
+        </div>
+      </div>
+    </figure>
+    <figure>
+      <div class="win">
+        <div class="menu"><span>➕ Новый ордер</span><span class="hit">▶ Алго-трейдинг</span><span>📈</span><span>🔍</span></div>
+      </div>
+      <figcaption class="ru">Кнопка на верхней панели должна быть включена.</figcaption>
+      <figcaption class="uz">Yuqori paneldagi tugma yoqilgan bölişi kerak.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2><b>6</b><span class="ru">Откройте график и перетащите на него робота</span><span class="uz">Grafikni oçib, robotni ustiga sudrab olib böring</span></h2>
+    <p class="ru">Откройте график нужного инструмента (например <code>XAUUSD</code> или <code>GOLD</code>) и перетащите робота из «Навигатора» на график. Период графика может быть любым: робот сам берёт нужные свечи.</p>
+    <p class="uz">Kerakli vosita grafigini oçing (masalan <code>XAUUSD</code> yoki <code>GOLD</code>) va robotni «Навигатор» dan grafik ustiga sudrang. Grafik davri istalgan bölişi mumkin: robot kerakli şamlarni özi oladi.</p>
+  </section>
+
+  <section>
+    <h2><b>7</b><span class="ru">Окно робота: разрешение и настройки из .set</span><span class="uz">Robot oynasi: ruxsat va .set sozlamalari</span></h2>
+    <ol class="ru">
+      <li>Вкладка <b>«Общие»</b>: галочка «Разрешить алгоритмическую торговлю».</li>
+      <li>Вкладка <b>«Входные параметры»</b>: кнопка <b>«Загрузить»</b> → выберите файл <code>.set</code> вашего робота.</li>
+      <li>Проверьте лот (по умолчанию <code>0.01</code>) и нажмите <b>ОК</b>.</li>
+    </ol>
+    <ol class="uz">
+      <li><b>«Общие»</b> (Common) varag‘i: «Разрешить алгоритмическую торговлю» belgisi.</li>
+      <li><b>«Входные параметры»</b> (Inputs) varag‘i: <b>«Загрузить»</b> (Load) → robotingizning <code>.set</code> faylini tanlang.</li>
+      <li>Lotni tekşiring (boşlang‘içi <code>0.01</code>) va <b>OK</b> ni bosing.</li>
+    </ol>
+    <figure>
+      <div class="win">
+        <div class="bar"><span>BrokerKillers_Troyka 1.00</span><span>✕</span></div>
+        <div class="tabs"><span>Общие</span><span class="on">Входные параметры</span><span>Зависимости</span></div>
+        <div class="pad">
+          <table>
+            <tr><th>Переменная</th><th>Значение</th></tr>
+            <tr><td>Фиксированный лот</td><td>0.01</td></tr>
+            <tr><td>Риск на сделку, % от баланса</td><td>0.0</td></tr>
+            <tr><td>Позиций одновременно</td><td>10</td></tr>
+          </table>
+          <p><span class="btn hit">Загрузить</span> <span class="btn">Сохранить</span> <span class="btn">Сбросить</span> <span class="btn hit">ОК</span></p>
+        </div>
+      </div>
+    </figure>
+    <p class="ru">Если всё верно, в правом верхнем углу графика появится имя робота со значком шапки, а слева — панель настроек.</p>
+    <p class="uz">Hammasi töğri bölsa, grafikning öng yuqori burçagida robot nomi va şlyapa belgisi, çapda esa sozlamalar paneli çiqadi.</p>
+  </section>
+
+  <section>
+    <h2><b>8</b><span class="ru">Панель настроек на графике</span><span class="uz">Grafikdagi sozlamalar paneli</span></h2>
+    <p class="ru">Всё на панели можно менять на ходу. Изменения запоминаются и остаются после перезапуска.</p>
+    <p class="uz">Paneldagi hamma narsani işlab turganda özgartirsa böladi. Özgarişlar saqlanadi va qayta işga tuşirilganda ham qoladi.</p>
+    <figure>
+      <div class="win">
+        <div class="chart">
+          <div class="panel">
+            <div class="t"><span>Тройка · M5</span><span>–</span></div>
+            <div><span class="num">1</span> Жду сигнал</div>
+            <div class="m">Свечей подряд: 2 из 3 (вверх)</div>
+            <div class="b g"><span class="num">2</span> Торговля: ВКЛЮЧЕНА</div>
+            <div class="two"><div class="b u"><span class="num">3</span> BUY: да</div><div class="b u">SELL: да</div></div>
+            <div class="f"><span><span class="num">4</span> Фиксированный лот</span><span>−</span><span class="e">0.01</span><span>+</span></div>
+            <div class="f"><span><span class="num">5</span> Позиций одновременно</span><span class="e">10</span></div>
+            <div class="f"><span><span class="num">6</span> Макс. спред (0 = любой)</span><span class="e">0</span></div>
+            <div class="f"><span><span class="num">7</span> Трейлинг: старт, пунктов</span><span class="e">4</span></div>
+            <div class="f"><span>Трейлинг: шаг, пунктов</span><span class="e">2</span></div>
+            <div style="margin-top:6px"><span class="num">8</span> Позиций: 0 &nbsp; P/L: 0.00 USD</div>
+            <div class="m">Спред сейчас: 0.25</div>
+            <div class="b"><span class="num">9</span> Закрыть все позиции робота</div>
+          </div>
+        </div>
+      </div>
+    </figure>
+    <table class="ru">
+      <tr><td>1</td><td>Что сейчас делает робот. Здесь же видно, почему сигнал пропущен.</td></tr>
+      <tr><td>2</td><td>Включить или выключить новые сделки. Открытые позиции робот продолжает вести.</td></tr>
+      <tr><td>3</td><td>Разрешить только покупки, только продажи или оба направления.</td></tr>
+      <tr><td>4</td><td>Нажмите, чтобы переключить «фиксированный лот» ↔ «риск % от баланса». Значение меняется кнопками − / + или вводом числа и Enter.</td></tr>
+      <tr><td>5</td><td>Сколько позиций робот может держать сразу (на неттинг-счёте всегда одна).</td></tr>
+      <tr><td>6</td><td>Если спред больше этого значения, робот не входит.</td></tr>
+      <tr><td>7</td><td>Настройки самой стратегии (у каждой свои).</td></tr>
+      <tr><td>8</td><td>Открытые позиции робота и их результат.</td></tr>
+      <tr><td>9</td><td>Закрыть всё, что открыл этот робот. Нужно нажать два раза.</td></tr>
+    </table>
+    <table class="uz">
+      <tr><td>1</td><td>Robot hozir nima qilayotgani. Signal ötkazib yuborilsa, sababi ham şu yerda.</td></tr>
+      <tr><td>2</td><td>Yangi savdolarni yoqiş yoki öçiriş. Oçiq pozitsiyalarni robot baribir boşqaradi.</td></tr>
+      <tr><td>3</td><td>Faqat sotib oliş, faqat sotiş yoki ikkalasiga ruxsat.</td></tr>
+      <tr><td>4</td><td>«Qat’iy lot» ↔ «balansdan % risk» ni almaştiriş. Qiymat − / + bilan yoki son yozib Enter bosib özgartiriladi.</td></tr>
+      <tr><td>5</td><td>Robot bir vaqtda neçta pozitsiya uşlaşi mumkin (netting hisobda doim bitta).</td></tr>
+      <tr><td>6</td><td>Spred şu qiymatdan katta bölsa, robot kirmaydi.</td></tr>
+      <tr><td>7</td><td>Strategiyaning öz sozlamalari (har birida boşqaça).</td></tr>
+      <tr><td>8</td><td>Robotning oçiq pozitsiyalari va natijasi.</td></tr>
+      <tr><td>9</td><td>Şu robot oçgan hammasini yopiş. İkki marta bosiş kerak.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2><b>9</b><span class="ru">Проверьте, что робот работает</span><span class="uz">Robot işlayotganini tekşiring</span></h2>
+    <ul class="ru">
+      <li>На панели статус «Жду сигнал» (а не «Включите Алго-трейдинг»).</li>
+      <li>Внизу окно «Инструменты» (Ctrl+T) → вкладка <b>«Эксперты»</b>: там нет красных ошибок.</li>
+      <li>Сделки появляются не сразу: стратегия ждёт свой сигнал, это может занять часы или дни. Без сигнала робот не торгует.</li>
+    </ul>
+    <ul class="uz">
+      <li>Panelda «Жду сигнал» (signal kutyapman) holati körinadi, «Алго-трейдинг» ni yoqiş haqida ogohlantiriş emas.</li>
+      <li>Pastdagi «Инструменты» (Toolbox, Ctrl+T) → <b>«Эксперты»</b> (Experts) varag‘ida qizil xatolar yöq.</li>
+      <li>Savdolar darrov paydo bölmaydi: strategiya öz signalini kutadi, bu soatlar yoki kunlar olişi mumkin.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><b>10</b><span class="ru">Проверка на истории (тестер стратегий)</span><span class="uz">Tarixda sinaş (strategiya testeri)</span></h2>
+    <ol class="ru">
+      <li><b>Вид → Тестер стратегий</b> (Ctrl+R).</li>
+      <li>Советник — ваш робот, символ — <code>XAUUSD</code>, модель «Каждый тик на основе реальных тиков».</li>
+      <li>Вкладка параметров: правая кнопка → «Загрузить» → файл <code>.set</code>.</li>
+      <li>В параметре «Часовой пояс сервера брокера» поставьте пояс вашего брокера (часто 2 или 3): в тестере робот не может определить его сам.</li>
+      <li>Нажмите «Старт». Галочка «Визуализация» покажет уровни и панель на графике.</li>
+    </ol>
+    <ol class="uz">
+      <li><b>Вид → Тестер стратегий</b> (View → Strategy Tester, Ctrl+R).</li>
+      <li>Maslahatçi — robotingiz, simvol — <code>XAUUSD</code>, model «Har bir tik, haqiqiy tiklar asosida».</li>
+      <li>Parametrlar varag‘ida öng tugma → «Загрузить» → <code>.set</code> fayl.</li>
+      <li>«Часовой пояс сервера брокера» parametriga brokeringiz vaqt mintaqasini yozing (köpinça 2 yoki 3): testerda robot uni özi aniqlay olmaydi.</li>
+      <li>«Старт» ni bosing. «Визуализация» belgisi grafikda darajalar va panelni körsatadi.</li>
+    </ol>
+    <p class="note ru">В тестере не работает календарь новостей, а спред и часовой пояс — вашего брокера. Результат может отличаться от статистики на сайте.</p>
+    <p class="note uz">Testerda yangiliklar taqvimi işlamaydi, spred va vaqt mintaqasi esa brokeringizniki. Natija saytdagi statistikadan farq qilişi mumkin.</p>
+  </section>
+
+  <section>
+    <h2><b>11</b><span class="ru">Чтобы робот работал всё время</span><span class="uz">Robot doim işlaşi uçun</span></h2>
+    <ul class="ru">
+      <li>Робот торгует только пока MetaTrader запущен, компьютер включён и есть интернет. Отключите спящий режим или арендуйте VPS.</li>
+      <li>Один робот — один график. Два робота на разных графиках не мешают друг другу: у каждого свой номер (Magic).</li>
+      <li>Один и тот же робот на двух инструментах — ставьте на два графика; задайте им разные Magic number.</li>
+    </ul>
+    <ul class="uz">
+      <li>Robot faqat MetaTrader işlab turganda, kompyuter yoqilgan va internet bor paytda savdo qiladi. Uyqu rejimini öçiring yoki VPS oling.</li>
+      <li>Bitta robot — bitta grafik. Turli grafiklardagi robotlar bir-biriga xalaqit bermaydi: har birining öz raqami (Magic) bor.</li>
+      <li>Bitta robotni ikki vositada işlatsangiz, ikki grafikka qöying va turli Magic number bering.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><b>12</b><span class="ru">Если что-то не так</span><span class="uz">Muammo bölsa</span></h2>
+    <table class="ru">
+      <tr><th>Что видно</th><th>Что делать</th></tr>
+      <tr><td>«Включите Алго-трейдинг!» на панели</td><td>Шаг 5 и галочка из шага 7.</td></tr>
+      <tr><td>Робота нет в «Навигаторе»</td><td>Файл должен лежать в <code>MQL5\Experts</code>. Обновите список или перезапустите MetaTrader.</td></tr>
+      <tr><td>«Символ незнаком»</td><td>Робот знает золото, BTC, ETH и основные пары. Для другого инструмента задайте параметр «Цена одного пункта золота».</td></tr>
+      <tr><td>«Мало истории»</td><td>Откройте график H1 этого инструмента и прокрутите назад, чтобы история загрузилась.</td></tr>
+      <tr><td>«Брокер отклонил сделку»</td><td>Проверьте свободную маржу, минимальный лот и открыт ли рынок.</td></tr>
+      <tr><td>Сигнал пропущен: новость</td><td>Так задумано: вокруг важных новостей робот не входит. Отключается параметрами «новости».</td></tr>
+    </table>
+    <table class="uz">
+      <tr><th>Nima körinyapti</th><th>Nima qiliş kerak</th></tr>
+      <tr><td>Panelda «Включите Алго-трейдинг!»</td><td>5-qadam va 7-qadamdagi belgi.</td></tr>
+      <tr><td>Robot «Навигатор» da yöq</td><td>Fayl <code>MQL5\Experts</code> da bölişi kerak. Röyxatni yangilang yoki MetaTrader ni qayta oçing.</td></tr>
+      <tr><td>«Символ незнаком» (notaniş simvol)</td><td>Robot oltin, BTC, ETH va asosiy juftliklarni biladi. Boşqa vosita uçun «Цена одного пункта золота» parametrini kiriting.</td></tr>
+      <tr><td>«Мало истории» (tarix kam)</td><td>Şu vositaning H1 grafigini oçib, tarix yuklanişi uçun orqaga suring.</td></tr>
+      <tr><td>«Брокер отклонил сделку»</td><td>Böş marja, minimal lot va bozor oçiqligini tekşiring.</td></tr>
+      <tr><td>Signal ötkazildi: yangilik</td><td>Şunday mölljallangan: muhim yangiliklar atrofida robot kirmaydi. «новости» parametrlarida öçiriladi.</td></tr>
+    </table>
+  </section>
+</main>
+</body>
+</html>

@@ -2216,6 +2216,7 @@ export const uzLatn: Dictionary = {
   'robots.allow': "Yuklab olishga ruxsat",
   'robots.visible': "Foydalanuvchilarga ochiq",
   'robots.card.title': "Tayyor savdo roboti",
+  'robots.card.guide': "Qanday ö‘rnatiladi",
   'robots.card.text': "Kompyuterdagi MetaTrader uchun. Avval demo hisobda sinab köring: robot sizning sozlamalaringiz bilan savdo qiladi, foyda kafolatlanmaydi.",
   'robots.card.none': "Bu strategiya uçun hozirça robot fayli yöq",
   'robots.card.mini': "Robot kompyuterdagi MetaTraderda ishlaydi. Uni yuklab olish uchun shu sahifani saytda oching.",

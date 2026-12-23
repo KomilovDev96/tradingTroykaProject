@@ -11,6 +11,7 @@ import { loadTelegram, startTelegramNotifier } from './notify/telegram';
 import { registerBotWebhook } from './notify/miniAppBot';
 import { syncChannelSwitches } from './signals/channelAccount';
 import { startSignalPublisher } from './signals/publisher';
+import { seedRobots } from './db/robotSeed';
 import { BRIEFING_MAX_AGE_MS, briefingAgeMs, loadBriefing, refreshBriefing, releasedSince } from './ai/briefing';
 import { computeContext, formatContext } from './ai/marketContext';
 import { loadAiConfig } from './ai/aiConfig';
@@ -87,6 +88,8 @@ async function main() {
     });
     console.log(`[troyka] Super admin ${env.superAdminEmail}: ${outcome}`);
   }
+
+  await seedRobots().catch((err) => console.error('[robots] Upload of the bundled robots failed:', err));
 
   // The main instrument (gold) is the one the AI modules, the news briefing and the calendar are built for.
   const mainInstrument: Instrument = findInstrument(env.instrument) ?? { id: env.instrument, name: env.instrument, kind: 'metal', pointSize: 1, decimals: 2, alwaysOpen: false, ruleUnit: 1 };

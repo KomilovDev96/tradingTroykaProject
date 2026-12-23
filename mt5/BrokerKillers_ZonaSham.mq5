@@ -18,32 +18,26 @@
 //   2. СКАЛЬП по касанию: цена коснулась зоны, вход сразу; стоп за дальним краем зоны + 0.15 ATR(M30).
 //      Не входит против сильной последней 5-минутной свечи; одну зону не берёт повторно 2 часа.
 //   3. СКАЛЬП со свечой (M5): на 5-минутках у зоны закрылась свеча-сигнал, вход сразу.
-// Одна позиция одновременно. Новостей в советнике нет (на сайте входы блокирует календарь) —
-// на важные новости советник стоит выключить вручную.
+// Одна позиция одновременно. Вокруг важных новостей из календаря MT5 входов нет.
 //
 #property copyright "Brokers Killers"
 #property version   "1.00"
 #property description "Зона + Свеча: тренд по дням, зоны на M30, свечи-сигналы; дневной вход, скальп по касанию и скальп со свечой."
 
-#include <Trade\Trade.mqh>
+#define BK_NAME  "Зона + Свеча"
+#define BK_MAGIC 20261221
+#define BK_TAG   "BK ZonaSham"
+#define BK_NO_UNIT
+
+#include "include/BkEA.mqh"
 
 input group "Варианты входа"
 input bool            InpDay             = true;       // Дневной (M30): свеча-сигнал у зоны
 input bool            InpScalpTouch      = true;       // Скальп по касанию зоны
 input bool            InpScalpCandle     = true;       // Скальп со свечой на M5
-input bool            InpAllowBuy        = true;       // Разрешить BUY
-input bool            InpAllowSell       = true;       // Разрешить SELL
-
-input group "Торговля"
-input double          InpFixedLot        = 0.10;       // Фиксированный лот (если риск = 0)
-input double          InpRiskPercent     = 0.0;        // Риск на сделку, % от баланса (0 = фикс. лот)
-input ulong           InpMagic           = 20261221;   // Magic number
-input uint            InpDeviation       = 30;         // Допустимое проскальзывание, пунктов
-input string          InpComment         = "BK ZonaSham"; // Комментарий к сделкам
 
 input group "Отображение"
 input bool            InpDrawZones       = true;       // Рисовать зоны на графике
-input bool            InpShowPanel       = true;       // Показывать статус в углу графика
 input bool            InpDumpDebug       = false;      // Писать свечи и зоны в файл MQL5\\Files\\ZonaSham_dump.txt (для сверки с сайтом)
 
 //--- константы стратегии
@@ -60,7 +54,7 @@ input bool            InpDumpDebug       = false;      // Писать свеч�
 #define PATTERN_MIN_ATR    0.5
 #define SCALP_COOLDOWN_SEC 7200
 #define DAILY_LOOKBACK     60
-#define OBJ_PREFIX         "BKZS_"
+#define OBJ_PREFIX "BKLV_zs"
 
 enum { SHAPE_HAMMER = 0, SHAPE_INVERTED, SHAPE_ENGULFING, SHAPE_HARAMI, SHAPE_PIERCING, SHAPE_DOJISTAR, SHAPE_TWEEZER, SHAPE_SOLDIERS };
 enum { TREND_RANGE = 0, TREND_UP = 1, TREND_DOWN = -1 };
@@ -71,7 +65,6 @@ struct Swing  { int index; datetime t; double extreme; double body; };
 struct Pt     { double body; double extreme; int index; datetime t; int side; };
 struct Setup  { int variant; int dir; datetime signalTime; double entry; double sl; double tp; Zone zone; bool candle; int shape; double rr; };
 
-CTrade   g_trade;
 Bar      g_m30[];
 Bar      g_d1[];
 Zone     g_zones[];
@@ -482,58 +475,22 @@ string ZoneKey(const Zone &z) { return IntegerToString(z.scope) + ":" + DoubleTo
 //+------------------------------------------------------------------+
 //| Торговля                                                          |
 //+------------------------------------------------------------------+
-int MyPositions()
-  {
-   int n = 0;
-   for(int i = PositionsTotal() - 1; i >= 0; i--)
-     {
-      ulong ticket = PositionGetTicket(i);
-      if(ticket == 0) continue;
-      if(PositionGetString(POSITION_SYMBOL) == _Symbol && (ulong)PositionGetInteger(POSITION_MAGIC) == InpMagic) n++;
-     }
-   return n;
-  }
-
-double NormLots(double lots)
-  {
-   double step = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
-   double mn = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN), mx = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX);
-   if(step > 0) lots = MathFloor(lots / step) * step;
-   return MathMin(mx, MathMax(mn, lots));
-  }
-
-double CalcLots(double slDistance)
-  {
-   if(InpRiskPercent <= 0.0 || slDistance <= 0.0) return NormLots(InpFixedLot);
-   double tickSize = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);
-   double tickValue = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE);
-   if(tickSize <= 0.0 || tickValue <= 0.0) return NormLots(InpFixedLot);
-   double riskMoney = AccountInfoDouble(ACCOUNT_BALANCE) * InpRiskPercent / 100.0;
-   return NormLots(riskMoney / (slDistance / tickSize * tickValue));
-  }
-
 //--- открыть сделку по рынку; ограничение 1.2 риска до цели проверяется по реальной цене входа
 bool Enter(const Setup &s)
   {
    bool buy = s.dir > 0;
-   if(buy && !InpAllowBuy) return false;
-   if(!buy && !InpAllowSell) return false;
    double price = buy ? SymbolInfoDouble(_Symbol, SYMBOL_ASK) : SymbolInfoDouble(_Symbol, SYMBOL_BID);
    double risk = buy ? price - s.sl : s.sl - price;
    double reward = buy ? s.tp - price : price - s.tp;
    if(risk <= 0.0 || reward / risk < FILL_RR) return false;
-   double sl = NormalizeDouble(s.sl, _Digits);
-   double tp = NormalizeDouble(s.tp, _Digits);
-   double lots = CalcLots(risk);
-   string comment = InpComment + (s.variant == 0 ? " D" : (s.variant == 1 ? " T" : " C"));
-   bool ok = buy ? g_trade.Buy(lots, _Symbol, 0.0, sl, tp, comment) : g_trade.Sell(lots, _Symbol, 0.0, sl, tp, comment);
-   if(!ok)
-     {
-      PrintFormat("ZonaSham: открыть %s не удалось: %d %s", buy ? "BUY" : "SELL", g_trade.ResultRetcode(), g_trade.ResultRetcodeDescription());
-      return false;
-     }
-   PrintFormat("ZonaSham [%s]: %s %.2f по %.2f, SL %.2f, TP %.2f, зона %.2f-%.2f", s.variant == 0 ? "дневной" : (s.variant == 1 ? "касание" : "свеча M5"),
-               buy ? "BUY" : "SELL", lots, price, sl, tp, s.zone.bottom, s.zone.top);
+   BkSetup order;
+   ZeroMemory(order);
+   order.valid = true;
+   order.dir = s.dir;
+   order.sl = s.sl;
+   order.tp = s.tp;
+   if(!BkOpen(order)) return false;
+   PrintFormat("ZonaSham [%s]: зона %.2f-%.2f", s.variant == 0 ? "дневной" : (s.variant == 1 ? "касание" : "свеча M5"), s.zone.bottom, s.zone.top);
    return true;
   }
 
@@ -598,26 +555,17 @@ void DrawZones()
   }
 
 //+------------------------------------------------------------------+
-int OnInit()
+bool BkStrategyInit()
   {
-   g_trade.SetExpertMagicNumber(InpMagic);
-   g_trade.SetDeviationInPoints(InpDeviation);
-   g_trade.SetTypeFillingBySymbol(_Symbol);
    Rebuild();
    // первая свеча после запуска только запоминается: старый сигнал с опозданием не берём
    g_lastM30 = iTime(_Symbol, PERIOD_M30, 0);
    g_lastM5 = iTime(_Symbol, PERIOD_M5, 0);
    g_prev = SymbolInfoDouble(_Symbol, SYMBOL_BID);
-   return(INIT_SUCCEEDED);
+   return true;
   }
 
-void OnDeinit(const int reason)
-  {
-   ObjectsDeleteAll(0, OBJ_PREFIX);
-   Comment("");
-  }
-
-void OnTick()
+void BkStrategyTick()
   {
    double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
    datetime m30 = iTime(_Symbol, PERIOD_M30, 0);
@@ -637,7 +585,7 @@ void OnTick()
    if(newM5) g_lastM5 = m5;
 
    bool entered = false;
-   bool mayEnter = MyPositions() == 0 && ArraySize(g_zones) > 0;
+   bool mayEnter = BkPositions() < g_set.maxPos && ArraySize(g_zones) > 0;
    Setup s;
    if(mayEnter && InpDay && freshDay)
      {
@@ -664,10 +612,7 @@ void OnTick()
      }
    g_prev = bid;
 
-   if(InpShowPanel)
-     {
-      string tr = g_trend == TREND_UP ? "вверх" : (g_trend == TREND_DOWN ? "вниз" : "боковик");
-      Comment(StringFormat("Зона + Свеча | тренд (дни): %s | зон: %d | ATR M30: %.2f | позиций: %d", tr, ArraySize(g_zones), g_atr30, MyPositions()));
-     }
+   string tr = g_trend == TREND_UP ? "вверх" : (g_trend == TREND_DOWN ? "вниз" : "боковик");
+   g_bkInfo = StringFormat("Тренд (дни): %s · зон: %d", tr, ArraySize(g_zones));
   }
 //+------------------------------------------------------------------+
