@@ -11,7 +11,7 @@ import { useT } from '../../shared/i18n';
 import { outcomeKey } from '../../entities/trade/model/outcome';
 import { TradeDetail } from '../trade-detail/TradeDetail';
 import { formatTime } from '../../shared/lib/time';
-import { priceText, toPoints } from '../../shared/lib/instrument';
+import { instrumentName, priceText, toPoints } from '../../shared/lib/instrument';
 
 const PAGE = 20;
 type Filter = 'all' | 'win' | 'loss';
@@ -53,7 +53,7 @@ function TradeCard({ trade, onOpen }: { trade: TradeDTO; onOpen: () => void }) {
           {t(buy ? 'feed.buy' : 'feed.sell')}
         </span>
         <span className="feed-card__strategy" style={{ color: strategyHex(trade.strategy) }}>
-          {t(strategyNameKey(trade.strategy))}
+          {t(strategyNameKey(trade.strategy))} · {instrumentName(trade.symbol)}
         </span>
       </header>
       <div className="feed-card__result">
@@ -106,6 +106,8 @@ export function TradeFeed({ filters, title }: { filters: TradeFilters; title: st
   const wins = trades.filter((x) => (x.pnlPoints ?? 0) > 0).length;
   const losses = trades.filter((x) => (x.pnlPoints ?? 0) < 0).length;
   const net = trades.reduce((sum, x) => sum + pts(x), 0);
+  // Points of different pairs do not add up, so a mixed list shows counts only.
+  const onePair = new Set(trades.map((x) => x.symbol)).size <= 1;
   const visible = trades.filter((x) => (filter === 'all' ? true : filter === 'win' ? (x.pnlPoints ?? 0) > 0 : (x.pnlPoints ?? 0) < 0));
   const page = visible.slice(0, shown);
 
@@ -149,9 +151,11 @@ export function TradeFeed({ filters, title }: { filters: TradeFilters; title: st
         <>
           <div className="feed-summary">
             <div className="feed-summary__text">
-              <span className={`feed-summary__net feed-pnl--${tone(net)} display-font`}>
-                {signed(net)} <small>{t('stats.pt')}</small>
-              </span>
+              {onePair && (
+                <span className={`feed-summary__net feed-pnl--${tone(net)} display-font`}>
+                  {signed(net)} <small>{t('stats.pt')}</small>
+                </span>
+              )}
               <span>{t('feed.summary', { n: trades.length, win: wins, loss: losses })}</span>
             </div>
             <div className="chip-row" role="group" aria-label={t('trades.colResult')}>
@@ -179,10 +183,15 @@ export function TradeFeed({ filters, title }: { filters: TradeFilters; title: st
                 <h3 className="feed-day__head">
                   <span>{g.label}</span>
                   <span className="feed-day__meta">
-                    {t('feed.dayCount', { n: g.items.length })} ·{' '}
-                    <b className={`feed-pnl--${tone(dayNet)}`}>
-                      {signed(dayNet)} {t('stats.pt')}
-                    </b>
+                    {t('feed.dayCount', { n: g.items.length })}
+                    {onePair && (
+                      <>
+                        {' · '}
+                        <b className={`feed-pnl--${tone(dayNet)}`}>
+                          {signed(dayNet)} {t('stats.pt')}
+                        </b>
+                      </>
+                    )}
                   </span>
                 </h3>
                 <div className="feed-grid">

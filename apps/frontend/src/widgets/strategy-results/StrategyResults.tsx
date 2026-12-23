@@ -3,10 +3,8 @@ import { Link } from 'react-router-dom';
 import { usePublicResults, type StrategyResult } from '../../entities/results/api/results';
 import { CATALOG } from '../../entities/strategy/model/catalog';
 import { useT, type TranslationKey } from '../../shared/i18n';
+import { ENOUGH } from './constants';
 import './results.css';
-
-/** Below this many closed trades a result is mostly luck, so it is shown but never ranked. */
-const ENOUGH = 20;
 
 const VARIANTS: Record<string, TranslationKey> = {
   FIBO_QM_H1: 'strategyName.fiboQmH1',

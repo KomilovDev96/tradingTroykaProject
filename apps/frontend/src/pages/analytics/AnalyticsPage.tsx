@@ -52,9 +52,21 @@ export function AnalyticsPage() {
   const busy = summary.isFetching || pnlCurve.isFetching;
   const empty = !loading && summary.data !== undefined && summary.data.trades === 0;
 
+  const history = <TradeFeed title={t('af.history')} filters={{ from, to, strategies: apiStrategies, closedOnly: true, symbol }} />;
+  const totals = <KpiRow stats={summary.data} curve={pnlCurve.data} loading={loading} />;
+  const chart = <PnlChart data={pnlCurve.data} series={series} loading={loading || pnlCurve.isLoading} height={300} />;
+  const details = (
+    <>
+      <SummaryStatCards title={t('stats.title')} stats={summary.data} loading={loading} />
+      <ByDirectionStatsCard stats={byDirection.data} loading={byDirection.isLoading} />
+      <StopLossStatsCard stats={stopLoss.data} loading={stopLoss.isLoading} />
+      <DayOfWeekTable data={byDay.data} loading={byDay.isLoading} />
+    </>
+  );
+
   return (
-    <div className="page analytics-page af-page">
-      <PageTitle>{t('nav.analytics')}</PageTitle>
+    <div className={`page analytics-page af-page${isSuperAdmin ? '' : ' af-page--client'}`}>
+      <PageTitle subtitle={t('page.analytics.sub')}>{t('nav.analytics')}</PageTitle>
       <PairSwitch />
       <AnalyticsFilterBar filters={filters} />
 
@@ -75,17 +87,40 @@ export function AnalyticsPage() {
             </Card>
           ) : (
             <>
-              <TradeFeed title={t('af.history')} filters={{ from, to, strategies: apiStrategies, closedOnly: true, symbol }} />
-              <h2 className="home-heading" style={{ margin: '8px 0 0' }}>
-                {t('feed.stats')}
-              </h2>
-              {aiSelected && <AiStatsCard stats={aiStats.data} loading={aiStats.isLoading} trades={summary.data?.trades ?? 0} net={summary.data?.net ?? 0} />}
-              <KpiRow stats={summary.data} curve={pnlCurve.data} loading={loading} />
-              <PnlChart data={pnlCurve.data} series={series} loading={loading || pnlCurve.isLoading} height={300} />
-              <SummaryStatCards title={t('stats.title')} stats={summary.data} loading={loading} />
-              <ByDirectionStatsCard stats={byDirection.data} loading={byDirection.isLoading} />
-              <StopLossStatsCard stats={stopLoss.data} loading={stopLoss.isLoading} />
-              <DayOfWeekTable data={byDay.data} loading={byDay.isLoading} />
+              {isSuperAdmin ? (
+                <>
+                  {history}
+                  <h2 className="home-heading" style={{ margin: '8px 0 0' }}>
+                    {t('feed.stats')}
+                  </h2>
+                  {aiSelected && <AiStatsCard stats={aiStats.data} loading={aiStats.isLoading} trades={summary.data?.trades ?? 0} net={summary.data?.net ?? 0} />}
+                  {totals}
+                  {chart}
+                  {details}
+                </>
+              ) : (
+                // A client reads the answer first: up or down, then how it got there, then every trade.
+                <>
+                  {summary.data && (
+                    <div className={`verdict verdict--${summary.data.net > 0 ? 'pos' : summary.data.net < 0 ? 'neg' : 'zero'}`}>
+                      <b>{t(summary.data.net > 0 ? 'an.plus' : summary.data.net < 0 ? 'an.minus' : 'an.zero')}</b>
+                      <span>
+                        {summary.data.net > 0 ? '+' : ''}
+                        {summary.data.net.toFixed(2)} {t('stats.pt')} · {t('stats.trades')}: {summary.data.trades}
+                      </span>
+                    </div>
+                  )}
+                  {totals}
+                  {chart}
+                  <details className="page-details">
+                    <summary>{t('an.details')}</summary>
+                    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+                      {details}
+                    </Space>
+                  </details>
+                  {history}
+                </>
+              )}
             </>
           )}
           {isSuperAdmin && <PnlCalendar symbol={symbol} strategies={apiStrategies} timezone={timezone} />}

@@ -26,3 +26,9 @@ a.res-row:hover, a.res-row:focus-visible { color: var(--strong); border-color: v
   .res-cell:nth-of-type(3) { grid-column: 2; }
   .res-name b { white-space: normal; }
 }
+.score { padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); }
+.score dl { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.score dt { font-size: 11px; opacity: 0.62; }
+.score dd { margin: 2px 0 0; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.score p { margin: 6px 0 0; font-size: 12px; opacity: 0.62; }
+.score--none { font-size: 13px; opacity: 0.62; }

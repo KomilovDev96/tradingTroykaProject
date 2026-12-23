@@ -2,7 +2,7 @@ import { Typography } from 'antd';
 import { useT } from '../i18n';
 
 /** One hero-like heading for every page: kicker pill with the live dot, then the title. */
-export function PageTitle({ children }: { children: React.ReactNode }) {
+export function PageTitle({ children, subtitle }: { children: React.ReactNode; subtitle?: React.ReactNode }) {
   const t = useT();
   return (
     <div className="page-hero">
@@ -13,6 +13,7 @@ export function PageTitle({ children }: { children: React.ReactNode }) {
       <Typography.Title level={1} style={{ margin: 0 }}>
         {children}
       </Typography.Title>
+      {subtitle && <p className="page-sub">{subtitle}</p>}
     </div>
   );
 }

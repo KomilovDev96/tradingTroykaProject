@@ -2377,3 +2377,29 @@ html, body {
   .site-container .table-stack .ant-table-tbody > tr:not(.ant-table-placeholder) > td { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: right; padding: 6px 12px !important; border-bottom: 1px solid var(--subtle-border-2) !important; }
   .site-container .table-stack .ant-table-tbody > tr > td[data-label]::before { content: attr(data-label); color: var(--label); text-align: left; flex-shrink: 0; }
 }
+
+/* ---- clients' pages: a sentence under the title, numbered steps, the answer block, open trades ---- */
+.page-sub { margin: 10px 0 0; max-width: 720px; font-size: 16px; color: var(--label); }
+.page-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.page-steps li { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--border-strong); }
+.page-steps b { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #0b7d5a; background: #e3f6ee; }
+:root[data-theme='neon'] .page-steps b { color: var(--accent); background: rgba(var(--accent-rgb), 0.14); }
+.page-note { margin: 16px 0 0; font-size: 13px; color: var(--label); }
+.kpi__hint { margin-top: 6px; font-size: 12px; color: var(--label); }
+.verdict { display: flex; flex-direction: column; gap: 4px; padding: 18px 20px; border-radius: 16px; background: var(--card); border: 1px solid var(--border-strong); border-inline-start: 6px solid var(--border-strong); }
+.verdict b { font-size: 20px; }
+.verdict span { color: var(--label); }
+.verdict--pos { border-inline-start-color: var(--pos); }
+.verdict--pos b { color: var(--pos); }
+.verdict--neg { border-inline-start-color: var(--neg); }
+.verdict--neg b { color: var(--neg); }
+.page-details > summary { cursor: pointer; padding: 14px 18px; border-radius: 14px; font-weight: 700; background: var(--card); border: 1px solid var(--border-strong); }
+.page-details[open] > summary { margin-bottom: 16px; }
+.open-prices { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg); }
+.open-prices dt { font-size: 11px; color: var(--label); }
+.open-prices dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.open-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--label); }
+.open-foot__actions { display: inline-flex; gap: 8px; }
+@media (max-width: 767px) { .page-steps { grid-template-columns: 1fr; gap: 8px; } }
+/* A client's filters scroll away with the page: pinned, they would cover half of the answer. */
+.af-page--client .af { position: static; }

@@ -1,23 +1,17 @@
 import { useEffect, useState } from 'react';
-import { fiboQmPnl } from '@troyka/strategy-engine';
 import { Card, Empty, Grid, Table, Tag } from 'antd';
 import { useOpenTradesQuery } from '../../entities/trade/api/queries';
 import type { TradeDTO } from '../../entities/trade/model/types';
-import { AI_LONG, isFiboQm, LONG_TERM, strategyNameKey, type StrategyId } from '../../entities/strategy/model/types';
+import { AI_LONG, LONG_TERM, strategyNameKey, type StrategyId } from '../../entities/strategy/model/types';
 import { useMarketStore } from '../../entities/market/model/store';
 import { ClosePositionButton } from '../../features/close-position/ui/ClosePositionButton';
 import { useT } from '../../shared/i18n';
 import { useMeQuery } from '../../entities/session/api/session';
 import { instrumentName, pointsText, priceText } from '../../shared/lib/instrument';
 import { stackColumns } from '../../shared/lib/stackColumns';
+import { OpenTradeCards } from './OpenTradeCards';
+import { formatDuration, openPnl } from './openPnl';
 import { TradeDetail } from '../trade-detail/TradeDetail';
-
-function formatDuration(ms: number): string {
-  const totalMinutes = Math.max(0, Math.floor(ms / 60000));
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-}
 
 /** Without `strategy` (trade journal): both strategies, with a column saying which. */
 export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
@@ -30,13 +24,23 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
   const t = useT();
   const [opened, setOpened] = useState<TradeDTO | null>(null);
   const screens = Grid.useBreakpoint();
-  // Clients see cards instead of a sideways-scrolling table up to tablet width.
-  const isPhone = useMeQuery().data?.role === 'SUPERADMIN' ? !screens.sm : !screens.lg;
+  const isSuperAdmin = useMeQuery().data?.role === 'SUPERADMIN';
+  const isPhone = !screens.sm;
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  // Clients get readable blocks, one per trade; the super admin keeps the dense table.
+  if (!isSuperAdmin) {
+    return (
+      <Card title={t('trades.open')}>
+        <OpenTradeCards trades={trades} priceFor={priceFor} now={now} onOpen={setOpened} />
+        <TradeDetail trade={opened} onClose={() => setOpened(null)} />
+      </Card>
+    );
+  }
 
   return (
     <Card title={t('trades.open')}>
@@ -66,12 +70,8 @@ export function OpenTrades({ strategy }: { strategy?: StrategyId }) {
           {
             title: t('signal.pnlPoints'),
             render: (_, trade) => {
-              const currentPrice = priceFor(trade.symbol);
-              if (currentPrice === null) return '—';
-              const half = isFiboQm(trade.strategy) && trade.targetsHit >= 1 && trade.takeProfit1 !== null;
-              const pnl = half
-                ? fiboQmPnl({ direction: trade.direction, entryPrice: trade.entryPrice, takeProfit1: trade.takeProfit1!, targetsHit: 1 }, currentPrice)
-                : trade.direction === 'BUY' ? currentPrice - trade.entryPrice : trade.entryPrice - currentPrice;
+              const { pnl, half } = openPnl(trade, priceFor(trade.symbol));
+              if (pnl === null) return '—';
               return (
                 <>
                   <span style={{ color: pnl >= 0 ? 'var(--pos)' : 'var(--neg)' }}>{pointsText(pnl, trade.symbol)}</span>

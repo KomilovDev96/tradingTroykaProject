@@ -24,10 +24,10 @@ export function KpiRow({ stats, curve, loading }: KpiRowProps) {
   const t = useT();
   const net = stats?.net ?? 0;
   const items = [
-    { key: 'net', label: t('stats.net'), value: `${net > 0 ? '+' : ''}${net.toFixed(2)}`, unit: t('stats.pt'), tone: net === 0 ? '' : net > 0 ? 'pos' : 'neg', primary: true },
-    { key: 'win', label: t('stats.winRate'), value: (stats?.winRate ?? 0).toFixed(1), unit: '%', tone: '' },
-    { key: 'trades', label: t('stats.trades'), value: String(stats?.trades ?? 0), unit: '', tone: '' },
-    { key: 'dd', label: t('stats.maxDrawdown'), value: maxDrawdown(curve).toFixed(2), unit: t('stats.pt'), tone: maxDrawdown(curve) > 0 ? 'neg' : '' },
+    { key: 'net', label: t('stats.net'), value: `${net > 0 ? '+' : ''}${net.toFixed(2)}`, unit: t('stats.pt'), tone: net === 0 ? '' : net > 0 ? 'pos' : 'neg', primary: true, hint: t('kpi.net') },
+    { key: 'win', label: t('stats.winRate'), value: (stats?.winRate ?? 0).toFixed(1), unit: '%', tone: '', hint: t('kpi.win') },
+    { key: 'trades', label: t('stats.trades'), value: String(stats?.trades ?? 0), unit: '', tone: '', hint: t('kpi.trades') },
+    { key: 'dd', label: t('stats.maxDrawdown'), value: maxDrawdown(curve).toFixed(2), unit: t('stats.pt'), tone: maxDrawdown(curve) > 0 ? 'neg' : '', hint: t('kpi.drawdown') },
   ];
 
   return (
@@ -43,6 +43,7 @@ export function KpiRow({ stats, curve, loading }: KpiRowProps) {
               {it.unit && <span className="kpi__unit">{it.unit}</span>}
             </div>
           )}
+          <div className="kpi__hint">{it.hint}</div>
         </div>
       ))}
     </div>

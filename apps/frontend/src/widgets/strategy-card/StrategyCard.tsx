@@ -5,6 +5,7 @@ import type { CatalogStrategy } from '../../entities/strategy/model/catalog';
 import { strategyColor } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { HowItWorksCompact } from '../../pages/strategies/HowItWorks';
+import { StrategyScore } from '../strategy-results/StrategyScore';
 import { StrategyState } from '../strategy-activation/StrategyActivation';
 
 /** One strategy: tags, name, description, «How it works», the on/off state and the link to its tabs. */
@@ -29,6 +30,7 @@ export function StrategyCard({ strategy: s, locked, primary }: { strategy: Catal
       <Typography.Paragraph type="secondary" className="clamp-3" style={{ flex: 1, margin: 0 }}>
         {t(s.descKey)}
       </Typography.Paragraph>
+      {!s.adminOnly && <StrategyScore strategy={s.id} />}
       <HowItWorksCompact strategy={s.id} link={!locked} />
       <StrategyState strategy={s.id} symbol={GOLD} />
       <Link to={`/strategies/${s.id}`} tabIndex={locked ? -1 : undefined}>
