@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DeleteOutlined, DownOutlined, EditOutlined, FileExcelOutlined, MailOutlined, SendOutlined } from '@ant-design/icons';
+import { DeleteOutlined, DownOutlined, EditOutlined, FieldTimeOutlined, FileExcelOutlined, MailOutlined, SendOutlined } from '@ant-design/icons';
 import { Alert, Button, Dropdown, Popconfirm, Switch, Typography, type MenuProps } from 'antd';
 import { useChannelLink, type ChannelEvent, type SendKind, type SignalChannel } from '../../entities/signals/api/signals';
 import { strategyHex, strategyNameKey } from '../../entities/strategy/model/types';
@@ -140,6 +140,12 @@ export function ChannelCard({ channel: c, pairName, sending, onToggle, onEdit, o
         )}
         {link.error && <Alert type="error" showIcon title={link.error instanceof ApiError && link.error.detail ? link.error.detail : link.error.message} />}
       </div>
+
+      {c.progressOn && (
+        <div className="chan__progress">
+          <FieldTimeOutlined /> {t('signals.cardProgress')}: {c.progressStages.map((s) => t(`signals.progress.${s}` as const)).join(' · ')}
+        </div>
+      )}
 
       {c.lastError && <Alert type="error" showIcon title={c.lastError} />}
 

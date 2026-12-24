@@ -12,6 +12,7 @@ import { registerBotWebhook } from './notify/miniAppBot';
 import { syncChannelSwitches } from './signals/channelAccount';
 import { startSignalPublisher } from './signals/publisher';
 import { seedRobots } from './db/robotSeed';
+import { observeProgress } from './signals/progressPublisher';
 import { BRIEFING_MAX_AGE_MS, briefingAgeMs, loadBriefing, refreshBriefing, releasedSince } from './ai/briefing';
 import { computeContext, formatContext } from './ai/marketContext';
 import { loadAiConfig } from './ai/aiConfig';
@@ -74,7 +75,8 @@ async function main() {
   };
   const registry = new MarketRegistry({
     userId,
-    hub: () => hub,
+    // Every runner message also tells the channels' setup-progress notices how far a setup has got.
+    hub: () => (hub ? { broadcast: (msg) => hub?.broadcast(msg), broadcastFor: (symbol, msg) => { observeProgress(msg); hub?.broadcastFor(symbol, msg); } } : null),
     afterStart: async (market: Market) => {
       for (const trade of market.restored) await joinSuperAdmins(trade);
     },

@@ -11,6 +11,7 @@ import { explainPng } from './explainChart';
 import { schemePng } from './entryScheme';
 import { signalChart } from './signalChart';
 import { sendPost } from './slideshow';
+import { publishProgress } from './progressPublisher';
 
 /**
  * Says in the channels what happens to the system account's positions. It reads the database instead of hooking
@@ -186,6 +187,7 @@ export async function publishSignals(): Promise<void> {
   // Hand-written posts do not depend on the signals being switched on.
   if (token) await publishManualPosts(token);
   if (channels.length === 0) return;
+  if (token) await publishProgress(channels, token).catch((err) => console.error('[signals] progress:', err instanceof Error ? err.message : err));
   const account = await prisma.account.findUnique({ where: { login: CHANNEL_LOGIN }, select: { id: true } });
   if (!token || !account) return;
   for (const channel of channels) {

@@ -132,35 +132,35 @@ model Trade {
 /// A person who can sign in to the dashboard. Separate from `User`, which is the single
 /// system owner of trades and the analysis-paused flag — the analysis is shared by everyone.
 model Account {
-  id             String                 @id @default(cuid())
+  id                  String                 @id @default(cuid())
   /// Latin letters only (validated in src/auth/validation.ts).
-  name           String
+  name                String
   /// What the user signs in with: lower-cased latin letters, digits, . _ -
-  login          String                 @unique
+  login               String                 @unique
   /// Optional contact email, lower-cased.
-  email          String?                @unique
+  email               String?                @unique
   /// "+" and digits only. Required at sign-up; null only for the bootstrapped super admin.
-  phone          String?                @unique
+  phone               String?                @unique
   /// scrypt$<salt>$<key> — see src/auth/password.ts.
-  passwordHash   String
-  role           Role                   @default(USER)
+  passwordHash        String
+  role                Role                   @default(USER)
   /// «Остановить анализ» is per account: a paused account gets no new positions.
-  analysisPaused Boolean                @default(false)
+  analysisPaused      Boolean                @default(false)
   /// The candle cheat sheet page: the super admin turns it on per account; off by default.
-  cheatSheet     Boolean                @default(false)
+  cheatSheet          Boolean                @default(false)
   /// Telegram user id (as text: ids can exceed 32 bits) of the Mini App sign-in. Never grants a role.
-  telegramId       String?              @unique
-  telegramUsername String?
-  lastLoginAt    DateTime?
+  telegramId          String?                @unique
+  telegramUsername    String?
+  lastLoginAt         DateTime?
   /// The version of the terms and privacy policy this account accepted (null = not yet: the app asks before use).
-  termsVersion    String?
-  termsAcceptedAt DateTime?
+  termsVersion        String?
+  termsAcceptedAt     DateTime?
   /// Optional small picture (data URL), set by the super admin.
-  avatar          String?
-  createdAt      DateTime               @default(now())
-  sessions       AuthSession[]
-  trades         Trade[]
-  resetRequests  PasswordResetRequest[]
+  avatar              String?
+  createdAt           DateTime               @default(now())
+  sessions            AuthSession[]
+  trades              Trade[]
+  resetRequests       PasswordResetRequest[]
   strategyActivations StrategyActivation[]
 }
 
@@ -320,31 +320,57 @@ model StrategyActivation {
 
 /// A Telegram channel or group that receives the signals and reports of the chosen strategies and pairs.
 model SignalChannel {
-  id          String       @id @default(cuid())
+  id             String           @id @default(cuid())
   /// Numeric chat id as text (ids exceed 32 bits).
-  chatId      String       @unique
-  title       String
-  enabled     Boolean      @default(true)
+  chatId         String           @unique
+  title          String
+  enabled        Boolean          @default(true)
   /// 'uz' or 'ru'.
-  language    String       @default("uz")
-  strategies  String[]
-  symbols     String[]
+  language       String           @default("uz")
+  strategies     String[]
+  symbols        String[]
   /// Besides the entry: 'stop', 'target', 'close', and the 'daily' / 'weekly' / 'monthly' reports.
-  events      String[]
+  events         String[]
   /// Parts of the entry post: 'chart', 'explain' (second slide), 'stop', 'targets', 'time', 'disclaimer'.
-  fields      String[] @default(["chart", "explain", "stop", "targets", "time", "disclaimer"])
-  lastError   String?
+  fields         String[]         @default(["chart", "explain", "stop", "targets", "time", "disclaimer"])
+  lastError      String?
   /// Link people can pass on to join the channel.
-  inviteLink  String?
+  inviteLink     String?
   /// Period keys already dealt with, so a report goes out once.
-  weeklySent  String?
-  dailySent   String?
+  weeklySent     String?
+  dailySent      String?
   /// Local (UTC+5) hour the reports go out at.
-  reportHour  Int          @default(6)
-  monthlySent String?
-  createdAt   DateTime     @default(now())
-  posts       SignalPost[]
-  manualPosts ChannelPost[]
+  reportHour     Int              @default(6)
+  monthlySent    String?
+  createdAt      DateTime         @default(now())
+  posts          SignalPost[]
+  manualPosts    ChannelPost[]
+  /// Setup progress notices ("ready 50%") before the entry: off by default; which of 'start', 'prepare', 'soon' to send.
+  progressOn     Boolean          @default(false)
+  progressStages String[]         @default(["start", "prepare", "soon"])
+  progress       SignalProgress[]
+}
+
+/// A setup-progress notice already sent to a channel: one per setup episode and stage, so nothing repeats (also after a restart).
+model SignalProgress {
+  id        String        @id @default(cuid())
+  channelId String
+  channel   SignalChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  strategy  String
+  symbol    String
+  /// One building setup: direction and the moment it started.
+  episode   String
+  direction String?
+  /// 'start' | 'prepare' | 'soon' | 'cancel'.
+  stage     String
+  step      Int
+  total     Int
+  messageId Int?
+  createdAt DateTime      @default(now())
+
+  @@unique([channelId, strategy, symbol, episode, stage])
+  @@index([strategy, symbol, createdAt])
+  @@index([channelId, createdAt])
 }
 
 /// A post the super admin wrote by hand, sent at `sendAt`.

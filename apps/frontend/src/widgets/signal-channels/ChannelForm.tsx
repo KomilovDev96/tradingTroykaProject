@@ -1,6 +1,6 @@
-import { ArrowLeftOutlined, BellOutlined, FileTextOutlined, GlobalOutlined, LineChartOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
-import { App, Button, Form, Input, Segmented, Select, Tag } from 'antd';
-import { useCreateChannel, usePreviewSignal, useUpdateChannel, type ChannelEvent, type ChannelLanguage, type MessageField, type SignalChannel, type SignalsState } from '../../entities/signals/api/signals';
+import { ArrowLeftOutlined, BellOutlined, FieldTimeOutlined, FileTextOutlined, GlobalOutlined, LineChartOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { App, Button, Form, Input, Segmented, Select, Switch, Tag } from 'antd';
+import { useCreateChannel, usePreviewSignal, useUpdateChannel, type ChannelEvent, type ChannelLanguage, type MessageField, type ProgressStage, type SignalChannel, type SignalsState } from '../../entities/signals/api/signals';
 import { strategyHex, strategyNameKey } from '../../entities/strategy/model/types';
 import { useT } from '../../shared/i18n';
 import { ChipPicker } from './ChipPicker';
@@ -12,6 +12,7 @@ import { Section } from './Section';
 const DEFAULT_EVENTS: ChannelEvent[] = ['target', 'close', 'daily', 'weekly', 'monthly'];
 const FOLLOW: ChannelEvent[] = ['target', 'stop', 'close'];
 const FIELDS: MessageField[] = ['chart', 'explain', 'stop', 'targets', 'time', 'disclaimer'];
+const STAGES: ProgressStage[] = ['start', 'prepare', 'soon'];
 
 interface Values {
   chatId: string;
@@ -21,6 +22,8 @@ interface Values {
   events: ChannelEvent[];
   fields: MessageField[];
   reportHour: number;
+  progressOn: boolean;
+  progressStages: ProgressStage[];
 }
 
 /** The follow-up events of a signal as chips; the report events in the same value pass through untouched. */
@@ -44,12 +47,13 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
   const update = useUpdateChannel();
   const preview = usePreviewSignal();
   const events = Form.useWatch('events', form);
+  const progressOn = Form.useWatch('progressOn', form);
   const pickedStrategies = Form.useWatch('strategies', form) ?? [];
   const pickedSymbols = Form.useWatch('symbols', form) ?? [];
   // Read once: the list is refetched in the background and must not overwrite what is being typed.
   const initial: Values = channel
-    ? { chatId: channel.chatId, language: channel.language, strategies: channel.strategies, symbols: channel.symbols, events: channel.events, fields: channel.fields, reportHour: channel.reportHour }
-    : { chatId: '', language: 'uz', strategies: [], symbols: [], events: DEFAULT_EVENTS, fields: FIELDS, reportHour: 6 };
+    ? { chatId: channel.chatId, language: channel.language, strategies: channel.strategies, symbols: channel.symbols, events: channel.events, fields: channel.fields, reportHour: channel.reportHour, progressOn: channel.progressOn, progressStages: channel.progressStages }
+    : { chatId: '', language: 'uz', strategies: [], symbols: [], events: DEFAULT_EVENTS, fields: FIELDS, reportHour: 6, progressOn: false, progressStages: STAGES };
 
   const submit = async ({ chatId, ...values }: Values) => {
     try {
@@ -156,6 +160,18 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
               <Button size="small" onClick={() => form.setFieldsValue({ events: [...(events ?? []).filter((e) => FOLLOW.includes(e)), 'daily', 'weekly', 'monthly'], reportHour: 6 })}>
                 {t('signals.reportsDefault')}
               </Button>
+            </div>
+          </Section>
+
+          <Section icon={<FieldTimeOutlined />} title={t('signals.secProgress')} hint={t('signals.progressHint')}>
+            <Form.Item name="progressOn" valuePropName="checked" style={{ marginBottom: 12 }}>
+              <Switch checkedChildren={t('signals.on')} unCheckedChildren={t('signals.off')} />
+            </Form.Item>
+            <div style={{ opacity: progressOn ? 1 : 0.45, pointerEvents: progressOn ? undefined : 'none' }}>
+              <Form.Item name="progressStages" style={{ marginBottom: 8 }}>
+                <ChipPicker<ProgressStage> options={STAGES.map((id) => ({ value: id, label: t(`signals.progress.${id}` as const) }))} />
+              </Form.Item>
+              <p className="cf__note">{t('signals.progressNote')}</p>
             </div>
           </Section>
 
