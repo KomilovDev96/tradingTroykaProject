@@ -15,6 +15,7 @@
 #define BK_NAME  "Долгосрочная Тройка · H1"
 #define BK_MAGIC 20261220
 #define BK_TAG   "BK TroikaH1"
+#define BK_DEF_MAXPOS 10     // новый сигнал открывается, не дожидаясь закрытия прошлой сделки
 #define BK_DEF_NEWS_BEFORE 0
 #define BK_DEF_NEWS_AFTER  0
 
