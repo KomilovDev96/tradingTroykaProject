@@ -23,6 +23,18 @@ struct BkSettings
 BkSettings g_set;
 bool       g_bkCloseRequested = false;
 
+//--- готовность следующего входа: стратегия задаёт через BkProgress, 0 шагов = полоски нет
+int        g_bkStep = 0, g_bkSteps = 0, g_bkStepDir = 0;
+string     g_bkStepText = "";
+
+void BkProgress(const int step, const int steps, const int dir, const string text)
+  {
+   g_bkStep = step;
+   g_bkSteps = steps;
+   g_bkStepDir = dir;
+   g_bkStepText = text;
+  }
+
 //--- свои настройки стратегии, которые тоже видны на панели
 #define BK_MAX_PARAMS 6
 int    g_bkParams = 0;
@@ -204,7 +216,8 @@ void BkPanelDraw(const int positions, const double profit)
       return;
      }
 
-   int h = 232 + g_bkParams * 23;
+   // высота считается один раз: если менять её по ходу рисования, низ панели дёргается
+   int h = 253 + g_bkParams * 23 + (g_bkSteps > 0 ? 30 : 0);
    BkRect("bg", x, y, w, h, bg, line);
    BkText("title", x + 8, y + 5, g_bkTitle, text, 10, "Segoe UI Semibold");
    BkButton("min", x + w - 26, y + 3, 22, 20, "–", grey);
@@ -214,6 +227,18 @@ void BkPanelDraw(const int positions, const double profit)
    BkText("status", x + 8, cy, StringSubstr(status, 0, 62), algo ? text : C'240,180,60');
    BkText("info", x + 8, cy + 16, StringSubstr(g_bkInfo, 0, 62), muted, 8);
    cy += 36;
+
+   if(g_bkSteps > 0)
+     {
+      BkText("step", x + 8, cy, g_bkStepText, text, 8);
+      int sw = (w - 16 - (g_bkSteps - 1) * 4) / g_bkSteps;
+      for(int i = 0; i < g_bkSteps; i++)
+        {
+         color fill = i < g_bkStep ? (g_bkStepDir < 0 ? red : green) : line;
+         BkRect("seg" + IntegerToString(i), x + 8 + i * (sw + 4), cy + 17, sw, 7, fill, fill);
+        }
+      cy += 30;
+     }
 
    BkButton("trading", x + 8, cy, w - 16, 22, g_set.trading ? "Торговля: ВКЛЮЧЕНА" : "Торговля: ВЫКЛЮЧЕНА", g_set.trading ? green : red);
    cy += 26;
@@ -247,7 +272,6 @@ void BkPanelDraw(const int positions, const double profit)
    cy += 38;
    bool armed = g_bkArm != 0 && TimeLocal() - g_bkArm <= 5;
    BkButton("close", x + 8, cy, w - 16, 22, armed ? "Нажмите ещё раз, чтобы закрыть всё" : "Закрыть все позиции робота", armed ? red : grey);
-   ObjectSetInteger(0, BK_UI + "bg", OBJPROP_YSIZE, cy + 30 - y);
    ChartRedraw();
   }
 

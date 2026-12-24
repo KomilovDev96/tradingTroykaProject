@@ -52,6 +52,18 @@ void BkTroikaCandle(BkStreak &st, const BkBar &bar, const double price, const do
    st.dir = 0;
   }
 
+//--- сколько последних закрытых свечей одного цвета; знак — направление, 0 — последняя свеча доджи
+int BkRun(const BkBar &h[])
+  {
+   int n = ArraySize(h);
+   if(n < 1) return 0;
+   int d = BkColour(h[n - 1]);
+   if(d == 0) return 0;
+   int count = 1;
+   while(count < n && BkColour(h[n - 1 - count]) == d) count++;
+   return d * count;
+  }
+
 //--- часовая тройка: последние три свечи одного цвета, четвёртая с конца — нет (только первая тройка серии)
 void BkTroikaH1(const BkBar &h[], const double price, const double dailySpeed, const double buffer, BkSetup &out)
   {

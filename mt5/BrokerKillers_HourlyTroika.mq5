@@ -33,8 +33,21 @@ bool BkStrategyInit()
    return true;
   }
 
+//--- полоска готовности: как «свечей N из 3» на сайте
+void ShowProgress()
+  {
+   BkBar h[];
+   int run = BkLoad(PERIOD_H1, 24, h) > 0 ? BkRun(h) : 0;
+   int count = (int)MathAbs(run);
+   string side = run > 0 ? "BUY" : "SELL";
+   if(count == 0) BkProgress(0, 3, 0, "Готовность: 0 из 3 свечей");
+   else if(count > 3) BkProgress(3, 3, run, StringFormat("%s: серия из %d свечей уже отработана", side, count));
+   else BkProgress(count, 3, run, StringFormat("Готовность %s: %d из 3 свечей", side, count));
+  }
+
 void BkStrategyTick()
   {
+   ShowProgress();
    double speed = BkDailySpeed((int)BkP(g_pDays));
    g_bkInfo = StringFormat("Дневной ход %.2f · шаг %.2f", speed, speed / 3.0);
    if(!BkNewBar(PERIOD_H1, g_bar)) return;

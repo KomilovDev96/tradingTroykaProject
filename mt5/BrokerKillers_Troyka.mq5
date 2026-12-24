@@ -38,6 +38,7 @@ bool BkStrategyInit()
    g_streak.count = 0;
    g_streak.dir = 0;
    BkNewBar(PERIOD_M5, g_bar);
+   BkProgress(0, 3, 0, "Готовность: 0 из 3 свечей");
    return true;
   }
 
@@ -48,7 +49,8 @@ void BkStrategyTick()
    if(BkLoad(PERIOD_M5, 1, m5) < 1 || !BkFresh(m5[0].t, 300, 120)) return;
    BkSetup s;
    BkTroikaCandle(g_streak, m5[0], 0.0, g_bkUnit, s);
-   g_bkInfo = g_streak.count > 0 ? StringFormat("Свечей подряд: %d из 3 (%s)", g_streak.count, g_streak.dir > 0 ? "вверх" : "вниз") : "Серии пока нет";
+   string side = g_streak.dir > 0 ? "BUY" : "SELL";
+   BkProgress(g_streak.count, 3, g_streak.dir, g_streak.count > 0 ? StringFormat("Готовность %s: %d из 3 свечей", side, g_streak.count) : "Готовность: 0 из 3 свечей");
    if(!s.valid) return;
    double trigger = BkP(g_pTrigger), step = BkP(g_pStep);
    s.a = trigger * g_bkUnit;
