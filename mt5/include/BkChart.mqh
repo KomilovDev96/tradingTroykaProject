@@ -224,9 +224,12 @@ void BkDrawHistory()
    int mark = total * 1000 + PositionsTotal();
    if(mark == g_bkSeenDeals) return;
    g_bkSeenDeals = mark;
+   // закрытая сделка исчезает с графика: рисунок строится заново, и панель должна лечь поверх него
+   ObjectsDeleteAll(0, BK_TR);
+   g_bkObjects = 0;
    long ids[];
    int n = 0;
-   for(int i = total - 1; i >= 0 && n < InpDrawHistory; i--)
+   for(int i = total - 1; i >= 0 && n < InpPastTrades; i--)
      {
       ulong deal = HistoryDealGetTicket(i);
       if(deal == 0 || HistoryDealGetString(deal, DEAL_SYMBOL) != _Symbol || (ulong)HistoryDealGetInteger(deal, DEAL_MAGIC) != InpMagic) continue;

@@ -196,12 +196,30 @@ string BkNum(const double v)
   }
 
 //+------------------------------------------------------------------+
+//| Чтобы на панель ничего не ложилось                                 |
+//+------------------------------------------------------------------+
+int  g_bkObjects = 0;                              // объектов на графике после прошлой отрисовки панели
+long g_bkHistoryWas = -1, g_bkForegroundWas = -1;  // настройки графика до запуска; -1 — не трогали
+
+void BkPanelOnTop()
+  {
+   // стрелки сделок терминала и свечи «поверх объектов» закрывают панель: пока она есть, они выключены
+   if(g_bkHistoryWas < 0) g_bkHistoryWas = ChartGetInteger(0, CHART_SHOW_TRADE_HISTORY);
+   if(g_bkForegroundWas < 0) g_bkForegroundWas = ChartGetInteger(0, CHART_FOREGROUND);
+   ChartSetInteger(0, CHART_SHOW_TRADE_HISTORY, false);
+   ChartSetInteger(0, CHART_FOREGROUND, false);
+   // новый объект рисуется поверх старых: появился новый — панель создаётся заново, уже над ним
+   if(ObjectsTotal(0) > g_bkObjects) ObjectsDeleteAll(0, BK_UI);
+  }
+
+//+------------------------------------------------------------------+
 //| Вся панель. positions и profit считает вызывающий                  |
 //+------------------------------------------------------------------+
 void BkPanelDraw(const int positions, const double profit)
   {
    if(!InpShowPanel) return;
    if(MQLInfoInteger(MQL_TESTER) && !MQLInfoInteger(MQL_VISUAL_MODE)) return;
+   BkPanelOnTop();
    const color bg = C'22,25,34', line = C'56,62,82', text = C'214,218,230', muted = C'140,148,170';
    const color green = C'34,139,94', red = C'178,60,70', blue = C'52,101,200', grey = C'70,76,96';
    int x = 8, y = 22, w = 276;
@@ -212,6 +230,7 @@ void BkPanelDraw(const int positions, const double profit)
       BkRect("bg", x, y, w, 26, bg, line);
       BkText("title", x + 8, y + 5, g_bkTitle, text, 10, "Segoe UI Semibold");
       BkButton("min", x + w - 26, y + 3, 22, 20, "+", grey);
+      g_bkObjects = ObjectsTotal(0);
       ChartRedraw();
       return;
      }
@@ -272,6 +291,7 @@ void BkPanelDraw(const int positions, const double profit)
    cy += 38;
    bool armed = g_bkArm != 0 && TimeLocal() - g_bkArm <= 5;
    BkButton("close", x + 8, cy, w - 16, 22, armed ? "Нажмите ещё раз, чтобы закрыть всё" : "Закрыть все позиции робота", armed ? red : grey);
+   g_bkObjects = ObjectsTotal(0);
    ChartRedraw();
   }
 
@@ -400,6 +420,13 @@ void BkPanelPoll()
      }
   }
 
-void BkPanelDelete() { ObjectsDeleteAll(0, BK_UI); }
+void BkPanelDelete()
+  {
+   ObjectsDeleteAll(0, BK_UI);
+   if(g_bkHistoryWas >= 0) ChartSetInteger(0, CHART_SHOW_TRADE_HISTORY, g_bkHistoryWas);
+   if(g_bkForegroundWas >= 0) ChartSetInteger(0, CHART_FOREGROUND, g_bkForegroundWas);
+   g_bkHistoryWas = g_bkForegroundWas = -1;
+   g_bkObjects = 0;
+  }
 
 #endif
