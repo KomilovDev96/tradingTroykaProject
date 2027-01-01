@@ -34,6 +34,7 @@ const CLOSED_RETRY_MS = 60_000;
 const SUBSCRIBE_RETRY_MS = 10_000;
 /** Gap between history requests: many pairs starting at once must not hit Deriv's rate limit (HTTP 429). */
 const HISTORY_GAP_MS = 150;
+const MAX_HISTORY_COUNT = 5000;
 
 interface Stream {
   onTick: (tick: PriceTick) => void;
@@ -151,10 +152,18 @@ class DerivHub {
   }
 
   fetchCandles(symbol: string, granularitySeconds: number, count: number, endEpoch?: number): Promise<RemoteCandle[]> {
+    const ask = (n: number) => this.send({ ticks_history: symbol, end: endEpoch ?? 'latest', count: n, style: 'candles', granularity: granularitySeconds });
     const run = async () => {
-      const msg = await this.send({ ticks_history: symbol, end: endEpoch ?? 'latest', count, style: 'candles', granularity: granularitySeconds });
+      let msg = await ask(count);
+      // Deriv only looks back `count` candles of clock time: over a weekend or holiday a short window of a closed market
+      // is empty, and the server could not even start. Look much further back and keep the newest `count`.
+      const wider = Math.min(MAX_HISTORY_COUNT, count * 25);
+      if (!msg.candles?.length && wider > count) {
+        await sleep(HISTORY_GAP_MS);
+        msg = await ask(wider);
+      }
       if (!msg.candles?.length) throw new Error(`Deriv returned no candle history for ${symbol}`);
-      return msg.candles.map((c) => ({ time: c.epoch * 1000, open: c.open, high: c.high, low: c.low, close: c.close, volume: 0, complete: true }));
+      return msg.candles.slice(-count).map((c) => ({ time: c.epoch * 1000, open: c.open, high: c.high, low: c.low, close: c.close, volume: 0, complete: true }));
     };
     const result = this.historyQueue.then(run, run);
     this.historyQueue = result.catch(() => undefined).then(() => sleep(HISTORY_GAP_MS));
