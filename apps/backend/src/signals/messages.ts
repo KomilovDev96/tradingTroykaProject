@@ -51,6 +51,7 @@ const STRATEGY: Record<string, Record<Language, string>> = {
   HOURLY_TROIKA: { uz: 'Soatlik troyka', ru: 'Часовая тройка' },
   BRAT_30: { uz: 'Brat-30min', ru: 'Brat-30min' },
   TROYKA_30: { uz: '30min Troyka', ru: '30мин Тройка' },
+  SNR_STRATEGY: { uz: 'SnR Strategy', ru: 'SnR Strategy' },
   AI: { uz: 'AI-strategiya', ru: 'ИИ-стратегия' },
   AI_LONG: { uz: 'AI uzoq muddat', ru: 'ИИ долгосрок' },
 };

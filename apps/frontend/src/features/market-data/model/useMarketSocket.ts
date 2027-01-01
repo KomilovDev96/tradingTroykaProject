@@ -21,6 +21,7 @@ export function useMarketSocket() {
   const applyBkUpdate = useMarketStore((s) => s.applyBkUpdate);
   const applyBgUpdate = useMarketStore((s) => s.applyBgUpdate);
   const applyT30Update = useMarketStore((s) => s.applyT30Update);
+  const applySfUpdate = useMarketStore((s) => s.applySfUpdate);
   const applyTrfUpdate = useMarketStore((s) => s.applyTrfUpdate);
   const applyZtUpdate = useMarketStore((s) => s.applyZtUpdate);
   const applyHtUpdate = useMarketStore((s) => s.applyHtUpdate);
@@ -72,6 +73,7 @@ export function useMarketSocket() {
             hourlyTroika: message.hourlyTroika,
             bratGrid: message.bratGrid,
             troika30: message.troika30,
+            snrStrategy: message.snrStrategy,
           });
         } else if (message.type === 'update') {
           applyUpdate({ output: message.output, candles: message.candles ?? [] });
@@ -99,6 +101,8 @@ export function useMarketSocket() {
           applyBgUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'update-troika-30') {
           applyT30Update({ output: message.output, candles: message.candles ?? [] });
+        } else if (message.type === 'update-snr-strategy') {
+          applySfUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'update-tr-fibo') {
           applyTrfUpdate({ output: message.output, candles: message.candles ?? [] });
         } else if (message.type === 'update-zona-troyka') {
@@ -127,7 +131,7 @@ export function useMarketSocket() {
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       socket?.close();
     };
-  }, [applySnapshot, applyUpdate, applyLongTermUpdate, applyFiboQmUpdate, applySrUpdate, applyZsUpdate, applyTfUpdate, applyKbUpdate, applyNrUpdate, applyBsUpdate, applyMmUpdate, applyBkUpdate, applyBgUpdate, applyT30Update, applyTrfUpdate, applyZtUpdate, applyHtUpdate, setConnectionStatus, queryClient]);
+  }, [applySnapshot, applyUpdate, applyLongTermUpdate, applyFiboQmUpdate, applySrUpdate, applyZsUpdate, applyTfUpdate, applyKbUpdate, applyNrUpdate, applyBsUpdate, applyMmUpdate, applyBkUpdate, applyBgUpdate, applyT30Update, applySfUpdate, applyTrfUpdate, applyZtUpdate, applyHtUpdate, setConnectionStatus, queryClient]);
 
   // Switching the pair: tell the server which one to stream.
   useEffect(() => {

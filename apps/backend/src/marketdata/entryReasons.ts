@@ -1,4 +1,4 @@
-import { analyzeSnr, BG_TIMEFRAME_MS, BS_SWEEP_MEMORY, BS_TIMEFRAME_MS, TRF_TIMEFRAME_MS, trTrendFibo, type SnrAnalysis, DEFAULT_KB_CONFIG, kbBias, detectDaySetup, detectFiboQmSetup, detectScalpCandle, detectSrSetup, findZsZones, tfSignal, zsAtr, FIBO_QM_TIMEFRAME_MS as FIBO_QM_TIMEFRAME_MS_30, SR_TIMEFRAME_MS, type Candle, type FiboQmSetup, type KbBias, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
+import { analyzeSnr, SF_H1_MS, BG_TIMEFRAME_MS, BS_SWEEP_MEMORY, BS_TIMEFRAME_MS, TRF_TIMEFRAME_MS, trTrendFibo, type SnrAnalysis, DEFAULT_KB_CONFIG, kbBias, detectDaySetup, detectFiboQmSetup, detectScalpCandle, detectSrSetup, findZsZones, tfSignal, zsAtr, FIBO_QM_TIMEFRAME_MS as FIBO_QM_TIMEFRAME_MS_30, SR_TIMEFRAME_MS, type Candle, type FiboQmSetup, type KbBias, type SrSetup, type SrTrendLine, type ZsZone } from '@troyka/strategy-engine';
 import { prisma } from '../db/prisma';
 import type { TradeDTO } from '../db/tradeRepository';
 import { fetchCandles } from './derivClient';
@@ -29,7 +29,7 @@ export interface Marks {
   line: { from: { time: number; price: number }; to: { time: number; price: number } } | null;
 }
 
-const MARKS_STRATEGIES: Record<string, number> = { BANK_SWEEP: BS_TIMEFRAME_MS, TR_FIBO: TRF_TIMEFRAME_MS, BRAT_30: BG_TIMEFRAME_MS, ZONA_TROYKA: 300_000 };
+const MARKS_STRATEGIES: Record<string, number> = { BANK_SWEEP: BS_TIMEFRAME_MS, TR_FIBO: TRF_TIMEFRAME_MS, BRAT_30: BG_TIMEFRAME_MS, SNR_STRATEGY: SF_H1_MS, ZONA_TROYKA: 300_000 };
 
 async function marksOf(trade: TradeDTO): Promise<EntryReasons> {
   const { symbol, confirmationTime } = trade;
@@ -58,7 +58,9 @@ async function marksOf(trade: TradeDTO): Promise<EntryReasons> {
 
   const run = trade.strategy === 'ZONA_TROYKA' ? all.slice(at, at + 3).map((c) => c.time) : [];
   const from = Math.max(0, Math.min(at - 70, line ? all.findIndex((c) => c.time === line!.from.time) - 5 : at));
-  return { kind: 'MARKS', candles: all.slice(from, at + 30), seconds, signalTime, sweepTime, run, line };
+  // A SnR level may be traded many candles after it was made: the drawing must reach the entry.
+  const entryAt = trade.strategy === 'SNR_STRATEGY' ? all.findIndex((c) => c.time > confirmationTime - seconds * 1000) : -1;
+  return { kind: 'MARKS', candles: all.slice(from, Math.max(at + 30, entryAt + 20)), seconds, signalTime, sweepTime, run, line };
 }
 
 /** Closed candles up to (and including the one that closed at) a moment. */

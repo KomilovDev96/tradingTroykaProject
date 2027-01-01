@@ -28,6 +28,7 @@ const SHAPE: Record<StrategyId, { prefix: string; steps: number; stop: number; t
   HOURLY_TROIKA: { prefix: 'how.ht', steps: 5, stop: 3, take: 2, none: 5 },
   BRAT_30: { prefix: 'how.bg', steps: 6, stop: 3, take: 3, none: 5 },
   TROYKA_30: { prefix: 'how.t30', steps: 6, stop: 2, take: 2, none: 4 },
+  SNR_STRATEGY: { prefix: 'how.sf', steps: 6, stop: 2, take: 2, none: 5 },
 };
 
 const keys = (prefix: string, part: string, n: number) =>
@@ -338,6 +339,20 @@ const DIAGRAMS_OWN: Record<Exclude<StrategyId, 'FIBO_QM_H1' | 'FIBO_QM_H4' | 'FI
       { x: 28, y: 78, text: 'how.d.refWhen' },
     ],
   },
+  // SnR Strategy: two momentum candles of one colour leave a fresh level at the close of the first; the first return
+  // reaches it with its shadow and closes back over it; stop behind the second candle's low, target five risks.
+  SNR_STRATEGY: {
+    candles: [{ o: 164, c: 178 }, { o: 182, c: 156, h: 153, l: 186 }, { o: 156, c: 104, h: 100, l: 166 }, { o: 104, c: 117, h: 101, l: 119 }, { o: 150, c: 146, h: 138, l: 162, mark: true }],
+    path: '126,146 146,126 160,134 184,92 198,102 222,16',
+    levels: [
+      { y: 16, kind: 'tp', label: 'how.d.tp5r' },
+      { y: 146, kind: 'entry', label: 'how.d.entry', ly: 140 },
+      { y: 156, kind: 'zone', label: 'how.d.gapSupport', ly: 154 },
+      { y: 166, kind: 'moved', label: 'how.d.gapLimitLow', ly: 168 },
+      { y: 172, kind: 'stop', label: 'how.d.stop', ly: 182 },
+    ],
+    notes: [{ x: 10, y: 40, text: 'how.d.tf1h' }, { x: 10, y: 80, text: 'how.d.gapTwo' }],
+  },
 };
 
 /** What the labels turn into in the mirrored (SELL) picture. */
@@ -363,6 +378,8 @@ const MIRROR: Partial<Record<TranslationKey, TranslationKey>> = {
   'how.d.low1': 'how.d.high1',
   'how.d.low2': 'how.d.high2',
   'how.d.low3': 'how.d.high3',
+  'how.d.gapSupport': 'how.d.gapResistance',
+  'how.d.gapLimitLow': 'how.d.gapLimitHigh',
 };
 
 /** The sell example is the buy one turned upside down (the colours of the candles turn with it). */

@@ -21,6 +21,7 @@
 | Зона + Тройка | `BrokerKillers_ZonaTroyka` | 20262013 | M5, H1, H4 |
 | Brat-30min | `BrokerKillers_Brat30` | 20262015 | M15 |
 | 30мин Тройка | `BrokerKillers_Troyka30` | 20262016 | M30, H1 |
+| SnR Strategy | `BrokerKillers_SnrStrategy` | 20262017 | H1, H4 |
 
 ## Устройство
 

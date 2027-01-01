@@ -15,6 +15,7 @@ import {
   createLongTermState,
   createMmState,
   createT30State,
+  detectSfSetup,
   createTrendFiboState,
   detectBgSetup,
   detectBsSetup,
@@ -49,12 +50,12 @@ const D1 = 24 * H1;
 const START = Date.UTC(2026, 0, 5);
 
 const mq = loadMql(
-  ['BkSetup.mqh', 'core/Common.mqh', 'core/Troika.mqh', 'core/Sr.mqh', 'core/Kb.mqh', 'core/Snr.mqh', 'core/Mm.mqh', 'core/Bs.mqh', 'core/TrFibo.mqh', 'core/Zt.mqh', 'core/Brat.mqh', 'core/T30.mqh', 'core/Zs.mqh', 'core/TrendFibo.mqh'],
+  ['BkSetup.mqh', 'core/Common.mqh', 'core/Troika.mqh', 'core/Sr.mqh', 'core/Kb.mqh', 'core/Snr.mqh', 'core/Mm.mqh', 'core/Bs.mqh', 'core/TrFibo.mqh', 'core/Zt.mqh', 'core/Brat.mqh', 'core/T30.mqh', 'core/Zs.mqh', 'core/TrendFibo.mqh', 'core/Sf.mqh'],
   [
     'BkBar__new', 'BkSetup__new', 'BkLocked', 'BkStreak__new', 'BkTroikaCandle', 'BkTroikaH1', 'SrDetect', 'KbConfig__new', 'KbDefault', 'KbFind', 'KbDetect',
     'SnrConfig__new', 'SnrDefault', 'SnrTrend', 'SnrEvaluate', 'MmFindLevels', 'MmStreak__new', 'MmCandle', 'MmEntry', 'BsDetect', 'TrfDetect', 'TrfBuild',
     'ZtZone__new', 'ZtBuild', 'ZtDetect', 'BgConfig__new', 'BgDefault', 'BgGrid__new', 'BgUpdate', 'BgDetect', 'T30Grid__new', 'T30Setup__new', 'T30Step',
-    'BkZone__new', 'ZsFindZones', 'ZsTrend', 'TfCtx__new', 'TfLine__new', 'TfDetect',
+    'BkZone__new', 'ZsFindZones', 'ZsTrend', 'TfCtx__new', 'TfLine__new', 'TfDetect', 'SfLevel__new', 'SfDetect',
   ],
 );
 
@@ -411,6 +412,32 @@ describe('MetaTrader robots find the same entries as the site', () => {
       }
     }
     expect(signals).toBeGreaterThan(5);
+  }, 120_000);
+
+  it('SnR Strategy (GAP SNR on the first return)', () => {
+    let signals = 0;
+    for (const seed of [31, 32, 33, 34]) {
+      const base = market(seed, 90);
+      const h1 = group(base, H1);
+      const h4 = group(base, H4);
+      for (let i = 200; i < h1.length; i++) {
+        const now = h1[i]!.time + H1;
+        const hours = h1.slice(Math.max(0, i - 499), i + 1);
+        const four = closedBy(h4, H4, now, 200);
+        const expected = detectSfSetup(hours, four, now);
+        const out = setup();
+        const level = mq.SfLevel__new();
+        mq.SfDetect(bars(hours), bars(four), out, level);
+        expect(out.valid).toBe(!!expected);
+        if (expected) {
+          signals++;
+          expect(out.dir).toBe(expected.direction === 'BUY' ? 1 : -1);
+          near(out.sl, expected.stopLoss);
+          near(level.price, expected.level.price);
+        }
+      }
+    }
+    expect(signals).toBeGreaterThan(20);
   }, 120_000);
 
   it('30-minute Troika', () => {

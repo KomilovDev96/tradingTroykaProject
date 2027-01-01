@@ -1,7 +1,8 @@
 import { getOpenTrades, type TradeDTO } from '../db/tradeRepository';
 import type { Instrument } from '../instruments/catalog';
 import { fetchCandles, streamPrices } from '../marketdata/derivClient';
-import { FIBO_QM_STRATEGY, FIBO_QM_VARIANTS, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY, TR_FIBO_STRATEGY, ZONA_TROYKA_STRATEGY, HOURLY_TROIKA_STRATEGY, BRAT_30_STRATEGY, TROYKA_30_STRATEGY } from '../strategies';
+import { FIBO_QM_STRATEGY, FIBO_QM_VARIANTS, LONG_TERM_STRATEGY, SCALPING_STRATEGY, SR_ZONE_STRATEGY, TREND_FIBO_STRATEGY, ZONA_SHAM_STRATEGY, KUNLIK_BIAS_STRATEGY, SNR_KVAZIMODO_STRATEGY, BIAS_SNR_STRATEGY, MONTH_MID_STRATEGY, BANK_SWEEP_STRATEGY, TR_FIBO_STRATEGY, ZONA_TROYKA_STRATEGY, HOURLY_TROIKA_STRATEGY, BRAT_30_STRATEGY, TROYKA_30_STRATEGY, SNR_COURSE_STRATEGY } from '../strategies';
+import { SnrStrategyRunner } from './snrStrategyRunner';
 import { Troika30Runner } from './troika30Runner';
 import { FiboQmRunner } from './fiboQmRunner';
 import { LongTermRunner } from './longTermRunner';
@@ -37,6 +38,9 @@ const TF_H4_HISTORY_COUNT = 130;
 /** Zona + Troyka: the zones are built from up to 600 four-hour candles (about 100 days). */
 const ZT_H4_HISTORY_COUNT = ZT_H4_CAPACITY;
 const TF_M5_HISTORY_COUNT = 260;
+/** SnR Strategy: 500 hourly candles for the levels, 200 four-hour ones (about 5 weeks) for the storyline. */
+const SF_H1_HISTORY_COUNT = 500;
+const SF_H4_HISTORY_COUNT = 200;
 const H4_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
 /** Kunlik Bias, SNR-Kvazimodo and Bias-SNR: 1-hour candles (the equilibrium, the levels), daily ones (the bias), 4-hour ones (the SNR trend). */
 const KB_H1_HISTORY_COUNT = 60;
@@ -79,6 +83,7 @@ export interface Market {
   bankSweepRunner: BankSweepRunner;
   bratGridRunner: BratGridRunner;
   troika30Runner: Troika30Runner;
+  snrStrategyRunner: SnrStrategyRunner;
   trFiboRunner: TrFiboRunner;
   zonaTroykaRunner: ZonaTroykaRunner;
   hourlyTroikaRunner: LongTermRunner;
@@ -390,6 +395,26 @@ export class MarketRegistry {
     troika30Runner.h1Store.seedFromHistory(h1History);
     troika30Runner.candleStore.seedFromHistory(fiboQmRunner.candleStore.getCandles().map((c) => ({ ...c, volume: c.volume ?? 0, complete: true })));
 
+    // «SnR Strategy»: its own 1-hour and 4-hour candles; asked again until they arrive.
+    const snrStrategyRunner: SnrStrategyRunner = new SnrStrategyRunner({ userId, symbol, strategy: SNR_COURSE_STRATEGY, timeframe: '1h', unit }, (output) => {
+      hub()?.broadcastFor(symbol, { type: 'update-snr-strategy', symbol, output, candles: snrStrategyRunner.candleStore.getCandles() });
+      if (output.events.length > 0) hub()?.broadcast({ type: 'trades-changed' });
+    });
+    let sfHistoryLoaded = false;
+    const [sfH1, sfH4] = await Promise.all([
+      fetchCandles(symbol, H1_SECONDS, SF_H1_HISTORY_COUNT).catch((err) => {
+        console.error(`${tag} SnR Strategy 1h history load failed (will retry):`, err instanceof Error ? err.message : err);
+        return null;
+      }),
+      fetchCandles(symbol, H4_SECONDS, SF_H4_HISTORY_COUNT).catch((err) => {
+        console.error(`${tag} SnR Strategy 4h history load failed (will retry):`, err instanceof Error ? err.message : err);
+        return null;
+      }),
+    ]);
+    if (sfH1) snrStrategyRunner.candleStore.seedFromHistory(sfH1);
+    if (sfH4) snrStrategyRunner.setH4Candles(sfH4);
+    sfHistoryLoaded = !!sfH1 && !!sfH4;
+
     // «TR Trend Fibo»: the same 15-minute candles again, in its own store.
     const trFiboRunner: TrFiboRunner = new TrFiboRunner({ userId, symbol, strategy: TR_FIBO_STRATEGY, timeframe: '15m', unit }, (output) => {
       hub()?.broadcastFor(symbol, { type: 'update-tr-fibo', symbol, output, candles: trFiboRunner.candleStore.getCandles() });
@@ -454,12 +479,24 @@ export class MarketRegistry {
     await restore(BANK_SWEEP_STRATEGY, (t) => bankSweepRunner.hydrateFromOpenTrade(t));
     await restore(BRAT_30_STRATEGY, (t) => bratGridRunner.hydrateFromOpenTrade(t));
     await restore(TROYKA_30_STRATEGY, (t) => troika30Runner.hydrateFromOpenTrade(t));
+    await restore(SNR_COURSE_STRATEGY, (t) => snrStrategyRunner.hydrateFromOpenTrade(t));
     await restore(TR_FIBO_STRATEGY, (t) => trFiboRunner.hydrateFromOpenTrade(t));
     await restoreAll(ZONA_TROYKA_STRATEGY, (t) => zonaTroykaRunner.hydrateFromOpenTrade(t));
     await restore(SNR_KVAZIMODO_STRATEGY, (t) => snrRunner.hydrateFromOpenTrade(t));
     await restore(BIAS_SNR_STRATEGY, (t) => biasSnrRunner.hydrateFromOpenTrade(t));
 
     const timers = [
+      setInterval(async () => {
+        try {
+          const h1 = await fetchCandles(symbol, H1_SECONDS, sfHistoryLoaded ? 8 : SF_H1_HISTORY_COUNT);
+          const h4 = await fetchCandles(symbol, H4_SECONDS, sfHistoryLoaded ? 8 : SF_H4_HISTORY_COUNT);
+          snrStrategyRunner.candleStore.reconcile(h1);
+          snrStrategyRunner.h4Store.reconcile(h4);
+          sfHistoryLoaded = true;
+        } catch (err) {
+          console.error(`${tag} SnR Strategy candle reconciliation failed:`, err);
+        }
+      }, RECONCILE_INTERVAL_MS),
       setInterval(async () => {
         try {
           zonaTroykaRunner.candleStore.reconcile(await fetchCandles(symbol, GRANULARITY_SECONDS, 10));
@@ -657,6 +694,7 @@ export class MarketRegistry {
         void bankSweepRunner.tick(tick.price, tick.time);
         void bratGridRunner.tick(tick.price, tick.time);
         void troika30Runner.tick(tick.price, tick.time);
+        void snrStrategyRunner.tick(tick.price, tick.time);
         void trFiboRunner.tick(tick.price, tick.time);
         void zonaTroykaRunner.tick(tick.price, tick.time);
         for (const listener of this.tickListeners.get(symbol) ?? []) listener(tick.price, tick.time);
@@ -680,6 +718,7 @@ export class MarketRegistry {
       bankSweepRunner,
       bratGridRunner,
       troika30Runner,
+      snrStrategyRunner,
       trFiboRunner,
       zonaTroykaRunner,
       hourlyTroikaRunner,

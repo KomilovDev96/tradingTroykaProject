@@ -197,6 +197,15 @@ export const CATALOG: CatalogStrategy[] = [
     adminOnly: false,
     whenKeys: ['strat.e.t30.when1', 'strat.e.t30.when2', 'strat.e.t30.when3'],
   },
+  {
+    id: 'SNR_STRATEGY',
+    authorId: 'brokers',
+    nameKey: 'strategyName.snrStrategy',
+    descKey: 'strat.sf.desc',
+    tagKey: 'strat.tag.snrStrategy',
+    adminOnly: false,
+    whenKeys: ['strat.e.sf.when1', 'strat.e.sf.when2', 'strat.e.sf.when3'],
+  },
 ];
 
 export const findAuthor = (id: string) => AUTHORS.find((a) => a.id === id);

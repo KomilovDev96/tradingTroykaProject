@@ -364,4 +364,22 @@ export const ENTRY_STEPS: Record<string, Record<Language, readonly string[]>> = 
       "Stop Loss и Take Profit по 40 pips.",
     ],
   },
+  SNR_STRATEGY: {
+    uz: [
+      "Daraja şam tanalari böyiça olinadi: bir rangdagi ikki şam, ikkinçisi impulsli (GAP SNR).",
+      "Birinçi şamning yopilişi — yangi (fresh) daraja: BUY uçun support, SELL uçun resistance.",
+      "Yönaliş 4 soatlik va 1 soatlik grafikda bir xil bölişi kerak (qarşi daraja yorib ötilgan).",
+      "Narx darajaga birinçi marta qaytib, 1 soatlik şam soyasi bilan tegib, u tomonda yopilsa — kiriladi.",
+      "Stop — ikkinçi şam soyasining ortida.",
+      "Maqsad — 5 xavf (1:5).",
+    ],
+    ru: [
+      "Уровень берётся по телам свечей: две свечи одного цвета, вторая импульсная (GAP SNR).",
+      "Закрытие первой свечи — свежий уровень: поддержка для BUY, сопротивление для SELL.",
+      "Направление на 4 часах и на 1 часе должно совпадать (встречный уровень пробит).",
+      "Цена впервые возвращается к уровню, часовая свеча касается его тенью и закрывается обратно — вход.",
+      "Стоп — за тенью второй свечи.",
+      "Цель — 5 рисков (1:5).",
+    ],
+  },
 };

@@ -307,6 +307,20 @@ const DIAGRAMS_OWN: Record<string, Diagram> = {
       { x: 28, y: 78, text: 'how.d.refWhen' },
     ],
   },
+  // SnR Strategy: two momentum candles of one colour leave a fresh level at the close of the first; the first return
+  // reaches it with its shadow and closes back over it; stop behind the second candle's low, target five risks.
+  SNR_STRATEGY: {
+    candles: [{ o: 164, c: 178 }, { o: 182, c: 156, h: 153, l: 186 }, { o: 156, c: 104, h: 100, l: 166 }, { o: 104, c: 117, h: 101, l: 119 }, { o: 150, c: 146, h: 138, l: 162, mark: true }],
+    path: '126,146 146,126 160,134 184,92 198,102 222,16',
+    levels: [
+      { y: 16, kind: 'tp', label: 'how.d.tp5r' },
+      { y: 146, kind: 'entry', label: 'how.d.entry', ly: 140 },
+      { y: 156, kind: 'zone', label: 'how.d.gapSupport', ly: 154 },
+      { y: 166, kind: 'moved', label: 'how.d.gapLimitLow', ly: 168 },
+      { y: 172, kind: 'stop', label: 'how.d.stop', ly: 182 },
+    ],
+    notes: [{ x: 10, y: 40, text: 'how.d.tf1h' }, { x: 10, y: 80, text: 'how.d.gapTwo' }],
+  },
 };
 
 /** What the labels turn into in the mirrored (SELL) picture. */
@@ -332,6 +346,8 @@ const MIRROR: Record<string, string> = {
   'how.d.low1': 'how.d.high1',
   'how.d.low2': 'how.d.high2',
   'how.d.low3': 'how.d.high3',
+  'how.d.gapSupport': 'how.d.gapResistance',
+  'how.d.gapLimitLow': 'how.d.gapLimitHigh',
 };
 
 /** The sell example is the buy one turned upside down (the colours of the candles turn with it). */
@@ -372,6 +388,12 @@ export const DIAGRAMS: Record<string, Diagram> = { ...DIAGRAMS_OWN, FIBO_QM: onF
 
 export const DIAGRAM_LABELS: Record<'uz' | 'ru', Record<string, string>> = {
   uz: {
+    "how.d.tp5r": "Maqsad 5R",
+    "how.d.gapSupport": "Yangi support",
+    "how.d.gapResistance": "Yangi resistance",
+    "how.d.gapLimitLow": "Gap çegarasi (LL)",
+    "how.d.gapLimitHigh": "Gap çegarasi (UL)",
+    "how.d.gapTwo": "Gap: 2 şam",
     "how.d.aria": "Bitim misoli sxemasi",
     "how.d.biasBuy": "Kun biasi: sotib oliş",
     "how.d.biasSell": "Kun biasi: sotiş",
@@ -455,6 +477,12 @@ export const DIAGRAM_LABELS: Record<'uz' | 'ru', Record<string, string>> = {
     "how.d.yesterday": "Kecha",
   },
   ru: {
+    "how.d.tp5r": "Цель 5R",
+    "how.d.gapSupport": "Свежая поддержка",
+    "how.d.gapResistance": "Свежее сопротивление",
+    "how.d.gapLimitLow": "Граница гэпа (LL)",
+    "how.d.gapLimitHigh": "Граница гэпа (UL)",
+    "how.d.gapTwo": "Гэп: 2 свечи",
     "how.d.aria": "Схема примера сделки",
     "how.d.biasBuy": "Биас дня: покупка",
     "how.d.biasSell": "Биас дня: продажа",

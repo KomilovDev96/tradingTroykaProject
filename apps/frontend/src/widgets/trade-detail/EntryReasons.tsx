@@ -230,6 +230,10 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
     const own: ChartLevel[] =
       trade.strategy === 'BANK_SWEEP' ? [{ price: trade.highDemand, color: GOLD, title: t('why.m.swing'), lineStyle: 1 }]
       : trade.strategy === 'TR_FIBO' ? [{ price: trade.highDemand, color: GOLD, title: '0.618', lineStyle: 1 }]
+      : trade.strategy === 'SNR_STRATEGY' ? [
+          { price: trade.movementStartPrice, color: GOLD, title: 'SnR', lineStyle: 1 },
+          { price: trade.direction === 'BUY' ? trade.lowDemand : trade.highDemand, color: GOLD, title: trade.direction === 'BUY' ? 'LL' : 'UL', lineStyle: 2 },
+        ]
       : [
           { price: trade.highDemand, color: GOLD, title: t('why.m.top'), lineStyle: 1 },
           { price: trade.lowDemand, color: GOLD, title: t('why.m.bottom'), lineStyle: 1 },
@@ -263,19 +267,20 @@ export function EntryReasons({ trade }: { trade: TradeDTO }) {
         drawing={extra}
         height={HEIGHT}
         markers={[...sweepMark, entryMark]}
-        focus={{ key: 1, from: Math.max(0, at - 60), to: Math.min(why.candles.length, at + 25) }}
+        focus={{ key: 1, from: Math.max(0, at - 60), to: trade.strategy === 'SNR_STRATEGY' ? why.candles.length : Math.min(why.candles.length, at + 25) }}
       />
     );
     frame = FRAME[why.seconds] ?? null;
     const first =
       trade.strategy === 'BANK_SWEEP' ? t(buy ? 'why.m.bsBuy' : 'why.m.bsSell', { level: price(trade.highDemand), extreme: price(trade.lowDemand) })
       : trade.strategy === 'TR_FIBO' ? t(buy ? 'why.m.trBuy' : 'why.m.trSell', { fib: price(trade.highDemand) })
+      : trade.strategy === 'SNR_STRATEGY' ? t(buy ? 'why.m.sfBuy' : 'why.m.sfSell', { level: price(trade.movementStartPrice), limit: price(buy ? trade.lowDemand : trade.highDemand) })
       : trade.strategy === 'TROYKA_30' ? t('why.m.t30', { low: price(trade.lowDemand), high: price(trade.highDemand), level: price(trade.movementStartPrice) })
       : trade.strategy === 'BRAT_30' ? t('why.m.brat', { low: price(trade.lowDemand), high: price(trade.highDemand), level: price(trade.movementStartPrice) })
       : t(buy ? 'why.m.ztBuy' : 'why.m.ztSell', { zone: zone({ top: trade.highDemand, bottom: trade.lowDemand }) });
     steps = [
       first,
-      t('why.m.candle', { time: time(why.signalTime) }),
+      t(trade.strategy === 'SNR_STRATEGY' ? 'why.m.sfMade' : 'why.m.candle', { time: time(why.signalTime) }),
       t('why.run.entry', { entry: price(trade.entryPrice), time: time(trade.confirmationTime) }),
       t('why.m.risk', { stop: price(stop), targets: targets.map(price).join(' / ') || '—' }),
     ];
