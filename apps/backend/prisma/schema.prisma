@@ -347,7 +347,9 @@ model SignalChannel {
   manualPosts    ChannelPost[]
   /// Setup progress notices ("ready 50%") before the entry: off by default; which of 'start', 'prepare', 'soon' to send.
   progressOn     Boolean          @default(false)
-  progressStages String[]         @default(["start", "prepare", "soon"])
+  progressStages String[]         @default(["early", "start", "prepare", "soon"])
+  /// Strategies whose levels are reported; empty = every strategy the channel follows.
+  progressStrategies String[]     @default([])
   progress       SignalProgress[]
 }
 
@@ -361,7 +363,7 @@ model SignalProgress {
   /// One building setup: direction and the moment it started.
   episode   String
   direction String?
-  /// 'start' | 'prepare' | 'soon' | 'cancel'.
+  /// 'early' | 'start' | 'prepare' | 'soon' | 'cancel'.
   stage     String
   step      Int
   total     Int

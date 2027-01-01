@@ -11,7 +11,8 @@ import { explainPng } from './explainChart';
 import { schemePng } from './entryScheme';
 import { signalChart } from './signalChart';
 import { sendPost } from './slideshow';
-import { publishProgress } from './progressPublisher';
+import { entryLine } from './progress';
+import { preparationMessage, publishProgress, wantsProgress } from './progressPublisher';
 
 /**
  * Says in the channels what happens to the system account's positions. It reads the database instead of hooking
@@ -153,7 +154,10 @@ async function publishChannel(channel: SignalChannel, token: string, accountId: 
     // The second slide goes with the first: without the chart there is no picture at all.
     const why = picture && channel.fields.includes('explain') ? explainPng(given, lang) : null;
     const scheme = picture && channel.fields.includes('explain') ? schemePng(given, lang) : null;
-    const messageId = await send(token, channel.chatId, entryMessage(given, lang, channel.fields), undefined, picture, why, scheme);
+    // Where the channel follows the levels, the entry is their 100 % and answers the first preparation notice.
+    const levels = wantsProgress(channel, row.strategy);
+    const text = entryMessage(given, lang, channel.fields);
+    const messageId = await send(token, channel.chatId, levels ? `${entryLine(lang)}\n\n${text}` : text, levels ? await preparationMessage(channel.id, row) : undefined, picture, why, scheme);
     await prisma.signalPost.create({ data: { channelId: channel.id, signalId: row.signalId, messageId, lastStop: given.stopLoss, lastTargets: 0 } });
   }
 

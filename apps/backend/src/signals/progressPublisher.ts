@@ -13,7 +13,7 @@ import type { Language } from './messages';
 const latest = new Map<string, Reading>();
 const tracker = new ProgressTracker();
 /** Per channel: at most this many progress notices an hour, however busy the market is. */
-const RATE_PER_HOUR = 6;
+const RATE_PER_HOUR = 20;
 const GAP_MS = 1100;
 const HOUR_MS = 3_600_000;
 const RESUME_WINDOW_MS = 12 * HOUR_MS;
@@ -79,12 +79,27 @@ async function cancelled(event: Extract<ProgressEvent, { type: 'gone' }>, channe
   }
 }
 
+/** Whether the channel wants levels of this strategy: one of those it follows, narrowed by its own list if it has one. */
+export const wantsProgress = (c: SignalChannel, strategy: string) =>
+  c.progressOn && c.progressStages.length > 0 && c.strategies.includes(strategy) && (c.progressStrategies.length === 0 || c.progressStrategies.includes(strategy));
+
+/** The first notice of the setup an entry completed, so the signal answers it; undefined if none was sent. */
+export async function preparationMessage(channelId: string, trade: { strategy: string; symbol: string; direction: string }, now = Date.now()): Promise<number | undefined> {
+  const last = await prisma.signalProgress.findFirst({
+    where: { channelId, strategy: trade.strategy, symbol: trade.symbol, createdAt: { gte: new Date(now - RESUME_WINDOW_MS) } },
+    orderBy: { createdAt: 'desc' },
+  });
+  if (!last || last.stage === 'cancel' || (last.direction && last.direction !== trade.direction)) return undefined;
+  const first = await prisma.signalProgress.findFirst({ where: { channelId, episode: last.episode, messageId: { not: null } }, orderBy: { createdAt: 'asc' }, select: { messageId: true } });
+  return first?.messageId ?? undefined;
+}
+
 /** One tick: the channels that want progress notices, the readings they follow, what changed. */
 export async function publishProgress(channels: readonly SignalChannel[], token: string): Promise<void> {
   const active = channels.filter((c) => c.progressOn && c.progressStages.length > 0);
   if (active.length === 0) return;
   const now = Date.now();
-  const follows = (c: SignalChannel, r: { strategy: string; symbol: string }) => c.strategies.includes(r.strategy) && c.symbols.includes(r.symbol);
+  const follows = (c: SignalChannel, r: { strategy: string; symbol: string }) => wantsProgress(c, r.strategy) && c.symbols.includes(r.symbol);
   for (const reading of [...latest.values()]) {
     const audience = active.filter((c) => follows(c, reading));
     if (audience.length === 0) continue;

@@ -4,7 +4,7 @@ import { getJson, sendJson } from '../../../shared/api/httpClient';
 export type ChannelLanguage = 'uz' | 'ru';
 export type ChannelEvent = 'target' | 'stop' | 'close' | 'daily' | 'weekly' | 'monthly' | 'dailyXlsx' | 'weeklyXlsx' | 'monthlyXlsx';
 export type MessageField = 'chart' | 'explain' | 'stop' | 'targets' | 'time' | 'disclaimer';
-export type ProgressStage = 'start' | 'prepare' | 'soon';
+export type ProgressStage = 'early' | 'start' | 'prepare' | 'soon';
 export type SendKind = 'sample' | 'test' | 'day' | 'week' | 'month' | 'dayXlsx' | 'weekXlsx' | 'monthXlsx';
 
 export interface SignalChannel {
@@ -20,6 +20,7 @@ export interface SignalChannel {
   reportHour: number;
   progressOn: boolean;
   progressStages: ProgressStage[];
+  progressStrategies: string[];
   lastError: string | null;
   inviteLink: string | null;
 }
@@ -32,7 +33,7 @@ export interface SignalsState {
   seenChats: { id: string; title: string }[];
 }
 
-export type ChannelInput = Partial<Pick<SignalChannel, 'enabled' | 'language' | 'strategies' | 'symbols' | 'events' | 'fields' | 'reportHour' | 'progressOn' | 'progressStages'>>;
+export type ChannelInput = Partial<Pick<SignalChannel, 'enabled' | 'language' | 'strategies' | 'symbols' | 'events' | 'fields' | 'reportHour' | 'progressOn' | 'progressStages' | 'progressStrategies'>>;
 
 const KEY = ['admin', 'signals'] as const;
 

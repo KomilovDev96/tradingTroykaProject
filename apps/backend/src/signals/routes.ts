@@ -25,14 +25,14 @@ const only = (value: unknown, allowed: readonly string[]) => (Array.isArray(valu
 
 /** The fields present in the body, cleaned; null = something is not acceptable. */
 function parseChannel(body: Record<string, unknown>) {
-  const out: { enabled?: boolean; language?: string; strategies?: string[]; symbols?: string[]; events?: string[]; fields?: string[]; reportHour?: number; progressOn?: boolean; progressStages?: string[] } = {};
+  const out: { enabled?: boolean; language?: string; strategies?: string[]; symbols?: string[]; events?: string[]; fields?: string[]; reportHour?: number; progressOn?: boolean; progressStages?: string[]; progressStrategies?: string[] } = {};
   if (typeof body.enabled === 'boolean') out.enabled = body.enabled;
   if (typeof body.progressOn === 'boolean') out.progressOn = body.progressOn;
   if (body.language !== undefined) {
     if (body.language !== 'uz' && body.language !== 'ru') return null;
     out.language = body.language;
   }
-  for (const [key, allowed] of [['strategies', STRATEGY_IDS], ['symbols', INSTRUMENTS.map((x) => x.id)], ['events', EVENTS], ['fields', MESSAGE_FIELDS], ['progressStages', STAGES]] as const) {
+  for (const [key, allowed] of [['strategies', STRATEGY_IDS], ['symbols', INSTRUMENTS.map((x) => x.id)], ['events', EVENTS], ['fields', MESSAGE_FIELDS], ['progressStages', STAGES], ['progressStrategies', STRATEGY_IDS]] as const) {
     if (body[key] === undefined) continue;
     const list = only(body[key], allowed);
     if (!list || ((key === 'strategies' || key === 'symbols') && list.length === 0)) return null;
@@ -139,7 +139,7 @@ export function createSignalRouter(): Router {
     const chatId = String(found.id);
     if (await prisma.signalChannel.findUnique({ where: { chatId } })) return void res.status(409).json({ error: 'CHANNEL_EXISTS' });
     const channel = await prisma.signalChannel.create({
-      data: { chatId, title: found.title ?? chat, language: input.language ?? 'uz', strategies: input.strategies, symbols: input.symbols, events: input.events ?? ['target', 'close', 'daily', 'weekly', 'monthly'], reportHour: input.reportHour, fields: input.fields ?? [...MESSAGE_FIELDS], progressOn: input.progressOn ?? false, progressStages: input.progressStages ?? [...STAGES] },
+      data: { chatId, title: found.title ?? chat, language: input.language ?? 'uz', strategies: input.strategies, symbols: input.symbols, events: input.events ?? ['target', 'close', 'daily', 'weekly', 'monthly'], reportHour: input.reportHour, fields: input.fields ?? [...MESSAGE_FIELDS], progressOn: input.progressOn ?? false, progressStages: input.progressStages ?? [...STAGES], progressStrategies: input.progressStrategies ?? [] },
     });
     await syncChannelSwitches();
     res.status(201).json(channel);

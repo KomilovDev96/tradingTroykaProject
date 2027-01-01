@@ -1,15 +1,16 @@
+import { findInstrument } from '../instruments/catalog';
 import { pairTitle, strategyTitle, type Language } from './messages';
 
 /**
  * How far a building setup has got, read from what the strategy engines already compute (their "watch" checklists,
  * the candle runs of the troikas), and the notices that follow from it. Pure: no network, no database, no clock.
  *
- * Nothing is invented: the progress is "k of N steps" of the strategy's own rules. The three notices are tied to
- * steps, not to a fixed 30 / 50 / 90 %, and the text says the real percentage.
+ * Nothing is invented: the progress is "k of N steps" of the strategy's own rules. The levels (from 20, 30 and 50 %,
+ * and "one step left") are reached by steps, and the text says the real percentage. 100 % is the entry itself.
  */
-export type Stage = 'start' | 'prepare' | 'soon';
-export const STAGES: readonly Stage[] = ['start', 'prepare', 'soon'];
-const RANK: Record<Stage, number> = { start: 1, prepare: 2, soon: 3 };
+export type Stage = 'early' | 'start' | 'prepare' | 'soon';
+export const STAGES: readonly Stage[] = ['early', 'start', 'prepare', 'soon'];
+const RANK: Record<Stage, number> = { early: 1, start: 2, prepare: 3, soon: 4 };
 export const rankOf = (stage: Stage | null) => (stage ? RANK[stage] : 0);
 
 export interface Reading {
@@ -24,14 +25,19 @@ export interface Reading {
   stage: Stage | null;
   /** A candle series (troikas): when the next candle closes, in ms. The text says how long is left. */
   nextCloseMs?: number;
+  /** The price level the setup forms at, where the strategy has one: the trader can get ready there. */
+  level?: number;
+  /** Tells one level from another: a different key is a different setup with its own notices. */
+  key?: string;
 }
 
-/** soon = one step left; prepare = half or more; start = a third or more. Steps before `from` are background. */
+/** soon = one step left; prepare = 50 % or more; start = 30 %; early = 20 %. Steps before `from` are background. */
 export function stageOf(step: number, total: number, from: number): Stage | null {
   if (step < from || step >= total) return null;
   if (step === total - 1) return 'soon';
   if (step / total >= 0.5) return 'prepare';
-  return step / total >= 0.3 ? 'start' : null;
+  if (step / total >= 0.3) return 'start';
+  return step / total >= 0.2 ? 'early' : null;
 }
 
 /** How many steps of an ordered checklist are done from the start (a later flag does not count without the earlier ones). */
@@ -56,7 +62,7 @@ const CHECKLISTS: Record<string, { total: number; from: number }> = {
   BIAS_SNR: { total: 6, from: 2 },
   KUNLIK_BIAS: { total: 5, from: 2 },
   SR_ZONE: { total: 4, from: 2 },
-  ZONA_SHAM: { total: 5, from: 3 },
+  ZONA_SHAM: { total: 5, from: 2 },
   TREND_FIBO: { total: 5, from: 3 },
   BANK_SWEEP: { total: 3, from: 2 },
 };
@@ -92,6 +98,37 @@ const atr = (candles: unknown, n = 14): number | null => {
   for (let i = 1; i < tail.length; i++) sum += Math.max(tail[i]!.high - tail[i]!.low, Math.abs(tail[i]!.high - tail[i - 1]!.close), Math.abs(tail[i]!.low - tail[i - 1]!.close));
   return sum / n;
 };
+
+const H1_MS = 3_600_000;
+
+/**
+ * SnR Strategy: how close the price is to the fresh level both storylines point at, in 1-hour ATR. Within 4 ATR 20 %,
+ * within 2 ATR 40 %, within 0.7 ATR 60 %, touched by the forming candle 80 %; its close back is the entry.
+ */
+function snrCourse(symbol: string, out: Record<string, unknown>, candles: unknown, now: number): Reading {
+  const a = obj(out.analysis);
+  const direction = dirOf(a?.direction);
+  const price = num(out.currentPrice);
+  const none: Reading = { id: `SNR_STRATEGY|${symbol}`, strategy: 'SNR_STRATEGY', symbol, direction, step: 0, total: 5, stage: null };
+  // One position at a time, and no entry before important news: there is nothing to get ready for.
+  if (!direction || price === null || !Array.isArray(candles) || candles.length === 0 || out.position || out.newsBlocked) return none;
+  const hours = candles as { time: number; high: number; low: number; close: number }[];
+  const last = hours[hours.length - 1]!;
+  const forming = last.time + H1_MS > now ? last : null;
+  const range = atr(forming ? hours.slice(0, -1) : hours);
+  if (range === null || range <= 0) return none;
+  const side = direction === 'BUY' ? 1 : -1;
+  const reach = forming ? (direction === 'BUY' ? forming.low : forming.high) : price;
+  const levels = Array.isArray(a?.fresh) ? (a.fresh as { direction: string; price: number; time: number }[]) : [];
+  const nearest = levels
+    .filter((l) => l.direction === direction)
+    .map((l) => ({ level: l, touched: !!forming && (reach - l.price) * side <= 0, dist: (price - l.price) * side }))
+    .filter((x) => x.touched || x.dist >= 0)
+    .sort((x, y) => Number(y.touched) - Number(x.touched) || Math.abs(x.dist) - Math.abs(y.dist))[0];
+  if (!nearest) return none;
+  const step = nearest.touched ? 4 : nearest.dist <= 0.7 * range ? 3 : nearest.dist <= 2 * range ? 2 : nearest.dist <= 4 * range ? 1 : 0;
+  return { ...none, step, stage: stageOf(step, 5, 1), level: nearest.level.price, key: String(nearest.level.time) };
+}
 
 /**
  * What a runner's broadcast message says about a building setup: the readings it carries, or none. Strategies
@@ -141,6 +178,7 @@ export function readingsOf(message: unknown, now: number): Reading[] {
     const w = obj(obj(out.analysis)?.watch);
     return [checklist(strategy, symbol, dirOf(w?.direction), Array.isArray(w?.done) ? leading(w.done as boolean[]) : 0)];
   }
+  if (type === 'update-snr-strategy') return [snrCourse(symbol, out, m?.candles, now)];
   if (type === 'update-tr-fibo') {
     const a = obj(out.analysis);
     const price = num(out.currentPrice);
@@ -167,6 +205,7 @@ export interface Episode {
   best: number;
   /** When the reading last stopped supporting the episode; null while it does. */
   missingSince: number | null;
+  key?: string;
 }
 
 export type ProgressEvent =
@@ -203,13 +242,14 @@ export class ProgressTracker {
       return events;
     }
     const sameDirection = !ep || !reading || ep.direction === null || reading.direction === null || ep.direction === reading.direction;
-    if (ep && reading && !sameDirection && rank > 0) {
+    const otherLevel = !!ep?.key && !!reading?.key && ep.key !== reading.key;
+    if (ep && reading && (!sameDirection || otherLevel) && rank > 0) {
       events.push({ type: 'gone', id, episode: ep.id, direction: ep.direction });
       this.episodes.delete(id);
       ep = undefined;
     }
     if (ep) {
-      const alive = !!reading && sameDirection && rank > 0;
+      const alive = !!reading && sameDirection && !otherLevel && rank > 0;
       if (alive) {
         ep.missingSince = null;
         if (rank > ep.best) {
@@ -227,7 +267,7 @@ export class ProgressTracker {
     }
     if (reading && rank > 0 && (this.cooldown.get(id) ?? 0) <= now) {
       const episode = `${reading.id}#${reading.direction ?? 'X'}-${now}`;
-      this.episodes.set(id, { id: episode, direction: reading.direction, best: rank, missingSince: null });
+      this.episodes.set(id, { id: episode, direction: reading.direction, best: rank, missingSince: null, key: reading.key });
       events.push({ type: 'stage', reading, stage: reading.stage!, episode });
     }
     return events;
@@ -239,38 +279,50 @@ export class ProgressTracker {
 const TEXT = {
   uz: {
     side: { BUY: 'sotib oliş', SELL: 'sotiş' },
-    start: (p: string) => `Kiriş şakllana boşladi: ${p} tayyor. Hozircha kutamiz.`,
-    prepare: (p: string) => `Tayyorlaning: kiriş ${p} tayyor.`,
-    soon: (p: string) => `Signal tez orada: ${p} tayyor, bitta qadam qoldi.`,
+    ready: (p: string) => `Tayyorgarlik: ${p} tayyor.`,
+    next: (p: string) => `Endi ${p} ni kutamiz. Bu hali signal emas: kiriş faqat 100% da.`,
+    soon: 'Bitta qadam qoldi, keyingisi 100% — kiriş.',
+    level: (price: string) => `Kuzatiladigan daraja: ${price}`,
     steps: (k: number, n: number) => `${k}/${n} qadam`,
     troika: (min: number) => `Ketma-ket ikkita bir rangdagi şam. Uçinçi şam (taxminan ${min} daqiqadan keyin yopiladi) şu rangda bölsa — signal keladi.`,
-    maybe: 'Şartlar saqlansa, signal birozdan keyin keladi.',
+    entry: '100% — hamma şart bajarildi, kiriş!',
     cancel: 'Kiriş bekor qilindi: şartlar buzildi, signal bölmaydi.',
   },
   ru: {
     side: { BUY: 'покупка', SELL: 'продажа' },
-    start: (p: string) => `Сетап начал складываться: готов на ${p}. Пока ждём.`,
-    prepare: (p: string) => `Готовьтесь: сетап готов на ${p}.`,
-    soon: (p: string) => `Скоро будет сигнал: готово ${p}, остался один шаг.`,
+    ready: (p: string) => `Подготовка: готово ${p}.`,
+    next: (p: string) => `Теперь ждём ${p}. Это ещё не сигнал: вход только при 100%.`,
+    soon: 'Остался один шаг, дальше 100% — вход.',
+    level: (price: string) => `Уровень, за которым следим: ${price}`,
     steps: (k: number, n: number) => `${k} из ${n} шагов`,
     troika: (min: number) => `Две свечи подряд одного цвета. Если третья свеча (закроется примерно через ${min} мин) будет того же цвета, придёт сигнал.`,
-    maybe: 'Если условия сохранятся, сигнал придёт через какое-то время.',
+    entry: '100% — всё совпало, вход!',
     cancel: 'Сетап отменён: условия нарушились, сигнала не будет.',
   },
 } as const;
 
-const ICON = { start: '🟡', prepare: '🟠', soon: '🟢', cancel: '⚪' } as const;
+const percentOf = (step: number, total: number) => Math.round((step / total) * 100);
+/** Ten squares, yellow while preparing. */
+const bar = (percent: number, colour = '🟨') => colour.repeat(Math.round(percent / 10)) + '⬜'.repeat(10 - Math.round(percent / 10));
 
-/** The channel text for a notice. `reading` carries the step counts and, for the troikas, when the next candle closes. */
-export function progressMessage(stage: Stage | 'cancel', reading: Pick<Reading, 'strategy' | 'symbol' | 'direction' | 'step' | 'total' | 'nextCloseMs'>, lang: Language, now: number): string {
+/** The first lines of an entry post in a channel that follows the levels: the setup is complete. */
+export const entryLine = (lang: Language) => `${bar(100, '🟩')}\n<b>${TEXT[lang].entry}</b>`;
+
+/** The channel text for a notice: yellow while preparing. `reading` carries the step counts and, where there is one, the level. */
+export function progressMessage(
+  stage: Stage | 'cancel',
+  reading: Pick<Reading, 'strategy' | 'symbol' | 'direction' | 'step' | 'total' | 'nextCloseMs' | 'level'>,
+  lang: Language,
+  now: number,
+): string {
   const t = TEXT[lang];
   const side = reading.direction ? ` · ${t.side[reading.direction]}` : '';
-  const head = `${ICON[stage]} <b>${strategyTitle(reading.strategy, lang)}</b> · ${pairTitle(reading.symbol)}${side}`;
+  const head = `${stage === 'cancel' ? '⚪' : '🟡'} <b>${strategyTitle(reading.strategy, lang)}</b> · ${pairTitle(reading.symbol)}${side}`;
   if (stage === 'cancel') return `${head}\n\n${t.cancel}`;
-  const percent = `${Math.round((reading.step / reading.total) * 100)}% (${t.steps(reading.step, reading.total)})`;
-  let body = t[stage](percent);
-  if (stage === 'prepare') {
-    body += reading.nextCloseMs ? `\n${t.troika(Math.max(1, Math.ceil((reading.nextCloseMs - now) / 60_000)))}` : `\n${t.maybe}`;
-  }
-  return `${head}\n\n${body}`;
+  const percent = percentOf(reading.step, reading.total);
+  const lines = [bar(percent), t.ready(`${percent}% (${t.steps(reading.step, reading.total)})`)];
+  if (reading.level !== undefined) lines.push(t.level(reading.level.toFixed(findInstrument(reading.symbol)?.decimals ?? 2)));
+  if (reading.nextCloseMs) lines.push(t.troika(Math.max(1, Math.ceil((reading.nextCloseMs - now) / 60_000))));
+  else lines.push(reading.step + 1 >= reading.total ? t.soon : t.next(`${percentOf(reading.step + 1, reading.total)}%`));
+  return `${head}\n\n${lines.join('\n')}`;
 }

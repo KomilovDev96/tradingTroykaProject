@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { COOLDOWN_MS, GRACE_MS, leading, progressMessage, ProgressTracker, readingsOf, stageOf, type Reading } from './progress';
+import { COOLDOWN_MS, entryLine, GRACE_MS, leading, progressMessage, ProgressTracker, readingsOf, stageOf, type Reading } from './progress';
 
 // Steps earn notices by the real fraction, never a made-up percentage.
 assert.deepEqual([1, 2, 3, 4, 5, 6].map((k) => stageOf(k, 6, 2)), [null, 'start', 'prepare', 'prepare', 'soon', null]); // Fibo QM, SNR
 assert.deepEqual([1, 2, 3, 4, 5].map((k) => stageOf(k, 5, 2)), [null, 'start', 'prepare', 'soon', null]); // Kunlik Bias: 40 / 60 / 80 %
 assert.deepEqual([1, 2, 3, 4].map((k) => stageOf(k, 4, 2)), [null, 'prepare', 'soon', null]); // Classic zones: 50 / 75 %
 assert.deepEqual([1, 2, 3].map((k) => stageOf(k, 3, 2)), [null, 'soon', null]); // Bank sweep
+assert.deepEqual([1, 2, 3, 4, 5].map((k) => stageOf(k, 5, 1)), ['early', 'start', 'prepare', 'soon', null]); // SnR: 20 / 40 / 60 / 80 %
 assert.equal(leading([true, true, false, true]), 2);
 
 const NOW = Date.UTC(2026, 11, 18, 10, 2, 0);
@@ -68,17 +69,36 @@ assert.deepEqual(types(tracker.observe('FIBO_QM|s', reading(6, null, 'SELL'), t 
 assert.equal(tracker.has('FIBO_QM|s'), false);
 // A restart: the episode is taken up again and the old stage is not sent twice.
 const again = new ProgressTracker();
-again.seed('FIBO_QM|s', { id: 'e', direction: 'BUY', best: 2, missingSince: null });
+again.seed('FIBO_QM|s', { id: 'e', direction: 'BUY', best: 3, missingSince: null });
 assert.deepEqual(types(again.observe('FIBO_QM|s', reading(3, 'prepare'), NOW)), []);
 assert.deepEqual(types(again.observe('FIBO_QM|s', reading(5, 'soon'), NOW + 1000)), ['soon']);
 
 // Texts: the real percentage, the time left for the troikas, both languages.
 const ru = progressMessage('prepare', { ...reading(3, 'prepare'), step: 3, total: 6 }, 'ru', NOW);
-assert.match(ru, /Готовьтесь: сетап готов на 50% \(3 из 6 шагов\)/);
-assert.match(ru, /через какое-то время/);
+assert.match(ru, /^🟡 /);
+assert.match(ru, /🟨🟨🟨🟨🟨⬜⬜⬜⬜⬜\nПодготовка: готово 50% \(3 из 6 шагов\)/);
+assert.match(ru, /Теперь ждём 67%\. Это ещё не сигнал: вход только при 100%/);
 assert.match(progressMessage('prepare', { ...m5, strategy: 'TROYKA' }, 'ru', NOW), /примерно через 3 мин/);
 assert.match(progressMessage('prepare', { ...m5, strategy: 'TROYKA' }, 'uz', NOW), /taxminan 3 daqiqadan keyin/);
-assert.match(progressMessage('soon', reading(5, 'soon'), 'ru', NOW), /Скоро будет сигнал: готово 83% \(5 из 6 шагов\), остался один шаг/);
+assert.match(progressMessage('soon', reading(5, 'soon'), 'ru', NOW), /готово 83% \(5 из 6 шагов\)\.\nОстался один шаг, дальше 100% — вход/);
+assert.match(progressMessage('start', reading(2, 'start'), 'uz', NOW), /Endi 50% ni kutamiz/);
+assert.match(entryLine('ru'), /^🟩{10}\n<b>100% — всё совпало, вход!<\/b>$/u);
 assert.match(progressMessage('cancel', reading(0, null), 'uz', NOW), /bekor qilindi/);
 assert.match(progressMessage('start', reading(2, 'start'), 'ru', NOW), /^🟡 <b>Fibo QM<\/b>/);
+// SnR Strategy: the nearer the price to the fresh level, the higher; 1-hour ATR = 2, the level is 100.
+const HOUR = 3_600_000;
+const open = NOW - (NOW % HOUR);
+const hours = [...Array.from({ length: 20 }, (_, i) => ({ time: open - (20 - i) * HOUR, high: 111, low: 109, close: 110 }))];
+const snr = (price: number, low = price, extra: Record<string, unknown> = {}) =>
+  readingsOf({ type: 'update-snr-strategy', symbol: 'frxXAUUSD', candles: [...hours, { time: open, high: price + 1, low, close: price }], output: { currentPrice: price, position: null, newsBlocked: false, analysis: { direction: 'BUY', fresh: [{ direction: 'BUY', price: 100, time: 7 }, { direction: 'BUY', price: 90, time: 5 }, { direction: 'SELL', price: 120, time: 6 }] }, ...extra } }, NOW)[0]!;
+assert.deepEqual([snr(109), snr(107), snr(103), snr(101), snr(100.5, 99.9)].map((r) => [r.step, r.stage]), [[0, null], [1, 'early'], [2, 'start'], [3, 'prepare'], [4, 'soon']]);
+assert.deepEqual([snr(103).level, snr(103).key, snr(103).direction], [100, '7', 'BUY']);
+assert.equal(snr(103, 103, { position: {} }).step, 0);
+assert.equal(snr(103, 103, { newsBlocked: true }).step, 0);
+assert.equal(snr(103, 103, { analysis: { direction: null, fresh: [] } }).step, 0);
+// The level is used up and the next one is near: the old setup ends and the new one gets its own notices.
+const levels = new ProgressTracker();
+assert.deepEqual(types(levels.observe(snr(103).id, snr(103), NOW)), ['start']);
+assert.deepEqual(types(levels.observe(snr(103).id, { ...snr(103), key: '5' }, NOW + 1000)), ['gone', 'start']);
+assert.match(progressMessage('start', snr(103), 'ru', NOW), /^🟡 <b>SnR Strategy<\/b>[^\n]*покупка\n\n🟨{4}⬜{6}\nПодготовка: готово 40% \(2 из 5 шагов\)\.\nУровень, за которым следим: 100\.00\nТеперь ждём 60%/u);
 console.log('progress ok');

@@ -12,7 +12,7 @@ import { Section } from './Section';
 const DEFAULT_EVENTS: ChannelEvent[] = ['target', 'close', 'daily', 'weekly', 'monthly'];
 const FOLLOW: ChannelEvent[] = ['target', 'stop', 'close'];
 const FIELDS: MessageField[] = ['chart', 'explain', 'stop', 'targets', 'time', 'disclaimer'];
-const STAGES: ProgressStage[] = ['start', 'prepare', 'soon'];
+const STAGES: ProgressStage[] = ['early', 'start', 'prepare', 'soon'];
 
 interface Values {
   chatId: string;
@@ -24,6 +24,7 @@ interface Values {
   reportHour: number;
   progressOn: boolean;
   progressStages: ProgressStage[];
+  progressStrategies: string[];
 }
 
 /** The follow-up events of a signal as chips; the report events in the same value pass through untouched. */
@@ -52,8 +53,8 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
   const pickedSymbols = Form.useWatch('symbols', form) ?? [];
   // Read once: the list is refetched in the background and must not overwrite what is being typed.
   const initial: Values = channel
-    ? { chatId: channel.chatId, language: channel.language, strategies: channel.strategies, symbols: channel.symbols, events: channel.events, fields: channel.fields, reportHour: channel.reportHour, progressOn: channel.progressOn, progressStages: channel.progressStages }
-    : { chatId: '', language: 'uz', strategies: [], symbols: [], events: DEFAULT_EVENTS, fields: FIELDS, reportHour: 6, progressOn: false, progressStages: STAGES };
+    ? { chatId: channel.chatId, language: channel.language, strategies: channel.strategies, symbols: channel.symbols, events: channel.events, fields: channel.fields, reportHour: channel.reportHour, progressOn: channel.progressOn, progressStages: channel.progressStages, progressStrategies: channel.progressStrategies }
+    : { chatId: '', language: 'uz', strategies: [], symbols: [], events: DEFAULT_EVENTS, fields: FIELDS, reportHour: 6, progressOn: false, progressStages: STAGES, progressStrategies: [] };
 
   const submit = async ({ chatId, ...values }: Values) => {
     try {
@@ -170,6 +171,10 @@ export function ChannelForm({ channel, state, onClose }: { channel: SignalChanne
             <div style={{ opacity: progressOn ? 1 : 0.45, pointerEvents: progressOn ? undefined : 'none' }}>
               <Form.Item name="progressStages" style={{ marginBottom: 8 }}>
                 <ChipPicker<ProgressStage> options={STAGES.map((id) => ({ value: id, label: t(`signals.progress.${id}` as const) }))} />
+              </Form.Item>
+              <div className="cf__label">{t('signals.progressStrategies')}</div>
+              <Form.Item name="progressStrategies" style={{ marginBottom: 8 }}>
+                <ChipPicker bulk options={pickedStrategies.map((id) => ({ value: id, label: t(strategyNameKey(id)), color: strategyHex(id) }))} />
               </Form.Item>
               <p className="cf__note">{t('signals.progressNote')}</p>
             </div>
